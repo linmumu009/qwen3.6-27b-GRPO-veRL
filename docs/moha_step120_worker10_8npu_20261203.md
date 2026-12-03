@@ -95,7 +95,7 @@ git -C "$model" lfs fsck --objects HEAD
 |---|---|
 | 名称 / ID | `logistics-llm-step120-8npu` |
 | 镜像 | `quay.io/ascend/vllm-ascend:v0.30.0-a3` |
-| 暴露方式 | `ClusterIP`，先通过集群内地址验收 |
+| 首次部署的暴露方式 | `ClusterIP`，初验后改用 `Ingress`，见第 6 节 |
 | 服务端口 | `8011`，与 `HOST_PORT` 一致 |
 | `MODEL_DIR` | `/workspace/mnt03/llin/models/qwen3-6-27b-step120-opensource` |
 | `CACHE_DIR` | `/workspace/mnt03/llin/cache/logistics-llm-step120-8npu` |
@@ -151,3 +151,16 @@ exec vllm serve "$MODEL_DIR" \
 | `POST /v1/chat/completions` 4 路并发短请求 | 4/4 均为 HTTP `200` 并回复 `OK`，单条耗时约 `5.20–5.29 s` |
 
 首次验收使用短提示，以上耗时只反映这次集群内冒烟测试。尚未做 4 卡与 8 卡的同负载对照。
+
+## 6. 开通外部 Ingress（已完成）
+
+1. 在现有 `logistics-llm-step120-8npu` 的「操作 → 编辑」中，将「服务暴露 → 暴露方式」从 `ClusterIP` 改为 `Ingress`，服务端口保留 `8011`。在「Ingress 配置 → 访问域名」填写 `logistics-llm-step120-8npu.my.zspt.myzsjd.com`，保存配置。
+2. 回到「概览 → 访问地址」，核对平台同时显示外部域名和集群内地址。原容器仍在 `jz-myai-prod-worker-10`，状态为 `Running`，重启次数为 `0`。
+3. 从本机浏览器打开外部 HTTPS 的 `/v1/models`，确认域名可达且无密钥请求被拒绝。再从开发容器通过同一个外部域名带独立 API Key 请求模型列表和对话接口。
+
+| 验收项 | 实际结果 |
+|---|---|
+| 外部 API Base URL | `https://logistics-llm-step120-8npu.my.zspt.myzsjd.com/v1` |
+| `GET /v1/models` 无密钥 | HTTP `401` |
+| `GET /v1/models` 带密钥 | HTTP `200`，返回 `logistics-llm-step120-8npu` |
+| `POST /v1/chat/completions` | HTTP `200`，正文为 `OK` |
