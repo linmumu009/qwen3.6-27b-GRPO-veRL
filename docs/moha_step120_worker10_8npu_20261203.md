@@ -187,3 +187,22 @@ python scripts/benchmark_logistics_external_api.py --rounds 6 --max-tokens 128 \
 | 客户端首个输出片段 | 1.626 s | 1.359 s |
 
 8 卡服务 6 组都更快，完整耗时中位数低 16.4%，端到端输出速度中位数高 19.7%。12 条响应的首末输出片段到达跨度均小于 1.1 ms，表现为集中到达，无法从这次外部测试拆出真实首 token 延迟或独立解码速度。该结果描述本次单并发外部调用体验，未控制线上排队、网关和部署差异。原始计时数据保存在 `/workspace/mnt03/llin/logs/logistics-external-4card-vs-8card-verified-20261203.json`。
+
+## 8. 外部 HTTPS 的 48K 等长输出测试
+
+沿用两个外部域名和同一个 `worker10-cpu` 客户端。将固定输出长度增为 `49,152` token（48 × 1024）。两端各做一次 128 token 预热后，同时发送同一条正式请求。每套服务各处理一条请求，减少先后测量带来的负载时差。同一段流返回的输出片段可能包含多个 token，运行中进度只记作片段数量，最终采用接口返回的 token 用量。
+
+```bash
+python scripts/benchmark_logistics_external_api.py --rounds 1 --parallel-pair \
+  --max-tokens 49152 --timeout 1800 --output logistics-external-49152.json
+```
+
+2026-12-03 16:29 开始正式配对。两个请求均完成，服务端用量回执均为 63 个输入 token、49,152 个输出 token。
+
+| 指标 | yehairui `logistics-llm`，4 卡 | `logistics-llm-step120-8npu`，8 卡 |
+|---|---:|---:|
+| 完整响应耗时 | 416.825 s | 348.123 s |
+| 端到端输出速度 | 117.920 token/s | 141.191 token/s |
+| 客户端首个输出片段 | 2.262 s | 1.730 s |
+
+8 卡这次早 68.702 秒完成，完整耗时缩短 16.5%，端到端输出速度提高 19.7%。48K 将绝对耗时差拉到 1 分 8.7 秒，相对降幅与 128 token 的 6 组配对中位数（16.4%）接近。长输出只测了 1 组，结果尚不能代表长输出延迟的分布。原始计时数据保存在 `/workspace/mnt03/llin/logs/logistics-external-49152-pair-20261203.json`。

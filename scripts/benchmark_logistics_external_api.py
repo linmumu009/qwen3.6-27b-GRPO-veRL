@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from getpass import getpass
@@ -40,6 +41,7 @@ PROMPTS = (
     "给出跨城市干线车辆临时取消后的运输调度方案，说明先后顺序。",
 )
 MIN_DECODE_SPAN_S = 0.05
+PROGRESS_INTERVAL_S = 60
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -88,7 +90,7 @@ def sse_events(response):
         yield "\n".join(event)
 
 
-def measure(endpoint, key, prompt, max_tokens, timeout):
+def measure(endpoint, key, prompt, max_tokens, timeout, *, progress=False):
     payload = {
         "model": endpoint.model,
         "messages": [{"role": "user", "content": prompt}],
@@ -103,6 +105,8 @@ def measure(endpoint, key, prompt, max_tokens, timeout):
     started = time.perf_counter()
     first = last = finished = None
     usage = None
+    observed_chunks = 0
+    next_progress = started + PROGRESS_INTERVAL_S
     with request_json(endpoint, "/chat/completions", key, payload, timeout) as response:
         if response.headers.get_content_type() != "text/event-stream":
             raise InvalidSample("expected an SSE response")
@@ -125,13 +129,21 @@ def measure(endpoint, key, prompt, max_tokens, timeout):
                     if first is None:
                         first = now
                     last = now
+                    observed_chunks += 1
+            if progress and now >= next_progress:
+                print(f"{endpoint.model}: {now - started:.0f} s elapsed, "
+                      f"{observed_chunks} output chunks received", flush=True)
+                next_progress = now + PROGRESS_INTERVAL_S
 
     if first is None or last is None or finished is None or usage is None:
         raise InvalidSample("incomplete stream, output, or token usage")
     completion_tokens = usage.get("completion_tokens")
     prompt_tokens = usage.get("prompt_tokens")
-    if completion_tokens != max_tokens or type(prompt_tokens) is not int or prompt_tokens < 1:
-        raise InvalidSample("the requested fixed output length or prompt usage was not reported")
+    if type(completion_tokens) is not int or completion_tokens != max_tokens:
+        observed = completion_tokens if type(completion_tokens) is int else "n/a"
+        raise InvalidSample(f"expected {max_tokens} completion tokens; got {observed}")
+    if type(prompt_tokens) is not int or prompt_tokens < 1:
+        raise InvalidSample("prompt usage was not reported")
 
     decode_time = last - first
     total_time = finished - started
@@ -164,6 +176,22 @@ def model_check(endpoint, key, timeout):
         raise InvalidSample("expected model ID is missing from /models")
 
 
+def run_sample(endpoint, key, prompt, round_number, max_tokens, timeout):
+    row = {"round": round_number, "model": endpoint.model}
+    print(f"{round_number:02d} {endpoint.model}: starting {max_tokens} output tokens", flush=True)
+    try:
+        result = measure(endpoint, key, prompt, max_tokens, timeout, progress=True)
+        row.update(status="ok", **asdict(result))
+        rate = "n/a" if result.decode_tps is None else f"{result.decode_tps:.2f}"
+        print(f"{round_number:02d} {endpoint.model}: first output {result.ttft_s:.3f} s, "
+              f"total {result.total_s:.3f} s, end-to-end {result.e2e_tps:.2f} tok/s, "
+              f"decode {rate} tok/s", flush=True)
+    except (URLError, OSError, ValueError) as exc:
+        row.update(status="error", error=problem(exc))
+        print(f"{round_number:02d} {endpoint.model}: {row['error']}", flush=True)
+    return row
+
+
 def summarize(rows):
     complete_pairs = {
         round_number
@@ -193,6 +221,7 @@ def main():
     parser.add_argument("--rounds", type=int, default=6, help="Paired measured requests (default: 6)")
     parser.add_argument("--max-tokens", type=int, default=128, help="Fixed output tokens per request")
     parser.add_argument("--timeout", type=float, default=60, help="Connection and read timeout in seconds")
+    parser.add_argument("--parallel-pair", action="store_true", help="Start both endpoints together within each round")
     parser.add_argument("--check", action="store_true", help="Check both /models endpoints without keys")
     parser.add_argument("--output", type=Path, help="Write timing and token counts to a new JSON file")
     args = parser.parse_args()
@@ -223,7 +252,7 @@ def main():
     for endpoint in ENDPOINTS:
         try:
             model_check(endpoint, keys[endpoint.model], args.timeout)
-            measure(endpoint, keys[endpoint.model], "预热：解释物流签收的基本流程。", args.max_tokens, args.timeout)
+            measure(endpoint, keys[endpoint.model], "预热：解释物流签收的基本流程。", min(128, args.max_tokens), args.timeout)
         except (URLError, OSError, ValueError) as exc:
             print(f"{endpoint.model} warmup failed: {problem(exc)}", file=sys.stderr)
             return 1
@@ -232,28 +261,26 @@ def main():
     run_label = started_at.strftime("%Y%m%dT%H%M%S%f")
     rows = []
     for round_number in range(1, args.rounds + 1):
-        order = ENDPOINTS if round_number % 2 else reversed(ENDPOINTS)
+        order = ENDPOINTS if round_number % 2 else ENDPOINTS[::-1]
         scenario = PROMPTS[(round_number - 1) % len(PROMPTS)]
         prompt = f"批次 {run_label}，演练案例 {round_number:02d}。请用中文分点回答：{scenario}"
-        for endpoint in order:
-            row = {"round": round_number, "model": endpoint.model}
-            try:
-                result = measure(endpoint, keys[endpoint.model], prompt, args.max_tokens, args.timeout)
-                row.update(status="ok", **asdict(result))
-                rate = "n/a" if result.decode_tps is None else f"{result.decode_tps:.2f}"
-                print(f"{round_number:02d} {endpoint.model}: first output {result.ttft_s:.3f} s, "
-                      f"total {result.total_s:.3f} s, end-to-end {result.e2e_tps:.2f} tok/s, "
-                      f"decode {rate} tok/s", flush=True)
-            except (URLError, OSError, ValueError) as exc:
-                row.update(status="error", error=problem(exc))
-                print(f"{round_number:02d} {endpoint.model}: {row['error']}", flush=True)
-            rows.append(row)
+        jobs = [
+            (endpoint, keys[endpoint.model], prompt, round_number, args.max_tokens, args.timeout)
+            for endpoint in order
+        ]
+        if args.parallel_pair:
+            with ThreadPoolExecutor(max_workers=len(jobs)) as executor:
+                futures = [executor.submit(run_sample, *job) for job in jobs]
+                rows.extend(future.result() for future in futures)
+        else:
+            rows.extend(run_sample(*job) for job in jobs)
 
     summary = summarize(rows)
     report = {
         "started_at_utc": started_at.isoformat(),
         "output_tokens": args.max_tokens,
         "rounds": args.rounds,
+        "parallel_pair": args.parallel_pair,
         "summary": summary,
         "samples": rows,
     }
