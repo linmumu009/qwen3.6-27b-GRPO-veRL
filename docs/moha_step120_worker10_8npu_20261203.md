@@ -2,7 +2,7 @@
 
 2026-12-03 · 基地集群 · 顺丰工作空间
 
-目标是在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。实例名和 API 模型名均拟用 `logistics-llm-step120-8npu`。
+已在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。实例名和 API 模型名均为 `logistics-llm-step120-8npu`。
 
 ## 1. 核对节点和磁盘（已完成）
 
@@ -36,7 +36,7 @@ test -w "$base/cache/logistics-llm-step120-8npu"
 
 已验证目录创建、缓存目录写权限和临时 Git LFS 3.0.2 (ARM64)。工具解包到 `llin/tools/git-lfs`，系统环境和 Git 全局配置无需改动。
 
-## 3. 从魔哈拉取并校验模型（待下载认证）
+## 3. 从魔哈拉取并校验模型
 
 在模型仓库的「下载模型 → Git」复制普通 `git clone` 中的仓库 URL。从 10 号机发起匿名 `git ls-remote` 时，仓库要求认证。首次交互认证失败后，Git 服务明确提示已停用账号密码，须使用用户访问令牌。
 
@@ -53,7 +53,31 @@ GIT_LFS_SKIP_SMUDGE=1 git -c credential.helper= clone \
   git -C "$model" -c credential.helper= lfs pull
 ```
 
-如果 Git 元数据已克隆、权重下载中断，进入原目录继续执行 `git lfs pull`。模型页面显示约 52.63 GiB。完成后检查目录结构、分片数量和 LFS 文件完整性，并记下实际提交。
+模型页面显示约 52.63 GiB。如果 LFS 下载中断，进入原目录继续执行 `git lfs pull`。这次使用令牌成功克隆了 `main` 的 Git 元数据，提交为 `1d2888054a0e468dd0bbbe8d9aa1bcd75c46297f`。LFS 批量接口返回 HTML，显式启用 Basic 认证后仍返回同样的内容，因此改用下载面板推荐的官方 `moha-hub` SDK。
+
+在 `llin` 下创建独立 Python 环境，使用同一 Git 提交下载到临时目录。令牌从隐藏输入读取，仅用于本次下载进程。
+
+```bash
+base=/workspace/mnt03/llin
+model="$base/models/qwen3-6-27b-step120-opensource"
+stage="$base/models/.qwen3-6-27b-step120-opensource-sdk"
+sdk="$base/tools/moha-sdk"
+python3 -m venv "$sdk"
+"$sdk/bin/python" -m pip install 'moha-hub==3.0.1'
+mkdir -p "$stage"
+rev=$(git -C "$model" rev-parse HEAD)
+(
+  read -r -s -p 'Moha access token: ' moha_download_token
+  printf '\n'
+  MOHA_TOKEN="$moha_download_token" MOHA_ENDPOINT='<魔哈站点地址>' \
+    "$sdk/bin/moha" download --repo-type models --revision "$rev" --resume \
+    --local-dir "$stage" shun-feng/qwen3-6-27b-step120-opensource
+)
+```
+
+SDK 退出码为 `0`，下载目录约 `53G`。在 10 号机用 `/workspace/mnt03/llin/tools/verify-step120-snapshot.py` 核对 Git 提交里的文件清单、模型配置、tokenizer、权重索引和 15 个权重分片的长度与 SHA-256，结果为 `MODEL_VERIFY_OK=15`。先将只含 Git 元数据的原目录改名为 `qwen3-6-27b-step120-opensource-git-metadata`，再把已校验的临时下载目录改名为 `qwen3-6-27b-step120-opensource`。切换后确认 `config.json` 可读、缓存目录可写。
+
+若后续环境能直接用 Git LFS 下载，可用下面的命令验收。
 
 ```bash
 test -s "$model/config.json" && test -s "$model/model.safetensors.index.json" &&
@@ -63,11 +87,11 @@ test -s "$model/config.json" && test -s "$model/model.safetensors.index.json" &&
 git -C "$model" lfs fsck --objects HEAD
 ```
 
-## 4. 填写 8 卡应用实例（草稿已准备，待提交）
+## 4. 提交 8 卡应用实例（已完成）
 
 从「应用实例 → 创建应用实例 → `shun-feng/simple-service`」进入，选择 Chart `v1.0.1` 并打开「部署」。在资源规格列表第 2 页选 `Ascend910 * 8 . 300CPU . 400Gi . 顺丰`，该规格的加速卡节点标签为 `accelerator-type=module-a3-16`。再加节点选择器 `sf=worker10`。平台配额与节点实际可用卡数需分别核对，提交后以调度事件为准。
 
-| 字段 | 草稿值 |
+| 字段 | 实际配置 |
 |---|---|
 | 名称 / ID | `logistics-llm-step120-8npu` |
 | 镜像 | `quay.io/ascend/vllm-ascend:v0.30.0-a3` |
@@ -80,7 +104,7 @@ git -C "$model" lfs fsck --objects HEAD
 | `TENSOR_PARALLEL_SIZE` / `DATA_PARALLEL_SIZE` | `8` / `1`，单个实例横跨 8 张卡 |
 | `MAX_MODEL_LEN` / `MAX_NUM_SEQS` | `128000` / `32` |
 | `MAX_NUM_BATCHED_TOKENS` / `GPU_MEMORY_UTILIZATION` | `8096` / `0.95` |
-| `VLLM_API_KEY` | 提交前单独配置本实例专用密钥 |
+| `VLLM_API_KEY` | 已为新实例生成并配置专用密钥 |
 
 「启动命令」按顺序填入 `/bin/bash`、`-c` 和下面整段内容。启动配置沿用现网的 vLLM Ascend 参数，将可见设备扩为 8 张，并显式启用服务鉴权。此模型与镜像组合的 TP8 启动结果需以部署日志确认。
 
@@ -107,11 +131,23 @@ exec vllm serve "$MODEL_DIR" \
   --trust-remote-code
 ```
 
-## 5. 提交与验收（待执行）
+2026-12-03 15:03:20，平台创建 `logistics-llm-step120-8npu`。实例详情显示 8 张 Ascend 910 独占卡，容器调度到 `jz-myai-prod-worker-10`。首次拉取镜像耗时约 4 分 9 秒。vLLM 日志确认 `TP0` 至 `TP7` 均完成模型权重加载，随后 API 启动。最终实例状态为「健康」，容器为 `Running`，重启次数为 `0`。集群内入口为 `http://logistics-llm-step120-8npu-simple-service.ws-qlt98q:8011`。
+
+## 5. 服务验收（已通过）
 
 1. 权重校验通过并设置独立 API Key 后提交新实例。到「概览」核对 8 卡规格、`jz-myai-prod-worker-10` 和容器状态。若保持 `Pending`，查看「事件」中的 8 卡配额、节点资源及标签匹配结果。
 2. 从「日志」确认模型载入、TP8 工作进程和 `8011` 监听就绪。若启动失败，先定位首个模型文件、昇腾通信或推理参数错误。
 3. 从新实例「概览 → 访问地址」复制实际集群内地址。在开发容器中用新密钥请求 `/v1/models`，检查返回 `logistics-llm-step120-8npu`。再请求 `/v1/chat/completions`，记录 HTTP 状态、模型别名和是否返回正常正文。
-4. 若要评估 8 卡是否改善旧实例的体验，用相同提示、输入长度和并发对照首字延迟、总耗时及吞吐。健康检查和一次成功对话只能验证服务可用。
+4. 发起 4 路同时到达的短请求，逐条核对 HTTP 状态、模型标识和正文。要量化相对 4 卡的提升，还需用相同提示、输入长度及并发测量首字延迟、总耗时和吞吐。
 
-截至本记录更新，已准备挂载目录、Git LFS 和 8 卡配置草稿。模型仓库认证尚待完成，实例尚未提交，推理接口尚未验证。
+实际验收在 `worker10-cpu` 容器内完成，使用实例详情中的集群内地址。
+
+| 验收项 | 实际结果 |
+|---|---|
+| `GET /health` | 就绪 |
+| `GET /v1/models` 无密钥 | HTTP `401` |
+| `GET /v1/models` 带密钥 | HTTP `200`，返回 `logistics-llm-step120-8npu` |
+| `POST /v1/chat/completions` 单条请求 | HTTP `200`，正文为 `OK`，耗时 `4.85 s` |
+| `POST /v1/chat/completions` 4 路并发短请求 | 4/4 均为 HTTP `200` 并回复 `OK`，单条耗时约 `5.20–5.29 s` |
+
+首次验收使用短提示，以上耗时只反映这次集群内冒烟测试。尚未做 4 卡与 8 卡的同负载对照。
