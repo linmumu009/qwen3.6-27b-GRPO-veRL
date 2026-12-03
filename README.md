@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.201（2026-12-03）
+
+- 为[外部接口测速脚本](scripts/benchmark_logistics_external_api.py)增加单实例和固定提示批次选项，记录自有 8 卡服务的 MTP 配置对照与验证结果。
+
 ## v1.13.200（2026-12-03）
 
 - 为[物流外部接口测速脚本](scripts/benchmark_logistics_external_api.py)增加短预热、长流进度和双端点同时启动选项，记录 49,152 token 输出的配对测试。

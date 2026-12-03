@@ -106,7 +106,7 @@ git -C "$model" lfs fsck --objects HEAD
 | `MAX_NUM_BATCHED_TOKENS` / `GPU_MEMORY_UTILIZATION` | `8096` / `0.95` |
 | `VLLM_API_KEY` | 已为新实例生成并配置专用密钥 |
 
-「启动命令」按顺序填入 `/bin/bash`、`-c` 和下面整段内容。启动配置沿用现网的 vLLM Ascend 参数，将可见设备扩为 8 张，并显式启用服务鉴权。此模型与镜像组合的 TP8 启动结果需以部署日志确认。
+首次部署时，「启动命令」依次填入 `/bin/bash`、`-c` 和下面整段内容。启动配置沿用现网的 vLLM Ascend 参数，将可见设备扩为 8 张，并显式启用服务鉴权。当前生产使用第 9 节验证通过的 MTP4 参数。
 
 ```bash
 set -e
@@ -206,3 +206,31 @@ python scripts/benchmark_logistics_external_api.py --rounds 1 --parallel-pair \
 | 客户端首个输出片段 | 2.262 s | 1.730 s |
 
 8 卡这次早 68.702 秒完成，完整耗时缩短 16.5%，端到端输出速度提高 19.7%。48K 将绝对耗时差拉到 1 分 8.7 秒，相对降幅与 128 token 的 6 组配对中位数（16.4%）接近。长输出只测了 1 组，结果尚不能代表长输出延迟的分布。原始计时数据保存在 `/workspace/mnt03/llin/logs/logistics-external-49152-pair-20261203.json`。
+
+## 9. 自有 8 卡服务的 MTP 调优
+
+实验只更新和调用 `logistics-llm-step120-8npu`。保留 `worker10`、TP8、权重、缓存路径、镜像和 HTTPS 网关。开启版通过 `--speculative-config` 设置 `qwen3_5_mtp` 与草稿深度，关闭版只移除这一参数。保存前确认在途请求和排队数均为 0。平台 Deployment 使用 `maxSurge: 0`、`maxUnavailable: 1`，更新会替换旧容器。每次替换后等外部 `/health` 通过，再做 128 token 短预热。
+
+短输出使用 6 条 128 token 请求，长输出使用 2 条 4,096 token 请求。不同配置重复同一组提示、长度与采样参数，测试从同一个 `worker10-cpu` 客户端访问自有外部 HTTPS 地址。48K 使用第 8 节的相同提示批次和长度。以下命令以 128 token 为例。
+
+```bash
+python scripts/benchmark_logistics_external_api.py --model logistics-llm-step120-8npu \
+  --rounds 6 --max-tokens 128 --prompt-tag mtp128-20261203 --timeout 1800 \
+  --output mtp-128-result.json
+```
+
+另外通过 `/metrics` 取样，计算测量窗口内被目标模型接受的草稿 token 数除以草稿 token 总数。MTP3 的 128 token 组接受 564/1,002（56.3%），4,096 token 组接受 5,884/7,314（80.4%）。接受率取决于输入和实际输出，保留端到端耗时作为选择配置的主指标。[vLLM 草稿接受指标](https://docs.vllm.ai/en/latest/features/speculative_decoding/acceptance_metrics/)
+
+| 配置 | 128 token 完整耗时中位数（6 条） | 4,096 token 完整耗时中位数（2 条） | 49,152 token 完整耗时（1 条） |
+|---|---:|---:|---:|
+| MTP 关闭 | 2.335 s | 70.612 s | 870.613 s |
+| MTP3 | 1.417 s | 32.351 s | 348.123 s |
+| MTP4 | **1.365 s** | **29.895 s** | **297.600 s** |
+
+48K 的三种配置都报告了 63 个输入 token 和 49,152 个输出 token。关闭时为 56.46 token/s，MTP3 为 141.19 token/s。MTP3 在本次长输出对照中节省 522.490 秒，耗时减少 60.0%。MTP3 的 48K 样本来自第 8 节，MTP 关闭后的样本在同一实例上用相同提示批次复跑。
+
+MTP4 以同批次完整返回 49,152 token，端到端输出速度 165.16 token/s。相对 MTP3，128、4,096 和 49,152 token 的总耗时分别再下降 3.7%、7.6% 和 14.5%。128 token 有 5/6 条更快，4,096 token 有 1/2 条更快且两条的中位数更低。长输出每个配置只有一条。MTP4 长输出窗口接受 39,255/40,096 个草稿 token，其中第 4 个位置接受 9,707 次，确认第四个草稿 token 参与运行。
+
+保留线上 `qwen3_5_mtp`，`num_speculative_tokens=4`、`rejection_sample_method=standard`。实例在 `jz-myai-prod-worker-10` 上健康运行，容器重启次数为 0。外部 HTTPS 的 `/health` 返回 `200`，未携带密钥的 `/v1/models` 返回 `401`，带密钥的正常短对话返回 `200` 和 `OK`。回退时可在自有实例的启动命令中把 `num_speculative_tokens` 改回 `3`，等待健康检查恢复。
+
+原始样本位于 `worker10` 的 `/workspace/mnt03/llin/logs/`，命名前缀分别为 `logistics-mtp-20261203-k3`、`logistics-mtp-20261203-off-run` 和 `logistics-mtp-20261203-k4-run`。本轮覆盖单请求延迟，多并发和更大的推测深度仍需独立验证。

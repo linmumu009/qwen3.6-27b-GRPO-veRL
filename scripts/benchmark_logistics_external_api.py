@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the 4-card and 8-card logistics models through their HTTPS APIs."""
+"""Benchmark one or both logistics models through their HTTPS APIs."""
 
 from __future__ import annotations
 
@@ -8,9 +8,11 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from getpass import getpass
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
+import re
 from statistics import median
 import sys
 import time
@@ -186,30 +188,31 @@ def run_sample(endpoint, key, prompt, round_number, max_tokens, timeout):
         print(f"{round_number:02d} {endpoint.model}: first output {result.ttft_s:.3f} s, "
               f"total {result.total_s:.3f} s, end-to-end {result.e2e_tps:.2f} tok/s, "
               f"decode {rate} tok/s", flush=True)
-    except (URLError, OSError, ValueError) as exc:
+    except (URLError, OSError, ValueError, HTTPException) as exc:
         row.update(status="error", error=problem(exc))
         print(f"{round_number:02d} {endpoint.model}: {row['error']}", flush=True)
     return row
 
 
-def summarize(rows):
-    complete_pairs = {
+def summarize(rows, endpoints=ENDPOINTS):
+    complete_rounds = {
         round_number
         for round_number in {row["round"] for row in rows}
-        if sum(row["round"] == round_number and row["status"] == "ok" for row in rows) == 2
+        if sum(row["round"] == round_number and row["status"] == "ok" for row in rows) == len(endpoints)
     }
     summary = {}
-    for endpoint in ENDPOINTS:
+    count_label = "pairs" if len(endpoints) == 2 else "samples"
+    for endpoint in endpoints:
         samples = [
             row for row in rows
-            if row["model"] == endpoint.model and row["round"] in complete_pairs
+            if row["model"] == endpoint.model and row["round"] in complete_rounds
         ]
         medians = {}
         for metric in ("ttft_s", "total_s", "e2e_tps", "decode_tps"):
             values = [row[metric] for row in samples if row[metric] is not None]
             medians[metric] = median(values) if values else None
         summary[endpoint.model] = {
-            "pairs": len(samples),
+            count_label: len(samples),
             "batched_streams": sum(row["decode_tps"] is None for row in samples),
             **medians,
         }
@@ -218,30 +221,37 @@ def summarize(rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rounds", type=int, default=6, help="Paired measured requests (default: 6)")
+    parser.add_argument("--rounds", type=int, default=6, help="Measured requests per endpoint (default: 6)")
+    parser.add_argument("--model", choices=[endpoint.model for endpoint in ENDPOINTS], help="Benchmark only one endpoint")
+    parser.add_argument("--prompt-tag", help="Reuse the same generated prompts across server configurations")
     parser.add_argument("--max-tokens", type=int, default=128, help="Fixed output tokens per request")
     parser.add_argument("--timeout", type=float, default=60, help="Connection and read timeout in seconds")
     parser.add_argument("--parallel-pair", action="store_true", help="Start both endpoints together within each round")
-    parser.add_argument("--check", action="store_true", help="Check both /models endpoints without keys")
+    parser.add_argument("--check", action="store_true", help="Check the selected /models endpoints without keys")
     parser.add_argument("--output", type=Path, help="Write timing and token counts to a new JSON file")
     args = parser.parse_args()
     if args.rounds < 1 or args.max_tokens < 2 or args.timeout <= 0:
         parser.error("require at least one round, at least two output tokens, and a positive timeout")
     if args.output and args.output.exists():
         parser.error("--output must name a new file")
+    if args.model and args.parallel_pair:
+        parser.error("--parallel-pair requires both endpoints")
+    if args.prompt_tag and not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", args.prompt_tag):
+        parser.error("--prompt-tag must contain 1–48 ASCII letters, digits, underscores, or hyphens")
+    endpoints = tuple(endpoint for endpoint in ENDPOINTS if not args.model or args.model == endpoint.model)
 
     if args.check:
-        for endpoint in ENDPOINTS:
+        for endpoint in endpoints:
             try:
                 model_check(endpoint, "", args.timeout)
                 status = "HTTP 200, expected model listed"
-            except (URLError, OSError, ValueError) as exc:
+            except (URLError, OSError, ValueError, HTTPException) as exc:
                 status = problem(exc)
             print(f"{endpoint.model}: {status}")
         return 0
 
     keys = {}
-    for endpoint in ENDPOINTS:
+    for endpoint in endpoints:
         key = os.environ.get(endpoint.key_env)
         if not key and sys.stdin.isatty():
             key = getpass(f"API Key for {endpoint.model}: ")
@@ -249,19 +259,19 @@ def main():
             parser.error(f"missing API Key for {endpoint.model}; set {endpoint.key_env}")
         keys[endpoint.model] = key.strip()
 
-    for endpoint in ENDPOINTS:
+    for endpoint in endpoints:
         try:
             model_check(endpoint, keys[endpoint.model], args.timeout)
             measure(endpoint, keys[endpoint.model], "预热：解释物流签收的基本流程。", min(128, args.max_tokens), args.timeout)
-        except (URLError, OSError, ValueError) as exc:
+        except (URLError, OSError, ValueError, HTTPException) as exc:
             print(f"{endpoint.model} warmup failed: {problem(exc)}", file=sys.stderr)
             return 1
 
     started_at = datetime.now(timezone.utc)
-    run_label = started_at.strftime("%Y%m%dT%H%M%S%f")
+    run_label = args.prompt_tag or started_at.strftime("%Y%m%dT%H%M%S%f")
     rows = []
     for round_number in range(1, args.rounds + 1):
-        order = ENDPOINTS if round_number % 2 else ENDPOINTS[::-1]
+        order = endpoints if round_number % 2 else endpoints[::-1]
         scenario = PROMPTS[(round_number - 1) % len(PROMPTS)]
         prompt = f"批次 {run_label}，演练案例 {round_number:02d}。请用中文分点回答：{scenario}"
         jobs = [
@@ -275,9 +285,10 @@ def main():
         else:
             rows.extend(run_sample(*job) for job in jobs)
 
-    summary = summarize(rows)
+    summary = summarize(rows, endpoints)
     report = {
         "started_at_utc": started_at.isoformat(),
+        "prompt_tag": run_label,
         "output_tokens": args.max_tokens,
         "rounds": args.rounds,
         "parallel_pair": args.parallel_pair,
