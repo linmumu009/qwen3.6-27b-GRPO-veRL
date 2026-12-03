@@ -150,7 +150,7 @@ exec vllm serve "$MODEL_DIR" \
 | `POST /v1/chat/completions` 单条请求 | HTTP `200`，正文为 `OK`，耗时 `4.85 s` |
 | `POST /v1/chat/completions` 4 路并发短请求 | 4/4 均为 HTTP `200` 并回复 `OK`，单条耗时约 `5.20–5.29 s` |
 
-首次验收使用短提示，以上耗时只反映这次集群内冒烟测试。尚未做 4 卡与 8 卡的同负载对照。
+首次验收使用短提示，以上耗时只反映这次集群内冒烟测试。外部接口的配对测试见第 7 节。
 
 ## 6. 开通外部 Ingress（已完成）
 
@@ -164,3 +164,26 @@ exec vllm serve "$MODEL_DIR" \
 | `GET /v1/models` 无密钥 | HTTP `401` |
 | `GET /v1/models` 带密钥 | HTTP `200`，返回 `logistics-llm-step120-8npu` |
 | `POST /v1/chat/completions` | HTTP `200`，正文为 `OK` |
+
+## 7. 外部 URL 调用速度对比
+
+使用[测速脚本](../scripts/benchmark_logistics_external_api.py)从同一个客户端访问两个外部 HTTPS 地址，从 `4` 卡的 `logistics-llm` 和 `8` 卡的 `logistics-llm-step120-8npu` 各取 6 条正式样本。每轮为同一条中文物流提示，交替交换先后顺序，关闭思考，单请求并发，固定生成 128 个 token。两个端点各一次预热，预热耗时排除在统计外。样本使用每批唯一的提示标记，减少完整提示在前一批请求中的缓存命中。
+
+```bash
+python scripts/benchmark_logistics_external_api.py --rounds 6 --max-tokens 128 \
+  --output logistics-external-latency.json
+```
+
+脚本默认分别通过隐藏提示读取两套推理 API Key，也可通过 `LOGISTICS_4CARD_API_KEY` 和 `LOGISTICS_8CARD_API_KEY` 提供。请求各自固定到对应 HTTPS 端点，请求头、提示内容和生成文本均不写入结果文件。若只检查访问，使用 `--check`，当前两个端点无密钥时均返回 `401`。
+
+完整耗时从发送请求计到流式 `[DONE]`。端到端 token/s 为完整请求返回的生成 token 数除以完整耗时。首个输出片段是客户端可见时间。如果首末输出片段的到达时间差少于 50 毫秒，脚本将该样本的独立解码速度标为 `null`，防止把集中到达的流式片段误当作模型的真实解码速度。
+
+2026-12-03 16:17，从 `worker10-cpu` 开发容器通过各自的外部 HTTPS 域名完成 6 组配对，12 条请求全部通过。每组输入 token 数一致，每条正式响应生成 128 token。
+
+| 指标（中位数） | yehairui `logistics-llm`，4 卡 | `logistics-llm-step120-8npu`，8 卡 |
+|---|---:|---:|
+| 完整响应耗时 | 1.627 s | 1.360 s |
+| 端到端输出速度 | 78.67 token/s | 94.20 token/s |
+| 客户端首个输出片段 | 1.626 s | 1.359 s |
+
+8 卡服务 6 组都更快，完整耗时中位数低 16.4%，端到端输出速度中位数高 19.7%。12 条响应的首末输出片段到达跨度均小于 1.1 ms，表现为集中到达，无法从这次外部测试拆出真实首 token 延迟或独立解码速度。该结果描述本次单并发外部调用体验，未控制线上排队、网关和部署差异。原始计时数据保存在 `/workspace/mnt03/llin/logs/logistics-external-4card-vs-8card-verified-20261203.json`。
