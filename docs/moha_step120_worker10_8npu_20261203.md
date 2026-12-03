@@ -38,7 +38,9 @@ test -w "$base/cache/logistics-llm-step120-8npu"
 
 ## 3. 从魔哈拉取并校验模型（待下载认证）
 
-在模型仓库的「下载模型 → Git」复制普通 `git clone` 中的仓库 URL。从 10 号机开发终端发起匿名 `git ls-remote` 时，仓库要求 Git 身份验证。请在终端交互提示中完成认证，凭据通过终端的认证提示提供。
+在模型仓库的「下载模型 → Git」复制普通 `git clone` 中的仓库 URL。从 10 号机发起匿名 `git ls-remote` 时，仓库要求认证。首次交互认证失败后，Git 服务明确提示已停用账号密码，须使用用户访问令牌。
+
+在「个人设置 → 访问密钥」取得现有用户令牌。终端出现 `Username` 时输入魔哈用户名，出现 `Password` 时粘贴令牌。如果 LFS 拉取另外提示认证，使用同样的用户名和令牌。通过终端的交互提示提供凭据。
 
 ```bash
 base=/workspace/mnt03/llin
