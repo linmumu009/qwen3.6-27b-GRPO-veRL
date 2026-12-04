@@ -1,15 +1,17 @@
 # API接口文档
 
+在可访问魔哈内网的环境中调用 `http://10.200.100.2:30750/v1`。模型名填写 `logistics-llm`。
+
 把示例中的 `YOUR_API_KEY` 替换为发给你的 API Key，再把 `messages` 里的内容换成要问的问题。
 
 ## cURL
 
 ```bash
-curl --no-buffer 'https://logistics-llm-2.my.zspt.myzsjd.com/v1/chat/completions' \
+curl --no-buffer 'http://10.200.100.2:30750/v1/chat/completions' \
   -H 'Authorization: Bearer YOUR_API_KEY' \
   -H 'Content-Type: application/json' \
   --data '{
-    "model": "logistics-llm-2",
+    "model": "logistics-llm",
     "messages": [{"role": "user", "content": "请只回复 OK。"}],
     "stream": false,
     "max_tokens": 32,
@@ -27,10 +29,10 @@ import json
 from urllib.request import Request, urlopen
 
 api_key = "YOUR_API_KEY"
-url = "https://logistics-llm-2.my.zspt.myzsjd.com/v1/chat/completions"
+url = "http://10.200.100.2:30750/v1/chat/completions"
 
 payload = {
-    "model": "logistics-llm-2",
+    "model": "logistics-llm",
     "messages": [{"role": "user", "content": "请只回复 OK。"}],
     "stream": False,
     "max_tokens": 32,
@@ -56,7 +58,7 @@ with urlopen(request, timeout=120) as response:
 
 | 参数 | 类型 | 说明 |
 | --- | --- | --- |
-| `model` | 字符串 | 必填，填写 `logistics-llm-2`。 |
+| `model` | 字符串 | 必填，填写 `logistics-llm`。 |
 | `messages` | 数组 | 必填。每条消息包含 `role` 和 `content`，单轮提问的 `role` 填 `user`。 |
 | `stream` | 布尔值 | `false` 一次返回 JSON，正文在 `choices[0].message.content`。`true` 返回 SSE，按顺序读取 `choices[0].delta.content`，收到 `data: [DONE]` 后结束。 |
 | `max_tokens` | 整数 | 可选，限制本次生成的 token 数。输入和输出合计最多 128,000 token。 |

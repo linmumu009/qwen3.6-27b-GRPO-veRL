@@ -2,7 +2,7 @@
 
 2026-12-03 · 基地集群 · 顺丰工作空间
 
-已在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。魔哈显示名称和 API 主模型名为 `logistics-llm-2`，平台实例 ID 为 `logistics-llm-step120-8npu`。
+10 号机的 8 卡服务现由魔哈「推理服务」运行，显示名和 API 模型名均为 `logistics-llm`，实例 ID 为 `logistics-llm-inference`。模型为 `shun-feng/qwen3-6-27b-step120-opensource`，权重位于 `llin` 目录。当前部署及验收见[第 17 节](#17-迁移到魔哈推理服务)，第 1–16 节保留原应用实例的操作与测速记录。
 
 8 卡推理服务的外部地址和 cURL、Python 示例见[API接口文档](./API接口文档.md)。
 
@@ -328,3 +328,22 @@ MTP4 以同批次完整返回 49,152 token，端到端输出速度 165.16 token/
 2026-12-04 在确认可以停用原 Key、在途和排队请求均为 0 后，仅修改自有 8 卡实例的鉴权配置。移除 `VLLM_API_KEY`，保留 `VLLM_API_KEY_SK`，启动时校验该变量非空并通过 `--api-key "$VLLM_API_KEY_SK"` 传给 vLLM。保存后平台重建容器，核对新 Pod 的环境和启动参数，确认只配置了现有的 `sk-` Key。
 
 新容器就绪后，外部 `/health` 返回 `200`。使用旧 Key 调用 `/v1/models`、`/v1/chat/completions` 均返回 `401`，无 Key 的 `/v1/models` 也返回 `401`。使用新 Key 查询模型和发送普通对话均返回 `200`，对话正文为 `OK`。本地流式脚本已换用新 Key，实测收到 `OK` 和流结束事件。
+
+## 17. 迁移到魔哈推理服务
+
+2026-12-04 迁移至同一个顺丰工作空间的「推理服务」入口。
+
+1. 在「应用实例」中核对原 8 卡 `logistics-llm-2` 和 yehairui 的原 4 卡 `logistics-llm` 的在途与排队请求均为 0。依次选择「操作 → 停止」，确认两个实例均显示「已暂停」，且容器列表为空。
+2. 进入「推理服务 → 创建推理服务」，选择 `system/vllm-ascend` 并点击「部署」。模板版本为 `1.0.21`，引擎版本选 `v0.23.0 (CANN 9.1)`，硬件选 `A3`。显示名和 API `model` 均设为 `logistics-llm`。暂停的 4 卡实例仍占用同名资源 ID，因此新推理服务 ID 使用 `logistics-llm-inference`。
+3. 选 `Ascend910 * 8 . 300CPU . 400Gi . 顺丰`，使用节点选择器 `sf=worker10` 和单副本。模型来源选本地目录 `/workspace/llin-model`，使用 `extraVolumes` 和 `extraVolumeMounts` 把 10 号机上的 `/mnt03/llin/models/qwen3-6-27b-step120-opensource` 只读挂载到该路径。复用第 3 节校验过的 `llin` 权重。
+4. 在引擎参数中设置 TP8、BF16、128,000 token 上下文、最大并发序列 32、批处理 token 上限 8,192、NPU 显存使用率 0.90，以及异步调度。MTP 使用 `qwen3_5_mtp`，深度为 3，草稿模型设置 `enforce_eager: true`，图模式为 `FULL_DECODE_ONLY`，关闭前缀缓存。`runtime.env` 使用 `NCCL_IB_DISABLE=1`、`HCCL_OP_EXPANSION_MODE=AIV`、`HCCL_BUFFSIZE=512`、`PYTORCH_NPU_ALLOC_CONF=expandable_segments:True`、`OMP_PROC_BIND=false`、`OMP_NUM_THREADS=1`、`TASK_QUEUE_ENABLE=1`。推理端口为 8000，访问类型为 `NodePort`。 [vLLM Ascend 0.23.0 模型部署指南](https://docs.vllm.ai/projects/ascend/en/v0.23.0/tutorials/models/Qwen3.5-27B-Qwen3.6-27B.html)
+5. 在 `runtime.env` 的 `VLLM_API_KEY` 中填写现有的 `sk-` Key。启动参数使用 `--api-key "${VLLM_API_KEY:?Configure VLLM_API_KEY before deploy}"`，该变量缺失或为空时启动会失败。用户在平台确认提交。
+6. 从服务「概览」和容器核对实际调度节点 `jz-myai-prod-worker-10`、镜像 `quay.io/ascend/vllm-ascend:v0.23.0-a3`、`vllm-ascend` 包版本 `0.23.0`、模型目录只读挂载及 8 个张量并行 rank。平台分配的内部入口为 `http://10.200.100.2:30750`。
+7. 等待权重加载和图编译完成。核对 Deployment 的就绪副本与可用副本均为 1，容器为 `Running`、重启 0 次，魔哈概览显示「健康」。从集群内分别通过 Service 和 NodePort 发送同样的对话请求。请求 `model` 为 `logistics-llm`，提示词为「请只回复 OK。」，`max_tokens=32`、`temperature=0`、关闭思考。
+
+| 路径 | `/health` | 无 Key 查询模型 | 使用 `sk-` Key 查询模型 | 普通对话 | SSE 对话 |
+| --- | --- | --- | --- | --- | --- |
+| `http://logistics-llm-inference-vllm-ascend.ws-qlt98q:8000` | `200` | `401` | `200`，含 `logistics-llm` | `200`，`OK` | `200`，`OK`，收到 `[DONE]` |
+| `http://10.200.100.2:30750` | `200` | `401` | `200`，含 `logistics-llm` | `200`，`OK` | `200`，`OK`，收到 `[DONE]` |
+
+这两个入口均用于内网。新实例只分配了 NodePort，「发布服务」在控制台中不可用，当前暂无外部 HTTPS 地址。从本地 Windows 环境测试内网地址时，HTTP 连接未能建立。cURL、Python 示例和请求参数见[API 接口文档](./API接口文档.md)。
