@@ -280,3 +280,9 @@ MTP4 以同批次完整返回 49,152 token，端到端输出速度 165.16 token/
 | 外部 HTTPS | 3 | 1,462.7 ms | 0.9 ms | 1,463.7 ms |
 
 **成批送达从 NGINX Ingress 开始。** 绕过公网直接访问 Ingress 仍可复现。两条 HTTPS 路径均返回 `Server: nginx/1.21.5` 和 `Transfer-Encoding: chunked`，此轮 `Accept-Encoding: identity` 下响应无 `Content-Encoding`。修复前应核对该路由生成的 NGINX 配置，确认 `proxy_buffering` 的实际取值。按控制器类型对该路由关闭响应缓冲后，使用同样的 128 和 1,024 token 复测首段及首末间隔。本轮仅做只读检查和调用测量。 [Ingress-NGINX 代理缓冲](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#proxy-buffering) · [NGINX Ingress Controller 注解](https://docs.nginx.com/nginx-ingress-controller/configuration/ingress-resources/advanced-configuration-with-annotations/)
+
+## 12. 关闭 8 卡 Ingress 响应缓冲的权限核对
+
+2026-12-04 核对目标 `ws-qlt98q/logistics-llm-step120-8npu-simple-service`。魔哈「应用市场 → simple-service → v1.0.1」的 JSON Schema 和默认 Values 均只列出 `ingress.host`。在 8 卡推理容器中使用其现有 Kubernetes 身份，读取该 Ingress 和 `IngressClass/nginx` 均返回 HTTP `403`，针对该 Ingress 的 `SelfSubjectAccessReview` 返回 `patch=false`。本次权限核对未提交线上变更，关闭后的复测待执行。
+
+取得授权管理入口后，先读取 `IngressClass/nginx` 的 `.spec.controller` 和目标 Ingress 的现有注解。只对上述资源设置控制器对应的响应缓冲注解。社区 Ingress-NGINX 使用 `nginx.ingress.kubernetes.io/proxy-buffering: "off"`，F5 NGINX Ingress Controller 使用 `nginx.org/proxy-buffering: "false"`。变更后核对原 Pod、HTTPS 和无密钥 `401`，再按第 11 节对集群 Service 和外部 HTTPS 重跑 128、1,024 token 的同组请求。 [Ingress-NGINX 代理缓冲](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#proxy-buffering) · [F5 注解](https://docs.nginx.com/nginx-ingress-controller/configuration/ingress-resources/advanced-configuration-with-annotations/)
