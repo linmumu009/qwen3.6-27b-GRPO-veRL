@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.203（2026-12-04）
+
+- 新增[8 卡物流推理接口调用指南](docs/logistics_llm_step120_8npu_api.md)，记录外部 HTTPS 地址、鉴权方式及已验证的 cURL 和 Python 调用示例。
+
 ## v1.13.202（2026-12-04）
 
 - 在自有 TP8 实例实测 MTP5、MTP6、MTP7 的 128、4,096 和 49,152 token 延迟，记录短答与长输出的取舍，并恢复验证 MTP4 作为日常默认。[MTP 深度对照](docs/moha_step120_worker10_8npu_20261203.md#10-mtp567-深度对照)

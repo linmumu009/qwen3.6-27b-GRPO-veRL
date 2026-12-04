@@ -4,6 +4,8 @@
 
 已在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。实例名和 API 模型名均为 `logistics-llm-step120-8npu`。
 
+外部接口地址和 cURL、Python 示例见[8 卡推理接口调用指南](./logistics_llm_step120_8npu_api.md)。
+
 ## 1. 核对节点和磁盘（已完成）
 
 在「工作台 → 开发服务 → `worker10-cpu` → 概览 → 容器组列表」确认运行节点为 `jz-myai-prod-worker-10`。该开发服务的节点选择器为 `sf=worker10`。在容器组行的「更多操作 → 终端」执行以下检查。
