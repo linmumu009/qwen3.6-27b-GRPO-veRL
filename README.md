@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.202（2026-12-04）
+
+- 在自有 TP8 实例实测 MTP5、MTP6、MTP7 的 128、4,096 和 49,152 token 延迟，记录短答与长输出的取舍，并恢复验证 MTP4 作为日常默认。[MTP 深度对照](docs/moha_step120_worker10_8npu_20261203.md#10-mtp567-深度对照)
+
 ## v1.13.201（2026-12-03）
 
 - 为[外部接口测速脚本](scripts/benchmark_logistics_external_api.py)增加单实例和固定提示批次选项，记录自有 8 卡服务的 MTP 配置对照与验证结果。

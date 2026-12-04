@@ -233,4 +233,21 @@ MTP4 以同批次完整返回 49,152 token，端到端输出速度 165.16 token/
 
 保留线上 `qwen3_5_mtp`，`num_speculative_tokens=4`、`rejection_sample_method=standard`。实例在 `jz-myai-prod-worker-10` 上健康运行，容器重启次数为 0。外部 HTTPS 的 `/health` 返回 `200`，未携带密钥的 `/v1/models` 返回 `401`，带密钥的正常短对话返回 `200` 和 `OK`。回退时可在自有实例的启动命令中把 `num_speculative_tokens` 改回 `3`，等待健康检查恢复。
 
-原始样本位于 `worker10` 的 `/workspace/mnt03/llin/logs/`，命名前缀分别为 `logistics-mtp-20261203-k3`、`logistics-mtp-20261203-off-run` 和 `logistics-mtp-20261203-k4-run`。本轮覆盖单请求延迟，多并发和更大的推测深度仍需独立验证。
+原始样本位于 `worker10` 的 `/workspace/mnt03/llin/logs/`，命名前缀分别为 `logistics-mtp-20261203-k3`、`logistics-mtp-20261203-off-run` 和 `logistics-mtp-20261203-k4-run`。本轮覆盖单请求延迟，更大的推测深度见第 10 节，多并发仍需独立验证。
+
+## 10. MTP5、6、7 深度对照
+
+2026-12-04 在 `logistics-llm-step120-8npu` 上依次设置 `num_speculative_tokens` 为 `5`、`6`、`7`，最后恢复 `4` 并复测。每档均通过浏览器编辑自有应用实例并保存，编辑前核对在途和排队请求为 0。测速从 `worker10-cpu` 通过同一个外部 HTTPS 接口执行。通过 `/metrics` 确认引擎进程已更换，再检查实际草稿 token 数和推测步数之比等于该档配置。
+
+沿用第 9 节的三组提示和输出长度。每档每种长度先做 128 token 预热。下表四档均为同日测试。回读原始 JSON，逐组确认提示批次、输入 token 数以及完整的固定输出长度都一致。
+
+| 深度 | 128 token 完整耗时中位数（6 条） | 4,096 token 完整耗时中位数（2 条） | 49,152 token 完整耗时（1 条） | 49,152 token 端到端速度 |
+|---|---:|---:|---:|---:|
+| MTP4 | **1.446 s** | 31.228 s | 300.713 s | 163.45 token/s |
+| MTP5 | 1.455 s | 30.125 s | 269.330 s | 182.50 token/s |
+| MTP6 | 1.518 s | 31.807 s | **247.420 s** | **198.66 token/s** |
+| MTP7 | 1.562 s | **29.587 s** | 278.193 s | 176.68 token/s |
+
+长输出单样本中，MTP6 相比 MTP4 提前 53.293 秒完成，耗时降低 17.7%。同一对照中，MTP5、MTP6、MTP7 的 48K 草稿接受率分别为 96.5%、95.9%、76.0%。128 token 下 MTP4 和 MTP5 的中位数相差约 9 毫秒，两者都快于 MTP6、MTP7。MTP7 在两条 4,096 token 请求上的中位数比 MTP4 低约 5.3%。
+
+线上默认按日常短答延迟选择 MTP4。恢复后 10 号机容器处于健康状态，外部 HTTPS 的健康检查返回 `200`、无密钥模型列表返回 `401`、带密钥短对话返回 `200` 和 `OK`。48K 单请求优先级更高的场景中，MTP6 是本轮已测配置里最快的。原始样本保存在 `/workspace/mnt03/llin/logs/`，文件名前缀为 `logistics-mtp-sweep-20261204-k`。本轮只验证单并发，48K 每档各测一次。
