@@ -32,8 +32,9 @@ class Endpoint:
 
 ENDPOINTS = (
     Endpoint("logistics-llm", "LOGISTICS_4CARD_API_KEY"),
-    Endpoint("logistics-llm-step120-8npu", "LOGISTICS_8CARD_API_KEY"),
+    Endpoint("logistics-llm-2", "LOGISTICS_8CARD_API_KEY"),
 )
+MODEL_ALIASES = {"logistics-llm-step120-8npu": "logistics-llm-2"}
 PROMPTS = (
     "解释运输时效、派送时效与签收时效的差异，并给出例子。",
     "为包裹首次派送失败设计核查与重新派送流程，说明各环节责任。",
@@ -222,7 +223,11 @@ def summarize(rows, endpoints=ENDPOINTS):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=6, help="Measured requests per endpoint (default: 6)")
-    parser.add_argument("--model", choices=[endpoint.model for endpoint in ENDPOINTS], help="Benchmark only one endpoint")
+    parser.add_argument(
+        "--model",
+        choices=tuple(endpoint.model for endpoint in ENDPOINTS) + tuple(MODEL_ALIASES),
+        help="Benchmark only one endpoint",
+    )
     parser.add_argument("--prompt-tag", help="Reuse the same generated prompts across server configurations")
     parser.add_argument("--max-tokens", type=int, default=128, help="Fixed output tokens per request")
     parser.add_argument("--timeout", type=float, default=60, help="Connection and read timeout in seconds")
@@ -238,7 +243,10 @@ def main():
         parser.error("--parallel-pair requires both endpoints")
     if args.prompt_tag and not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", args.prompt_tag):
         parser.error("--prompt-tag must contain 1–48 ASCII letters, digits, underscores, or hyphens")
-    endpoints = tuple(endpoint for endpoint in ENDPOINTS if not args.model or args.model == endpoint.model)
+    selected_model = MODEL_ALIASES.get(args.model, args.model)
+    endpoints = tuple(
+        endpoint for endpoint in ENDPOINTS if not selected_model or selected_model == endpoint.model
+    )
 
     if args.check:
         for endpoint in endpoints:

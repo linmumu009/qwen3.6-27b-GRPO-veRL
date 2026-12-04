@@ -2,7 +2,7 @@
 
 2026-12-03 · 基地集群 · 顺丰工作空间
 
-已在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。魔哈显示名称为 `logistics-llm-2`，实例 ID 和 API 模型名均为 `logistics-llm-step120-8npu`。
+已在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。魔哈显示名称和 API 主模型名为 `logistics-llm-2`，平台实例 ID 为 `logistics-llm-step120-8npu`。
 
 8 卡推理服务的外部地址和 cURL、Python 示例见[API接口文档](./API接口文档.md)。
 
@@ -156,6 +156,8 @@ exec vllm serve "$MODEL_DIR" \
 
 ## 6. 开通外部 Ingress（已完成）
 
+以下为首次开通记录。当前域名见[第 14 节](#14-切换-api-模型名和外部域名)。
+
 1. 在现有 `logistics-llm-step120-8npu` 的「操作 → 编辑」中，将「服务暴露 → 暴露方式」从 `ClusterIP` 改为 `Ingress`，服务端口保留 `8011`。在「Ingress 配置 → 访问域名」填写 `logistics-llm-step120-8npu.my.zspt.myzsjd.com`，保存配置。
 2. 回到「概览 → 访问地址」，核对平台同时显示外部域名和集群内地址。原容器仍在 `jz-myai-prod-worker-10`，状态为 `Running`，重启次数为 `0`。
 3. 从本机浏览器打开外部 HTTPS 的 `/v1/models`，确认域名可达且无密钥请求被拒绝。再从开发容器通过同一个外部域名带独立 API Key 请求模型列表和对话接口。
@@ -216,7 +218,7 @@ python scripts/benchmark_logistics_external_api.py --rounds 1 --parallel-pair \
 短输出使用 6 条 128 token 请求，长输出使用 2 条 4,096 token 请求。不同配置重复同一组提示、长度与采样参数，测试从同一个 `worker10-cpu` 客户端访问自有外部 HTTPS 地址。48K 使用第 8 节的相同提示批次和长度。以下命令以 128 token 为例。
 
 ```bash
-python scripts/benchmark_logistics_external_api.py --model logistics-llm-step120-8npu \
+python scripts/benchmark_logistics_external_api.py --model logistics-llm-2 \
   --rounds 6 --max-tokens 128 --prompt-tag mtp128-20261203 --timeout 1800 \
   --output mtp-128-result.json
 ```
@@ -292,3 +294,18 @@ MTP4 以同批次完整返回 49,152 token，端到端输出速度 165.16 token/
 2026-12-04 在自有 8 卡实例的「操作 → 编辑」中将「名称」填写为 `logistics-llm-2` 并保存。列表显示新名称，实例 ID 仍为 `logistics-llm-step120-8npu`。保存后原 Pod 继续运行，容器状态为 `Running`，应用状态为健康。
 
 通过原外部 HTTPS 域名验证，无密钥 `/v1/models` 返回 `401`，带密钥的模型列表返回 `200` 并列出 `logistics-llm-step120-8npu`，用该模型名调用普通对话返回 `200` 和 `OK`。应用接入示例见[API接口文档](./API接口文档.md)。
+
+## 14. 切换 API 模型名和外部域名
+
+2026-12-04 在编辑自有 8 卡实例前，验证 `logistics-llm-2.my.zspt.myzsjd.com` 可以解析、TLS 证书匹配，且新入口的 `/health` 返回 `404`。确认旧入口的在途和排队请求均为 0 后，只在实例的 JSON 配置中更新 `ingress.host`、`SERVED_MODEL_NAME` 和 `--served-model-name`。主模型名放在首位，旧模型名作为第二个别名。实例配置提交后由平台重建容器。
+
+| 调用项 | 当前值 |
+| --- | --- |
+| 外部 API Base URL | `https://logistics-llm-2.my.zspt.myzsjd.com/v1` |
+| 主模型名 | `logistics-llm-2` |
+| 兼容模型名 | `logistics-llm-step120-8npu` |
+| 集群内入口 | `http://logistics-llm-step120-8npu-simple-service.ws-qlt98q:8011` |
+
+新 Pod 在 10 号机完成初始化。新域名的 `/health` 返回 `200`，无密钥 `/v1/models` 返回 `401`。带原实例 Key，从集群内和外部查询都列出两个模型名。新地址接受主模型名和兼容模型名，响应的 `model` 均为 `logistics-llm-2`。普通对话和流式对话都返回 `OK`。旧外部域名上的 `/v1/models` 返回 `404`，外部调用方需要切换到新域名。
+
+测速脚本使用新域名，保留旧 `--model` 参数作为选中同一 8 卡端点的兼容写法。调用示例见[API接口文档](./API接口文档.md)。

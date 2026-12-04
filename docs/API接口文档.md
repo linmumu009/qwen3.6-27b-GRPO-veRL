@@ -5,12 +5,14 @@
 | 项目 | 值 |
 | --- | --- |
 | 魔哈应用实例显示名称 | `logistics-llm-2` |
-| HTTPS Base URL | `https://logistics-llm-step120-8npu.my.zspt.myzsjd.com/v1` |
-| 请求中的 `model` | `logistics-llm-step120-8npu` |
+| HTTPS Base URL | `https://logistics-llm-2.my.zspt.myzsjd.com/v1` |
+| 请求中的 `model` | `logistics-llm-2` |
 | 查询模型 | `GET /models` |
 | 对话生成 | `POST /chat/completions`，兼容 OpenAI Chat Completions |
 | 鉴权 | 请求头 `Authorization: Bearer <8 卡实例 API Key>` |
 | 上下文上限 | 128,000 token，包含输入及生成内容 |
+
+已有客户端请更新 Base URL 和 `model`，继续使用手中的实例 Key。新地址也接受 `logistics-llm-step120-8npu` 作为兼容模型名。
 
 ## 获取测试 API Key
 
@@ -18,7 +20,7 @@
 
 1. 测试人员向魔哈应用实例 `logistics-llm-2` 的维护人申请测试访问，由维护人通过团队的凭据共享渠道发放 Key。
 2. 有实例配置读取权限的维护人可以在魔哈的「基地集群 → 顺丰工作空间 → 应用实例」打开该实例，在「操作 → 编辑 → JSON 编辑模式」的容器环境变量中查看 `VLLM_API_KEY`。查看后退出编辑页。 [打开 8 卡应用实例](http://111.9.119.15:5000/console/rune/tenants/shun-feng/clusters/ji-di-ji-qun/workspaces/ws-qlt98q/application/logistics-llm-step120-8npu)
-3. 拿到 Key 后，按下文设置环境变量并运行[查询模型](#查询模型)。收到 HTTP `200` 且模型列表包含 `logistics-llm-step120-8npu`，即表示接口地址和 Key 可用。随后运行[普通对话](#普通对话)验证生成，预期回复 `OK`。
+3. 拿到 Key 后，按下文设置环境变量并运行[查询模型](#查询模型)。收到 HTTP `200` 且模型列表包含 `logistics-llm-2`，即表示接口地址和 Key 可用。随后运行[普通对话](#普通对话)验证生成，预期回复 `OK`。
 
 ## 设置环境变量
 
@@ -27,7 +29,7 @@
 Bash（Linux、macOS 或 Git Bash）
 
 ```bash
-export LOGISTICS_BASE_URL='https://logistics-llm-step120-8npu.my.zspt.myzsjd.com/v1'
+export LOGISTICS_BASE_URL='https://logistics-llm-2.my.zspt.myzsjd.com/v1'
 read -r -s -p '8 卡推理 API Key: ' LOGISTICS_API_KEY
 printf '\n'
 export LOGISTICS_API_KEY
@@ -36,7 +38,7 @@ export LOGISTICS_API_KEY
 PowerShell 7（可直接运行下文的 Python 示例）
 
 ```powershell
-$env:LOGISTICS_BASE_URL = 'https://logistics-llm-step120-8npu.my.zspt.myzsjd.com/v1'
+$env:LOGISTICS_BASE_URL = 'https://logistics-llm-2.my.zspt.myzsjd.com/v1'
 $env:LOGISTICS_API_KEY = Read-Host '8 卡推理 API Key' -MaskInput
 ```
 
@@ -52,7 +54,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$LOGISTICS_API_KEY" |
     "$LOGISTICS_BASE_URL/models"
 ```
 
-返回的 `data` 列表中包含 `id` 为 `logistics-llm-step120-8npu` 的模型。
+返回的 `data` 列表中包含 `id` 为 `logistics-llm-2` 的模型。
 
 ### 普通对话
 
@@ -61,7 +63,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$LOGISTICS_API_KEY" |
   curl --config - --fail-with-body --silent --show-error \
     --header 'Content-Type: application/json' \
     --data-binary '{
-      "model": "logistics-llm-step120-8npu",
+      "model": "logistics-llm-2",
       "messages": [{"role": "user", "content": "请只回复 OK。"}],
       "temperature": 0,
       "max_tokens": 32,
@@ -81,7 +83,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$LOGISTICS_API_KEY" |
     --header 'Content-Type: application/json' \
     --header 'Accept: text/event-stream' \
     --data-binary '{
-      "model": "logistics-llm-step120-8npu",
+      "model": "logistics-llm-2",
       "messages": [{"role": "user", "content": "请只回复 OK。"}],
       "temperature": 0,
       "max_tokens": 32,
@@ -105,7 +107,7 @@ from urllib.request import Request, urlopen
 base_url = os.environ["LOGISTICS_BASE_URL"].rstrip("/")
 api_key = os.environ["LOGISTICS_API_KEY"]
 payload = {
-    "model": "logistics-llm-step120-8npu",
+    "model": "logistics-llm-2",
     "messages": [{"role": "user", "content": "请只回复 OK。"}],
     "temperature": 0,
     "max_tokens": 32,
