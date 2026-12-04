@@ -253,3 +253,30 @@ MTP4 以同批次完整返回 49,152 token，端到端输出速度 165.16 token/
 长输出单样本中，MTP6 相比 MTP4 提前 53.293 秒完成，耗时降低 17.7%。同一对照中，MTP5、MTP6、MTP7 的 48K 草稿接受率分别为 96.5%、95.9%、76.0%。128 token 下 MTP4 和 MTP5 的中位数相差约 9 毫秒，两者都快于 MTP6、MTP7。MTP7 在两条 4,096 token 请求上的中位数比 MTP4 低约 5.3%。
 
 线上默认按日常短答延迟选择 MTP4。恢复后 10 号机容器处于健康状态，外部 HTTPS 的健康检查返回 `200`、无密钥模型列表返回 `401`、带密钥短对话返回 `200` 和 `OK`。48K 单请求优先级更高的场景中，MTP6 是本轮已测配置里最快的。原始样本保存在 `/workspace/mnt03/llin/logs/`，文件名前缀为 `logistics-mtp-sweep-20261204-k`。本轮只验证单并发，48K 每档各测一次。
+
+## 11. SSE 流式缓冲定位
+
+2026-12-04 在 `worker10` 上，从 `logistics-llm-step120-8npu` 的推理容器用同一个客户端对照不同访问路径。实例运行 TP8、MTP4。通过魔哈「应用实例 → 概览 → 容器组 → 更多操作 → 终端」进入容器，使用其现有 `VLLM_API_KEY`。
+
+1. 分别访问容器回环地址 `127.0.0.1:8011`、实例的集群内 Service 地址和外部 HTTPS 域名。每条路径先预热一次，正式请求使用 HTTP/1.1、`POST /v1/chat/completions`、`stream=true`、`temperature=0`，关闭思考，并令 `min_tokens` 与 `max_tokens` 相同、`ignore_eos=true`。同组各路径使用同一提示，轮换请求顺序，保持单并发。
+2. 从同一个计时点记录响应头、首个含正文的 SSE 事件、末个含正文的事件以及 `[DONE]`。通过最后的用量回执确认实际生成长度。表中的首段时间从发请求到首个正文事件，首末间隔反映客户端接收正文的过程。所有时间均为毫秒中位数。
+
+| 固定输出 | 路径 | 请求数 | 响应头 | 首段正文 | 首末间隔 | 完整耗时 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 128 token | 容器回环 | 3 | 3.7 | 169.6 | 1,235.2 | 1,405.5 |
+| 128 token | ClusterIP Service | 3 | 4.4 | 174.3 | 1,278.9 | 1,473.8 |
+| 128 token | 外部 HTTPS | 3 | 1,457.1 | 1,457.2 | 0.8 | 1,458.0 |
+| 1,024 token | 容器回环 | 2 | 3.7 | 167.0 | 9,448.6 | 9,615.8 |
+| 1,024 token | ClusterIP Service | 2 | 4.8 | 168.9 | 9,737.1 | 9,906.2 |
+| 1,024 token | 外部 HTTPS | 2 | 2,029.3 | 2,029.4 | 8,165.0 | 10,194.5 |
+
+128 token 的外部响应在首段到达后 1.5 毫秒内送完全部正文。1,024 token 的两条外部响应都在首批送达时集中释放 58 个正文事件，随后继续成批到达。回环和 Service 在两种长度下都从约 0.17 秒开始持续送出正文。
+
+3. 在「资源 → 列表视图 → Ingress → 查看」核对 `ingressClassName: nginx`，路由指向本实例的 `ClusterIP` Service 和 `http` 命名端口，Service 端口为 `8011`。Ingress 资源未显式设置响应缓冲注解。再从同一容器直连 Ingress 状态中可达的内网地址，保持原外部域名的 Host、TLS SNI 和证书校验。先用 `/health` 的 `200` 和无密钥 `/v1/models` 的 `401` 核对路由，再交替测试内网 Ingress 和外部域名各 3 条 128 token 请求。
+
+| 128 token 路径 | 请求数 | 首段正文中位数 | 首末间隔中位数 | 完整耗时中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| NGINX Ingress 内网 HTTPS | 3 | 1,416.7 ms | 0.9 ms | 1,417.6 ms |
+| 外部 HTTPS | 3 | 1,462.7 ms | 0.9 ms | 1,463.7 ms |
+
+**成批送达从 NGINX Ingress 开始。** 绕过公网直接访问 Ingress 仍可复现。两条 HTTPS 路径均返回 `Server: nginx/1.21.5` 和 `Transfer-Encoding: chunked`，此轮 `Accept-Encoding: identity` 下响应无 `Content-Encoding`。修复前应核对该路由生成的 NGINX 配置，确认 `proxy_buffering` 的实际取值。按控制器类型对该路由关闭响应缓冲后，使用同样的 128 和 1,024 token 复测首段及首末间隔。本轮仅做只读检查和调用测量。 [Ingress-NGINX 代理缓冲](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#proxy-buffering) · [NGINX Ingress Controller 注解](https://docs.nginx.com/nginx-ingress-controller/configuration/ingress-resources/advanced-configuration-with-annotations/)
