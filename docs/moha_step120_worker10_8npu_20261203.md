@@ -2,7 +2,7 @@
 
 2026-12-03 · 基地集群 · 顺丰工作空间
 
-已在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。实例名和 API 模型名均为 `logistics-llm-step120-8npu`。
+已在 10 号机部署 `shun-feng/qwen3-6-27b-step120-opensource`，使用 `llin` 目录和 8 张昇腾卡。魔哈显示名称为 `logistics-llm-2`，实例 ID 和 API 模型名均为 `logistics-llm-step120-8npu`。
 
 8 卡推理服务的外部地址和 cURL、Python 示例见[API接口文档](./API接口文档.md)。
 
@@ -95,7 +95,7 @@ git -C "$model" lfs fsck --objects HEAD
 
 | 字段 | 实际配置 |
 |---|---|
-| 名称 / ID | `logistics-llm-step120-8npu` |
+| 首次部署名称 / 实例 ID | `logistics-llm-step120-8npu` |
 | 镜像 | `quay.io/ascend/vllm-ascend:v0.30.0-a3` |
 | 首次部署的暴露方式 | `ClusterIP`，初验后改用 `Ingress`，见第 6 节 |
 | 服务端口 | `8011`，与 `HOST_PORT` 一致 |
@@ -286,3 +286,9 @@ MTP4 以同批次完整返回 49,152 token，端到端输出速度 165.16 token/
 2026-12-04 核对目标 `ws-qlt98q/logistics-llm-step120-8npu-simple-service`。魔哈「应用市场 → simple-service → v1.0.1」的 JSON Schema 和默认 Values 均只列出 `ingress.host`。在 8 卡推理容器中使用其现有 Kubernetes 身份，读取该 Ingress 和 `IngressClass/nginx` 均返回 HTTP `403`，针对该 Ingress 的 `SelfSubjectAccessReview` 返回 `patch=false`。本次权限核对未提交线上变更，关闭后的复测待执行。
 
 取得授权管理入口后，先读取 `IngressClass/nginx` 的 `.spec.controller` 和目标 Ingress 的现有注解。只对上述资源设置控制器对应的响应缓冲注解。社区 Ingress-NGINX 使用 `nginx.ingress.kubernetes.io/proxy-buffering: "off"`，F5 NGINX Ingress Controller 使用 `nginx.org/proxy-buffering: "false"`。变更后核对原 Pod、HTTPS 和无密钥 `401`，再按第 11 节对集群 Service 和外部 HTTPS 重跑 128、1,024 token 的同组请求。 [Ingress-NGINX 代理缓冲](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/annotations/#proxy-buffering) · [F5 注解](https://docs.nginx.com/nginx-ingress-controller/configuration/ingress-resources/advanced-configuration-with-annotations/)
+
+## 13. 更新魔哈显示名称
+
+2026-12-04 在自有 8 卡实例的「操作 → 编辑」中将「名称」填写为 `logistics-llm-2` 并保存。列表显示新名称，实例 ID 仍为 `logistics-llm-step120-8npu`。保存后原 Pod 继续运行，容器状态为 `Running`，应用状态为健康。
+
+通过原外部 HTTPS 域名验证，无密钥 `/v1/models` 返回 `401`，带密钥的模型列表返回 `200` 并列出 `logistics-llm-step120-8npu`，用该模型名调用普通对话返回 `200` 和 `OK`。应用接入示例见[API接口文档](./API接口文档.md)。

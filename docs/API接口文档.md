@@ -4,6 +4,7 @@
 
 | 项目 | 值 |
 | --- | --- |
+| 魔哈应用实例显示名称 | `logistics-llm-2` |
 | HTTPS Base URL | `https://logistics-llm-step120-8npu.my.zspt.myzsjd.com/v1` |
 | 请求中的 `model` | `logistics-llm-step120-8npu` |
 | 查询模型 | `GET /models` |
@@ -15,7 +16,7 @@
 
 8 卡外部接口使用实例级 API Key，授权测试人员共用该 Key。魔哈个人访问令牌用于魔哈平台服务。
 
-1. 测试人员向 `logistics-llm-step120-8npu` 实例的维护人申请测试访问，由维护人通过团队的凭据共享渠道发放 Key。
+1. 测试人员向魔哈应用实例 `logistics-llm-2` 的维护人申请测试访问，由维护人通过团队的凭据共享渠道发放 Key。
 2. 有实例配置读取权限的维护人可以在魔哈的「基地集群 → 顺丰工作空间 → 应用实例」打开该实例，在「操作 → 编辑 → JSON 编辑模式」的容器环境变量中查看 `VLLM_API_KEY`。查看后退出编辑页。 [打开 8 卡应用实例](http://111.9.119.15:5000/console/rune/tenants/shun-feng/clusters/ji-di-ji-qun/workspaces/ws-qlt98q/application/logistics-llm-step120-8npu)
 3. 拿到 Key 后，按下文设置环境变量并运行[查询模型](#查询模型)。收到 HTTP `200` 且模型列表包含 `logistics-llm-step120-8npu`，即表示接口地址和 Key 可用。随后运行[普通对话](#普通对话)验证生成，预期回复 `OK`。
 
