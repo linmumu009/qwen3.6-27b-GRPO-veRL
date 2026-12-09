@@ -23,3 +23,6 @@ reference/
 /CPT语料整理_20261023.zip
 /CPT语料整理_20261023.zip.sha256
 /.tmp/cpt-materials-download-20261023/
+
+# Local Step 100→120 teacher inputs and sandbox
+/data/step100-120-short-sft-seed/
