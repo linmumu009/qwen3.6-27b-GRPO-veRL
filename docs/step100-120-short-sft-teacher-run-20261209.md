@@ -1,8 +1,21 @@
 # Step 100→120 短轨迹 SFT 教师生成运行记录（2026-12-09）
 
-## 结果
+## 复核后的训练导出
 
-按[教师交接入口](step100-120-short-sft-teacher-handoff.md)与种子包里《教师模型完整指令》执行 64 道训练题的教师轨迹生成与独立验收，**64/64 全部通过五道门审阅**，导出 `accepted_train_sft.jsonl`（64 行，含工具消息的 SFT 中间格式）。16 道验证题未触碰，留待评估侧。
+本地 `accepted_train_sft.jsonl` 现有 **60 条**。进一步复核后，`task_000002` 因混用维修状态与设备台账状态被剔除，`task_000151`、`task_000194`、`task_000197` 因用展示列关联运单事件并误判为无事件被剔除。原始候选与审阅批次留档，最终排除决定记录在 `teacher_run/reviews_recheck_4.jsonl`，后续重新合并仍会排除。16 道验证题继续留作评估。
+
+校验器复跑覆盖 64 道候选，60 条进入训练导出，结构错误 0。导出的工具调用共 341 次，轮数分布为 0 轮 1 条、2 轮 27 条、3 轮 19 条、4 轮 13 条。
+
+### 轨迹 SFT 格式核对
+
+- 当前 `messages + tools` JSONL 保留原题、同一 assistant 消息里的并行调用、按 ID 对应的工具返回和最终回答，适合作为轨迹 SFT 源数据。所有带调用的 59 条直接渲染都会报错，因 `function.arguments` 为 JSON 字符串，而本地 Qwen 模板要求对象。
+- 解码参数后，用本地 Qwen 的聊天模板和 tokenizer 实测，60 条均可完整渲染，341 次工具调用和 88 个并行轮保持原样。按仓库助手掩码规则检查 223 条助手消息，工具调用和最终回复进入监督，系统、用户和工具返回只提供上下文。样本没有独立的 `reasoning_content`。
+- 普通嵌套 Parquet 往返会给不同工具补出不存在的空参数，并改变工具 schema 的序列化结果。将消息和工具定义分别作为 JSON 列保存到 Parquet，再在渲染前解码，60 条样本的渲染结果均和源数据一致。现有 veRL loader 需要加入这一步解码，并在目标环境核对 loss mask。
+- 完整轨迹中位数 4,379 tokens，最长 13,424 tokens。36 条超过 4,096，7 条超过 8,192。以当前模板实测，`max_length=16384` 可以覆盖，配合 `truncation=error` 保留完整工具回合。本次做了本地模板、分词和掩码核对。
+
+## 教师交付时的结果
+
+按[教师交接入口](step100-120-short-sft-teacher-handoff.md)与种子包里《教师模型完整指令》执行 64 道训练题的教师轨迹生成与独立验收，**64/64 全部通过五道门审阅**，初次导出 64 行含工具消息的 SFT 中间数据。16 道验证题未触碰，留待评估侧。
 
 | 指标 | 数值 |
 | --- | --- |
@@ -12,7 +25,7 @@
 | 工具轮分布 | 0 轮×1（澄清题）、2 轮×28、3 轮×21、4 轮×14 |
 | 工具调用总数 | 372（同轮至多 4 个并行） |
 | 单条耗时 | min 0.199s / mean 0.661s / max 1.6s（真实执行墙钟） |
-| 整批执行耗时 | 42.274s |
+| 逐条工具计划执行耗时之和（含工作区准备） | 42.274s |
 | 报告产物 | 12 份（reports/*.md，随轨迹归档） |
 | 参考 SQL 重放 | 204 条训练侧参考查询全部与期望行匹配 |
 | 重做 | 19 题一次重做（其中 task_000081 两次），旧轨迹与日志归档 |
@@ -45,8 +58,8 @@
 路径均相对 `data/step100-120-short-sft-seed/`：
 
 - `episodes.jsonl` — 64 条真实执行候选轨迹（task_id、split、sample_id、teacher_model、run_id、database_sha256、elapsed_seconds、messages、artifacts）。
-- `reviews.jsonl` — 64 条独立审阅记录（reviewer、verdict、五门 checks、evidence_ref）。
-- `accepted_train_sft.jsonl` — 校验脚本导出的通过样本（messages+tools）。
+- `reviews.jsonl` — 64 条最终审阅记录，含 60 条通过与 4 条排除。
+- `accepted_train_sft.jsonl` — 当前 60 条通过样本（messages+tools），供训练格式转换。
 - `run_summary.json` — 覆盖、轮数、调用数、耗时、重做清单与逐题状态。
 - `teacher_run/artifacts/` — 12 份报告正文；`teacher_run/run_logs/` — 逐题真实调用、参数、返回、耗时与期望比对；`teacher_run/plans/`、`teacher_run/review_packs/`、`teacher_run/redo_audit/` — 计划、证据包与重做审计。
 
