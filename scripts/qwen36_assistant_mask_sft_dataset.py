@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import torch
@@ -63,12 +64,17 @@ class Qwen36AssistantMaskSFTDataset(MultiTurnSFTDataset):
     Qwen3.6 tool-use template requires the system message, tool schemas and user
     query to be rendered together. This class uses veRL's documented custom
     dataset hook while keeping the official trainer, collator, loss and engine.
+    JSON text columns preserve sparse tool arguments and schemas in Parquet.
     """
 
     def __getitem__(self, item: int) -> dict[str, torch.Tensor]:
         row_dict = self.dataframe.iloc[item].to_dict()
+        if isinstance(row_dict[self.messages_key], str):
+            row_dict[self.messages_key] = json.loads(row_dict[self.messages_key])
         messages = self._build_messages(row_dict)
         tools = self.tools[item] if self.tools is not None else None
+        if isinstance(tools, str):
+            tools = json.loads(tools)
         enable_thinking = (
             self.enable_thinking[item] if self.enable_thinking is not None else self.enable_thinking_default
         )

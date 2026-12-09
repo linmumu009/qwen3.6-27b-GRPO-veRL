@@ -10,8 +10,38 @@
 
 - 当前 `messages + tools` JSONL 保留原题、同一 assistant 消息里的并行调用、按 ID 对应的工具返回和最终回答，适合作为轨迹 SFT 源数据。所有带调用的 59 条直接渲染都会报错，因 `function.arguments` 为 JSON 字符串，而本地 Qwen 模板要求对象。
 - 解码参数后，用本地 Qwen 的聊天模板和 tokenizer 实测，60 条均可完整渲染，341 次工具调用和 88 个并行轮保持原样。按仓库助手掩码规则检查 223 条助手消息，工具调用和最终回复进入监督，系统、用户和工具返回只提供上下文。样本没有独立的 `reasoning_content`。
-- 普通嵌套 Parquet 往返会给不同工具补出不存在的空参数，并改变工具 schema 的序列化结果。将消息和工具定义分别作为 JSON 列保存到 Parquet，再在渲染前解码，60 条样本的渲染结果均和源数据一致。现有 veRL loader 需要加入这一步解码，并在目标环境核对 loss mask。
+- 普通嵌套 Parquet 往返会给不同工具补出不存在的空参数，并改变工具 schema 的序列化结果。将消息和工具定义分别作为 JSON 列保存到 Parquet，再在渲染前解码，60 条样本的渲染结果均和源数据一致。仓库的 Qwen 自定义 SFT 加载器已支持读取这两列，并继续兼容既有嵌套 Parquet。
 - 完整轨迹中位数 4,379 tokens，最长 13,424 tokens。36 条超过 4,096，7 条超过 8,192。以当前模板实测，`max_length=16384` 可以覆盖，配合 `truncation=error` 保留完整工具回合。本次做了本地模板、分词和掩码核对。
+
+### 已转换的 veRL 训练文件
+
+本地训练输入是 `data/step100-120-short-sft-seed/train_trajectory_sft.parquet`，共 60 行。`messages` 和 `tools` 为 UTF-8 JSON 文本列，`function.arguments` 已在转换时解码为对象。每行另保留 `task_id` 和 `sample_id`。转换和复核记录均存放在项目内的种子目录。
+
+从项目根目录重建可以运行下面的命令。
+
+```bash
+python scripts/prepare_short_trajectory_sft.py --input data/step100-120-short-sft-seed/accepted_train_sft.jsonl --output data/step100-120-short-sft-seed/train_trajectory_sft.parquet
+```
+
+veRL 设置如下。验证集继续为 16 道原题，供真实工具推理评估。
+
+```yaml
+data:
+  train_files: data/step100-120-short-sft-seed/train_trajectory_sft.parquet
+  messages_key: messages
+  tools_key: tools
+  enable_thinking_default: false
+  max_length: 16384
+  pad_mode: no_padding
+  truncation: error
+  custom_cls:
+    path: scripts/qwen36_assistant_mask_sft_dataset.py
+    name: Qwen36AssistantMaskSFTDataset
+```
+
+本地 CPU 用仓库内的 veRL 数据读取逻辑及 Qwen tokenizer 逐条复核，60 条的 token 序列与源轨迹一致，最长 13,424 tokens。341 次调用和 88 个并行轮完整保留，85,435 个助手 token 参与监督。复核记录为同目录下的 `trajectory_sft_tokenization_gate.json`。
+
+训练环境可用 `scripts/check_repair_sft_dataset.py` 读取该 Parquet，并传入目标模型目录和 `--max-length 16384` 核对 token 与 loss mask。
 
 ## 教师交付时的结果
 
