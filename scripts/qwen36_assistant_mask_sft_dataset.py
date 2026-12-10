@@ -22,6 +22,7 @@ from scripts.teacher_forced_component_masks import (
 
 ASSISTANT_PREFIX = "<|im_start|>assistant\n"
 TURN_SUFFIX = "<|im_end|>\n"
+EMPTY_THINKING = "<think>\n\n</think>"
 
 
 def _find_all(sequence: list[int], needle: list[int]) -> list[int]:
@@ -39,6 +40,8 @@ def build_assistant_loss_mask(
     tokenizer: Any,
     expected_assistant_turns: int,
     supervised_assistant_turn_indices: Any = None,
+    *,
+    mask_empty_thinking: bool = False,
 ) -> list[int]:
     """Mask assistant bodies, tool calls and closing tokens in a rendered Qwen chat."""
 
@@ -50,6 +53,14 @@ def build_assistant_loss_mask(
         suffix_ids,
         expected_turns=expected_assistant_turns,
     )
+    if mask_empty_thinking:
+        empty_ids = normalize_token_ids(tokenizer(EMPTY_THINKING, add_special_tokens=False)["input_ids"])
+        ranges = [
+            (start + len(empty_ids), end)
+            if input_ids[start : start + len(empty_ids)] == empty_ids
+            else (start, end)
+            for start, end in ranges
+        ]
     selected = normalize_assistant_turn_indices(
         supervised_assistant_turn_indices,
         expected_assistant_turns,
@@ -66,6 +77,9 @@ class Qwen36AssistantMaskSFTDataset(MultiTurnSFTDataset):
     dataset hook while keeping the official trainer, collator, loss and engine.
     JSON text columns preserve sparse tool arguments and schemas in Parquet.
     """
+
+    mask_empty_thinking = False
+
 
     def __getitem__(self, item: int) -> dict[str, torch.Tensor]:
         row_dict = self.dataframe.iloc[item].to_dict()
@@ -96,6 +110,7 @@ class Qwen36AssistantMaskSFTDataset(MultiTurnSFTDataset):
             self.tokenizer,
             assistant_turns,
             row_dict.get("supervised_assistant_turn_indices"),
+            mask_empty_thinking=self.mask_empty_thinking,
         )
 
         input_ids = torch.tensor(input_id_list, dtype=torch.long)
@@ -132,3 +147,9 @@ class Qwen36AssistantMaskSFTDataset(MultiTurnSFTDataset):
         if self.pad_mode == DatasetPadMode.RIGHT:
             result["attention_mask"] = attention_mask
         return result
+
+
+class Qwen36ToolTrajectorySFTDataset(Qwen36AssistantMaskSFTDataset):
+    """Supervise tools and final answers while leaving empty thinking blocks unscored."""
+
+    mask_empty_thinking = True

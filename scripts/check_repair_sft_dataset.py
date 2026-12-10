@@ -11,7 +11,10 @@ from omegaconf import OmegaConf
 
 from verl.utils.tokenizer import hf_tokenizer
 
-from qwen36_assistant_mask_sft_dataset import Qwen36AssistantMaskSFTDataset
+from qwen36_assistant_mask_sft_dataset import (
+    Qwen36AssistantMaskSFTDataset,
+    Qwen36ToolTrajectorySFTDataset,
+)
 
 
 def main() -> None:
@@ -21,6 +24,7 @@ def main() -> None:
     parser.add_argument("--max-length", type=int, default=4096)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--quiet", action="store_true", help="write the gate without printing it")
+    parser.add_argument("--mask-empty-thinking", action="store_true")
     args = parser.parse_args()
 
     tokenizer = hf_tokenizer(args.model_path, trust_remote_code=True)
@@ -37,7 +41,8 @@ def main() -> None:
             "apply_chat_template_kwargs": {},
         }
     )
-    dataset = Qwen36AssistantMaskSFTDataset(
+    dataset_cls = Qwen36ToolTrajectorySFTDataset if args.mask_empty_thinking else Qwen36AssistantMaskSFTDataset
+    dataset = dataset_cls(
         parquet_files=str(args.train_file),
         tokenizer=tokenizer,
         config=config,

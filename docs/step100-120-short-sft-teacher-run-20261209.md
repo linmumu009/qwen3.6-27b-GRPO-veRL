@@ -43,6 +43,14 @@ data:
 
 训练环境可用 `scripts/check_repair_sft_dataset.py` 读取该 Parquet，并传入目标模型目录和 `--max-length 16384` 核对 token 与 loss mask。
 
+### 原始基座试训与思考模式
+
+使用 `scripts/run_short_trajectory_sft_pilot.sh` 从原始 Qwen3.6-27B 的 Hugging Face 权重初始化。脚本使用 `Qwen36ToolTrajectorySFTDataset`，将助手回合开头的空 `<think></think>` 标记从 loss mask 中移除。模型仍看到原模板上下文，工具调用和最终回答继续参与监督，现有非空 `reasoning_content` 也继续参与监督。60 条训练数据含 223 个空思考块，移除 669 个监督 token 后剩余 84,766 个。
+
+试训配置为 8 张 NPU、序列上限 16,384、全局 batch 4、1 个 epoch（15 次优化器更新），从 `/models/Qwen3.6-27B` 读取权重并保存最后一步模型。独立验证配置使用原题和真实沙箱，比较 SFT 前后思考开启时的正确率、工具轮数和墙钟时间。思考关闭的配对结果用于对照。
+
+huawei-05 的运行目录为 `/data3/llin/qwen3.6-27b-verl-grpo/runs/llin-qwen36-base-short-tool-sft-think-mask-20261210-02/`。用其中的 `status.txt`、`pilot.log`、`inputs.txt` 和 `tokenization_gate.json` 对照实际加载路径、进度和监督计数。在独立目录部署代码时，给随包的 `code/scripts/` 加 Python 包入口，避免容器中的同名 `scripts` 抢先导入。
+
 ## 教师交付时的结果
 
 按[教师交接入口](step100-120-short-sft-teacher-handoff.md)与种子包里《教师模型完整指令》执行 64 道训练题的教师轨迹生成与独立验收，**64/64 全部通过五道门审阅**，初次导出 64 行含工具消息的 SFT 中间数据。16 道验证题未触碰，留待评估侧。
