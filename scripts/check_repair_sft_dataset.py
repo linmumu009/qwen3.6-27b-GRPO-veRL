@@ -25,6 +25,7 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--quiet", action="store_true", help="write the gate without printing it")
     parser.add_argument("--mask-empty-thinking", action="store_true")
+    parser.add_argument("--enable-thinking", action="store_true")
     args = parser.parse_args()
 
     tokenizer = hf_tokenizer(args.model_path, trust_remote_code=True)
@@ -33,12 +34,12 @@ def main() -> None:
             "messages_key": "messages",
             "tools_key": "tools",
             "enable_thinking_key": "enable_thinking",
-            "enable_thinking_default": False,
+            "enable_thinking_default": args.enable_thinking,
             "pad_mode": "no_padding",
             "max_length": args.max_length,
             "truncation": "error",
             "ignore_input_ids_mismatch": False,
-            "apply_chat_template_kwargs": {},
+            "apply_chat_template_kwargs": {"preserve_thinking": True} if args.enable_thinking else {},
         }
     )
     dataset_cls = Qwen36ToolTrajectorySFTDataset if args.mask_empty_thinking else Qwen36AssistantMaskSFTDataset

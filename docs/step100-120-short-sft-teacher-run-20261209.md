@@ -51,6 +51,23 @@ data:
 
 huawei-05 的运行目录为 `/data3/llin/qwen3.6-27b-verl-grpo/runs/llin-qwen36-base-short-tool-sft-think-mask-20261210-03/`。02 的基座权重已加载，但优化器在首步前申请锁页主机内存时报错。03 在训练进程内让固定版本的 CPU 卸载优化器遵守 `pin_cpu_params=false`，并关闭梯度锁页。继续使用原始基座和全参 SFT。用其中的 `status.txt`、`pilot.log`、`inputs.txt` 和 `tokenization_gate.json` 对照实际加载路径、进度和监督计数。在独立目录部署代码时，给随包的 `code/scripts/` 加 Python 包入口，避免容器中的同名 `scripts` 抢先导入。
 
+### 从原始 rollout 重组思考段
+
+校验 Step 100→120 的 20 个历史分片后，将当前 60 道训练题映射到 240 条原始 rollout，四条原始候选均保留了思考段。参考历史任务意图和有用的取证判断，按实际短轨迹重写各轮的思考，保留 229 个 `reasoning_content`。比如能耗简报将旧思考中的“分钟级时间戳其实来自同一批次”放在批次查询之后，并用统计日取整期。原始长思考中的失败重试、对字段的误读和旧结论留在原始归档。
+
+复查短轨迹的同轮依赖后，将 58 条 SQL 的硬编码日期、报告 ID、部门 ID 或指标值改为当场取值，并在只读数据库重放，确认列、结果和行顺序一致。六份报告在补查结果返回后再写。341 次工具调用与原交付结果保留，其中 85 轮为并行调用。分布为 0 轮 1 条、2 轮 27 条、3 轮 19 条、4 轮 7 条和 5 轮 6 条。留出的 16 道验证题保留给真实工具评估。
+
+文件都在项目本地的 `data/step100-120-short-sft-seed/reasoning_reorganization/`。训练入口是 `train_reasoning_trajectory_sft.parquet`，`turn_notes.txt` 记录按轮重写内容，`source_and_replay_audit.jsonl` 记录原始分片行号、开头原文摘录以及 SQL 复跑，`tokenization_gate.json` 记录本地模板和掩码核对。
+
+```bash
+python scripts/prepare_short_trajectory_reasoning_sft.py \
+  --pack data/step100-120-short-sft-seed \
+  --notes data/step100-120-short-sft-seed/reasoning_reorganization/turn_notes.txt \
+  --output data/step100-120-short-sft-seed/reasoning_reorganization
+```
+
+按本地检查和 huawei-05 上原始基座 tokenizer 的实际 veRL CPU 门禁，60 条均带有非空思考监督，最长 13,546 tokens，助手监督 91,483 tokens。使用原试训入口时，将 `TRAIN_FILE` 设为新 Parquet，并设置 `ENABLE_THINKING=true`、`EXPECTED_ASSISTANT_LOSS_TOKENS=91483` 和 `EXPECTED_MAX_SEQUENCE_TOKENS=13546`。工具、题面和验证集仍按相同口径设置。上一轮屏蔽空思考的对照试训已跑满 15 步，可用于后续比较。
+
 ## 教师交付时的结果
 
 按[教师交接入口](step100-120-short-sft-teacher-handoff.md)与种子包里《教师模型完整指令》执行 64 道训练题的教师轨迹生成与独立验收，**64/64 全部通过五道门审阅**，初次导出 64 行含工具消息的 SFT 中间数据。16 道验证题未触碰，留待评估侧。

@@ -11,6 +11,15 @@ export ASCEND_RT_VISIBLE_DEVICES=${ASCEND_RT_VISIBLE_DEVICES:?Select eight idle 
 MAX_LENGTH=16384
 BATCH_SIZE=4
 STEPS=15
+ENABLE_THINKING=${ENABLE_THINKING:-false}
+EXPECTED_LOSS_TOKENS=${EXPECTED_ASSISTANT_LOSS_TOKENS:-84766}
+EXPECTED_SEQUENCE_TOKENS=${EXPECTED_MAX_SEQUENCE_TOKENS:-13424}
+gate_thinking=()
+train_thinking=()
+if [[ "$ENABLE_THINKING" == true ]]; then
+  gate_thinking+=(--enable-thinking)
+  train_thinking+=(++data.apply_chat_template_kwargs.preserve_thinking=true)
+fi
 
 [[ -f "$BASE/model.safetensors.index.json" && -f "$TRAIN" && -d "$BRIDGE_ROOT/megatron/bridge" ]]
 mkdir -p "$RUN"
@@ -29,8 +38,8 @@ export HCCL_HOST_SOCKET_PORT_RANGE=41700-41799 HCCL_NPU_SOCKET_PORT_RANGE=42700-
 printf 'checking_data\n' > "$RUN/status.txt"
 python3 "$CODE_ROOT/scripts/check_repair_sft_dataset.py" \
   --train-file "$TRAIN" --model-path "$BASE" --max-length "$MAX_LENGTH" \
-  --mask-empty-thinking --output "$RUN/tokenization_gate.json" --quiet
-python3 - "$RUN/tokenization_gate.json" <<'PY'
+  --mask-empty-thinking --output "$RUN/tokenization_gate.json" --quiet "${gate_thinking[@]}"
+python3 - "$RUN/tokenization_gate.json" "$EXPECTED_LOSS_TOKENS" "$EXPECTED_SEQUENCE_TOKENS" <<'PY'
 import json
 from pathlib import Path
 import sys
@@ -41,8 +50,8 @@ import torch_npu
 gate = json.loads(Path(sys.argv[1]).read_text())
 assert gate["rows"] == 60 and gate["all_rows_mask_non_assistant_context"]
 assert len(gate["samples"]) == 60
-assert sum(sample["assistant_loss_tokens"] for sample in gate["samples"]) == 84766
-assert max(sample["total_tokens"] for sample in gate["samples"]) == 13424
+assert sum(sample["assistant_loss_tokens"] for sample in gate["samples"]) == int(sys.argv[2])
+assert max(sample["total_tokens"] for sample in gate["samples"]) == int(sys.argv[3])
 assert torch.npu.device_count() == 8
 print(f"Server gate passed, {gate['rows']} trajectories and {torch.npu.device_count()} visible NPU devices.")
 PY
@@ -52,7 +61,8 @@ sha256sum "$BASE/config.json" "$BASE/model.safetensors.index.json" "$TRAIN" >> "
 printf 'training\n' > "$RUN/status.txt"
 torchrun --standalone --nnodes=1 --nproc_per_node=8 "$CODE_ROOT/scripts/run_short_trajectory_sft_trainer.py" \
   "data.train_files=$TRAIN" data.val_files=null data.messages_key=messages data.tools_key=tools \
-  data.enable_thinking_default=false data.pad_mode=no_padding data.truncation=error \
+  "data.enable_thinking_default=$ENABLE_THINKING" "${train_thinking[@]}" \
+  data.pad_mode=no_padding data.truncation=error \
   "data.train_batch_size=$BATCH_SIZE" data.micro_batch_size_per_gpu=1 data.use_dynamic_bsz=false \
   "data.max_length=$MAX_LENGTH" "data.max_token_len_per_gpu=$MAX_LENGTH" data.num_workers=0 \
   "data.custom_cls.path=$CODE_ROOT/scripts/qwen36_assistant_mask_sft_dataset.py" \
