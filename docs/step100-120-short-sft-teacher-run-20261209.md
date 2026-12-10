@@ -66,7 +66,15 @@ python scripts/prepare_short_trajectory_reasoning_sft.py \
   --output data/step100-120-short-sft-seed/reasoning_reorganization
 ```
 
-按本地检查和 huawei-05 上原始基座 tokenizer 的实际 veRL CPU 门禁，60 条均带有非空思考监督，最长 13,546 tokens，助手监督 91,483 tokens。使用原试训入口时，将 `TRAIN_FILE` 设为新 Parquet，并设置 `ENABLE_THINKING=true`、`EXPECTED_ASSISTANT_LOSS_TOKENS=91483` 和 `EXPECTED_MAX_SEQUENCE_TOKENS=13546`。工具、题面和验证集仍按相同口径设置。上一轮屏蔽空思考的对照试训已跑满 15 步，可用于后续比较。
+按本地检查和 huawei-05 上原始基座 tokenizer 的实际 veRL CPU 门禁，60 条均带有非空思考监督，最长 13,546 tokens，助手监督 91,483 tokens。使用原试训入口时，将 `TRAIN_FILE` 设为新 Parquet，并设置 `ENABLE_THINKING=true`、`EXPECTED_ASSISTANT_LOSS_TOKENS=91483` 和 `EXPECTED_MAX_SEQUENCE_TOKENS=13546`。工具、题面和验证集仍按相同口径设置。上一轮屏蔽空思考的对照试训已跑满 15 步。部署时发现两版的推理权重均需要重新保存，核对见下节。
+
+### 留出评测与权重完整性
+
+评测使用 16 道冻结原题，原始基座和带思考 SFT 都开启 thinking，保持原始工具定义、同版字典和 SQLite，并使用同一解码配置。先按每模型 4 道并发、每题 12 个工具轮上限自由回放，再用独立验收合同核对业务口径和交付物。统计总答对数、正确且六轮内完成数、工具轮数和整批墙钟。基座与 SFT 使用同一组 NPU 和 TP4。脚本为 `scripts/evaluate_short_trajectory_sft.py`，同轮独立只读工具实际并发，Bash 仅支持工作区内的只读命令。
+
+第 15 步目录存在只证明保存流程返回。部署核对显示两版直出的 HF 分片各含 905 个唯一张量，原始模型索引有 1,199 个。缺失项中有 279 个语言模型张量和 15 个未训练的 MTP 张量。扫描全部实际分片后，缺失的语言模型张量也不存在于其他分片。额外分布式状态只存 RNG，无法恢复这批训练后的权重。
+
+修正试训入口为原生 Megatron 保存，`engine.dist_checkpointing_path=null` 保持从同一份原始 HF 权重初始化。在确认模型分布式元数据存在后，用 `scripts/export_megatron_dist_to_hf.py` 单进程重建完整推理文件，并按基座索引核对键、形状和数据类型。临时评测运行在 huawei-05 的 `runs/llin-short-trajectory-thinking-eval-20261210-01/` 下，带思考重跑产物留在 `runs/llin-qwen36-base-short-tool-sft-reasoning-20261210-02-native/`。
 
 ## 教师交付时的结果
 

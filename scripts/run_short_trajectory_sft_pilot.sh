@@ -77,7 +77,7 @@ torchrun --standalone --nnodes=1 --nproc_per_node=8 "$CODE_ROOT/scripts/run_shor
   engine=megatron engine.dtype=bfloat16 engine.seed=1024 \
   engine.tensor_model_parallel_size=4 engine.pipeline_model_parallel_size=2 engine.context_parallel_size=1 \
   engine.use_mbridge=true engine.vanilla_mbridge=false engine.use_remove_padding=false \
-  engine.use_distributed_optimizer=true engine.use_dist_checkpointing=false \
+  engine.use_distributed_optimizer=true engine.use_dist_checkpointing=true engine.dist_checkpointing_path=null \
   ++engine.override_transformer_config.attention_backend=auto \
   ++engine.override_transformer_config.recompute_method=uniform \
   ++engine.override_transformer_config.recompute_granularity=full \
@@ -89,4 +89,7 @@ torchrun --standalone --nnodes=1 --nproc_per_node=8 "$CODE_ROOT/scripts/run_shor
   "trainer.experiment_name=$(basename "$RUN")" 'trainer.logger=["console"]' \
   trainer.total_epochs=1 "trainer.total_training_steps=$STEPS" "trainer.save_freq=$STEPS" \
   trainer.test_freq=-1 trainer.resume_mode=disable trainer.device=npu trainer.nnodes=1 trainer.n_gpus_per_node=8
+# HF streaming from multiple pipeline stages can overwrite shards. Retain
+# the complete native checkpoint and use the strict CPU exporter for serving.
+test -s "$RUN/checkpoints/global_step_$STEPS/model/dist_ckpt/.metadata"
 printf 'training_complete\n' > "$RUN/status.txt"
