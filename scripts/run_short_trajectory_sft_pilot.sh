@@ -50,7 +50,7 @@ PY
 printf 'base=%s\ntrain=%s\ndevices=%s\nsteps=%s\n' "$BASE" "$TRAIN" "$ASCEND_RT_VISIBLE_DEVICES" "$STEPS" > "$RUN/inputs.txt"
 sha256sum "$BASE/config.json" "$BASE/model.safetensors.index.json" "$TRAIN" >> "$RUN/inputs.txt"
 printf 'training\n' > "$RUN/status.txt"
-torchrun --standalone --nnodes=1 --nproc_per_node=8 -m verl.trainer.sft_trainer \
+torchrun --standalone --nnodes=1 --nproc_per_node=8 "$CODE_ROOT/scripts/run_short_trajectory_sft_trainer.py" \
   "data.train_files=$TRAIN" data.val_files=null data.messages_key=messages data.tools_key=tools \
   data.enable_thinking_default=false data.pad_mode=no_padding data.truncation=error \
   "data.train_batch_size=$BATCH_SIZE" data.micro_batch_size_per_gpu=1 data.use_dynamic_bsz=false \
@@ -62,6 +62,8 @@ torchrun --standalone --nnodes=1 --nproc_per_node=8 -m verl.trainer.sft_trainer 
   optim=megatron optim.lr=1e-6 optim.weight_decay=0 optim.clip_grad=1.0 optim.lr_warmup_steps_ratio=0 \
   +optim.override_optimizer_config.optimizer_cpu_offload=true \
   +optim.override_optimizer_config.optimizer_offload_fraction=1.0 \
+  +optim.override_optimizer_config.pin_cpu_params=false \
+  +optim.override_optimizer_config.pin_cpu_grads=false \
   engine=megatron engine.dtype=bfloat16 engine.seed=1024 \
   engine.tensor_model_parallel_size=4 engine.pipeline_model_parallel_size=2 engine.context_parallel_size=1 \
   engine.use_mbridge=true engine.vanilla_mbridge=false engine.use_remove_padding=false \

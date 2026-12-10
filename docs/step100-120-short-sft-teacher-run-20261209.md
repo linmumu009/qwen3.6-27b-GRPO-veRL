@@ -49,7 +49,7 @@ data:
 
 试训配置为 8 张 NPU、序列上限 16,384、全局 batch 4、1 个 epoch（15 次优化器更新），从 `/models/Qwen3.6-27B` 读取权重并保存最后一步模型。独立验证配置使用原题和真实沙箱，比较 SFT 前后思考开启时的正确率、工具轮数和墙钟时间。思考关闭的配对结果用于对照。
 
-huawei-05 的运行目录为 `/data3/llin/qwen3.6-27b-verl-grpo/runs/llin-qwen36-base-short-tool-sft-think-mask-20261210-02/`。用其中的 `status.txt`、`pilot.log`、`inputs.txt` 和 `tokenization_gate.json` 对照实际加载路径、进度和监督计数。在独立目录部署代码时，给随包的 `code/scripts/` 加 Python 包入口，避免容器中的同名 `scripts` 抢先导入。
+huawei-05 的运行目录为 `/data3/llin/qwen3.6-27b-verl-grpo/runs/llin-qwen36-base-short-tool-sft-think-mask-20261210-03/`。02 的基座权重已加载，但优化器在首步前申请锁页主机内存时报错。03 在训练进程内让固定版本的 CPU 卸载优化器遵守 `pin_cpu_params=false`，并关闭梯度锁页。继续使用原始基座和全参 SFT。用其中的 `status.txt`、`pilot.log`、`inputs.txt` 和 `tokenization_gate.json` 对照实际加载路径、进度和监督计数。在独立目录部署代码时，给随包的 `code/scripts/` 加 Python 包入口，避免容器中的同名 `scripts` 抢先导入。
 
 ## 教师交付时的结果
 
