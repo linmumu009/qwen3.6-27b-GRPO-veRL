@@ -104,6 +104,12 @@ python scripts/prepare_short_trajectory_reasoning_sft.py \
 
 服务器评测目录的 `results/base.jsonl`、`results/sft.jsonl` 及各自的 `*.summary.json` 记录真实回放。本地项目的 `data/step100-120-short-sft-seed/evaluation_20261210/paired_review.jsonl` 和 `paired_summary.json` 保存逐题验收与配对统计，`sft.export_manifest.json` 保存权重校验。
 
+### 两轮训练对照
+
+设置 `SFT_EPOCHS=2`、`SAVE_OPTIMIZER_STATE=true`，用同一份原始 Qwen3.6-27B 和相同 60 条思考重组轨迹连续训练 30 步。全局 batch size 为 4，学习率为 `1e-6`。每个 epoch 结束保存原生模型分片、优化器及学习率调度状态和其他训练状态，保留第 15 步和第 30 步两份检查点。
+
+本次运行目录为 huawei-05 的 `/data4/llin/qwen3.6-27b-verl-grpo/runs/llin-qwen36-base-short-tool-sft-reasoning-20261211-2epoch-01/`。原生检查点校验完成后，各自导出完整 HF 权重并回放同一批 16 道留出题。两组采用相同的 vLLM 配置和批次并发度，并行使用两组独立的 4 张 NPU。
+
 ## 教师交付时的结果
 
 按[教师交接入口](step100-120-short-sft-teacher-handoff.md)与种子包里《教师模型完整指令》执行 64 道训练题的教师轨迹生成与独立验收，**64/64 全部通过五道门审阅**，初次导出 64 行含工具消息的 SFT 中间数据。16 道验证题未触碰，留待评估侧。

@@ -9,8 +9,21 @@ RUN=${RUN_DIR:?Set a new absolute run directory}
 TRAIN=${TRAIN_FILE:?Set the filtered 60-trajectory Parquet path}
 export ASCEND_RT_VISIBLE_DEVICES=${ASCEND_RT_VISIBLE_DEVICES:?Select eight idle NPU devices}
 MAX_LENGTH=16384
+TRAIN_ROWS=60
 BATCH_SIZE=4
-STEPS=15
+STEPS_PER_EPOCH=$((TRAIN_ROWS / BATCH_SIZE))
+EPOCHS=${SFT_EPOCHS:-1}
+SAVE_OPTIMIZER_STATE=${SAVE_OPTIMIZER_STATE:-false}
+if [[ ! "$EPOCHS" =~ ^[1-9][0-9]*$ ]]; then
+  printf 'SFT_EPOCHS must be a positive integer.\n' >&2
+  exit 2
+fi
+STEPS=$((EPOCHS * STEPS_PER_EPOCH))
+case "$SAVE_OPTIMIZER_STATE" in
+  true) SAVE_CONTENTS='[model,optimizer,extra]' ;;
+  false) SAVE_CONTENTS='[model,extra]' ;;
+  *) printf 'SAVE_OPTIMIZER_STATE must be true or false.\n' >&2; exit 2 ;;
+esac
 ENABLE_THINKING=${ENABLE_THINKING:-false}
 EXPECTED_LOSS_TOKENS=${EXPECTED_ASSISTANT_LOSS_TOKENS:-84766}
 EXPECTED_SEQUENCE_TOKENS=${EXPECTED_MAX_SEQUENCE_TOKENS:-13424}
@@ -39,7 +52,7 @@ printf 'checking_data\n' > "$RUN/status.txt"
 python3 "$CODE_ROOT/scripts/check_repair_sft_dataset.py" \
   --train-file "$TRAIN" --model-path "$BASE" --max-length "$MAX_LENGTH" \
   --mask-empty-thinking --output "$RUN/tokenization_gate.json" --quiet "${gate_thinking[@]}"
-python3 - "$RUN/tokenization_gate.json" "$EXPECTED_LOSS_TOKENS" "$EXPECTED_SEQUENCE_TOKENS" <<'PY'
+python3 - "$RUN/tokenization_gate.json" "$EXPECTED_LOSS_TOKENS" "$EXPECTED_SEQUENCE_TOKENS" "$TRAIN_ROWS" <<'PY'
 import json
 from pathlib import Path
 import sys
@@ -48,15 +61,16 @@ import torch
 import torch_npu
 
 gate = json.loads(Path(sys.argv[1]).read_text())
-assert gate["rows"] == 60 and gate["all_rows_mask_non_assistant_context"]
-assert len(gate["samples"]) == 60
+assert gate["rows"] == int(sys.argv[4]) and gate["all_rows_mask_non_assistant_context"]
+assert len(gate["samples"]) == int(sys.argv[4])
 assert sum(sample["assistant_loss_tokens"] for sample in gate["samples"]) == int(sys.argv[2])
 assert max(sample["total_tokens"] for sample in gate["samples"]) == int(sys.argv[3])
 assert torch.npu.device_count() == 8
 print(f"Server gate passed, {gate['rows']} trajectories and {torch.npu.device_count()} visible NPU devices.")
 PY
 
-printf 'base=%s\ntrain=%s\ndevices=%s\nsteps=%s\n' "$BASE" "$TRAIN" "$ASCEND_RT_VISIBLE_DEVICES" "$STEPS" > "$RUN/inputs.txt"
+printf 'base=%s\ntrain=%s\ndevices=%s\nepochs=%s\nsteps=%s\nsteps_per_epoch=%s\nsave_contents=%s\n' \
+  "$BASE" "$TRAIN" "$ASCEND_RT_VISIBLE_DEVICES" "$EPOCHS" "$STEPS" "$STEPS_PER_EPOCH" "$SAVE_CONTENTS" > "$RUN/inputs.txt"
 sha256sum "$BASE/config.json" "$BASE/model.safetensors.index.json" "$TRAIN" >> "$RUN/inputs.txt"
 printf 'training\n' > "$RUN/status.txt"
 torchrun --standalone --nnodes=1 --nproc_per_node=8 "$CODE_ROOT/scripts/run_short_trajectory_sft_trainer.py" \
@@ -84,12 +98,19 @@ torchrun --standalone --nnodes=1 --nproc_per_node=8 "$CODE_ROOT/scripts/run_shor
   ++engine.override_transformer_config.recompute_num_layers=1 \
   ++engine.override_transformer_config.use_flash_attn=true \
   ++engine.override_transformer_config.sequence_parallel=true \
-  'checkpoint.load_contents=[]' 'checkpoint.save_contents=[model,extra]' \
+  'checkpoint.load_contents=[]' "checkpoint.save_contents=$SAVE_CONTENTS" \
   "trainer.default_local_dir=$RUN/checkpoints" trainer.project_name=llin-qwen36-short-tool-sft \
   "trainer.experiment_name=$(basename "$RUN")" 'trainer.logger=["console"]' \
-  trainer.total_epochs=1 "trainer.total_training_steps=$STEPS" "trainer.save_freq=$STEPS" \
+  "trainer.total_epochs=$EPOCHS" "trainer.total_training_steps=$STEPS" "trainer.save_freq=$STEPS_PER_EPOCH" \
+  "trainer.max_ckpt_to_keep=$EPOCHS" \
   trainer.test_freq=-1 trainer.resume_mode=disable trainer.device=npu trainer.nnodes=1 trainer.n_gpus_per_node=8
 # HF streaming from multiple pipeline stages can overwrite shards. Retain
 # the complete native checkpoint and use the strict CPU exporter for serving.
-test -s "$RUN/checkpoints/global_step_$STEPS/model/dist_ckpt/.metadata"
+for ((step=STEPS_PER_EPOCH; step<=STEPS; step+=STEPS_PER_EPOCH)); do
+  checkpoint="$RUN/checkpoints/global_step_$step"
+  test -s "$checkpoint/model/dist_ckpt/.metadata"
+  if [[ "$SAVE_OPTIMIZER_STATE" == true ]]; then
+    test -s "$checkpoint/optimizer/dist_ckpt/.metadata"
+  fi
+done
 printf 'training_complete\n' > "$RUN/status.txt"
