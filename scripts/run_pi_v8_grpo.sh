@@ -6,7 +6,19 @@ VERL_ROOT="${VERL_ROOT:-/verl}"
 BUNDLE="${BUNDLE:-${PROJECT_ROOT}/outputs/pi-v8-grpo-20261214}"
 export PROJECT_ROOT VERL_ROOT
 export PI_AGENT_SANDBOX_LOWER="${BUNDLE}/sandbox"
+export RESPONSES_PER_GROUP=8 GROUPS_PER_STEP=4
+# Keep the complete group. Dropping slow candidates would implicitly reward speed.
+export FASTEST_K="${RESPONSES_PER_GROUP}" OVERSAMPLE_CANDIDATES="${RESPONSES_PER_GROUP}"
+case "${PI_V8_REWARD_MODE:-strict}" in
+  strict) reward_fn=compute_score ;;
+  round_cost) reward_fn=compute_score_with_round_cost ;;
+  *) echo "PI_V8_REWARD_MODE must be strict or round_cost" >&2; exit 2 ;;
+esac
+export MAX_PARALLEL_TOOL_CALLS=4 STALENESS_THRESHOLD=0
 python3 "${PROJECT_ROOT}/scripts/check_pi_v8_grpo.py" --bundle "${BUNDLE}"
+printf 'groups=%s samples=%s fastest_k=%s candidates=%s parallel_calls=%s reward=%s\n' \
+  "$GROUPS_PER_STEP" "$RESPONSES_PER_GROUP" "$FASTEST_K" "$OVERSAMPLE_CANDIDATES" \
+  "$MAX_PARALLEL_TOOL_CALLS" "$reward_fn"
 if [[ "${1:-}" == "--check" ]]; then exit 0; fi
 : "${MODEL_PATH:?Set MODEL_PATH to the selected HF export}"
 : "${RUN_NAME:?Set an unused RUN_NAME}"
@@ -18,8 +30,6 @@ export OUTPUT_DIR="${OUTPUT_DIR:-${PROJECT_ROOT}/runs/${RUN_NAME}}"
 export PI_AGENT_TOKENIZER_PATH="${MODEL_PATH}"
 export PI_AGENT_RUN_TAG="${RUN_NAME}"
 export DATA_FILE="${BUNDLE}/train.parquet"
-export RESPONSES_PER_GROUP=4 GROUPS_PER_STEP=4 FASTEST_K=4 OVERSAMPLE_CANDIDATES=4
-export MAX_PARALLEL_TOOL_CALLS=4 STALENESS_THRESHOLD=0
 export TOTAL_ROLLOUT_GROUPS="$((TOTAL_TRAINING_STEPS * GROUPS_PER_STEP))"
 export MAX_ASSISTANT_TURNS="${MAX_ASSISTANT_TURNS:-13}" MAX_USER_TURNS="${MAX_USER_TURNS:-12}"
 export ROLLOUT_TP="${ROLLOUT_TP:-4}" SAVE_FREQ="${SAVE_FREQ:-$TOTAL_TRAINING_STEPS}"
@@ -36,7 +46,7 @@ bash "${PROJECT_ROOT}/scripts/run_pi_grpo_fully_async_tp4_pp2_cp2.sh" \
   actor_rollout_ref.rollout.temperature=1.0 actor_rollout_ref.rollout.top_p=0.95 \
   actor_rollout_ref.actor.optim.lr="${LEARNING_RATE:-5e-8}" \
   reward.custom_reward_function.path="${PROJECT_ROOT}/llin_verl/pi_v8_reward.py" \
-  reward.custom_reward_function.name=compute_score \
+  reward.custom_reward_function.name="${reward_fn}" \
   trainer.resume_mode=disable trainer.val_before_train=false trainer.test_freq=-1 \
   trainer.max_actor_ckpt_to_keep=2 \
   'actor_rollout_ref.actor.checkpoint.save_contents=[model,optimizer,extra]'

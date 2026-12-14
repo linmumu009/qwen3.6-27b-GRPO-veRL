@@ -225,3 +225,30 @@ def compute_score(data_source, solution_str, ground_truth, extra_info=None, **kw
     except (OSError, KeyError, IndexError, ValueError, TypeError, ArithmeticError,
             RuntimeError, sqlite3.Error, AttributeError) as exc:
         return _result("UNKNOWN", "verifier_" + type(exc).__name__)
+
+
+def tool_rounds(info):
+    """Count tool-bearing assistant turns, including unsuccessful calls."""
+    events = info["pi_tool_events"]
+    turns = [event["assistant_turn_index"] for event in events]
+    if (len(events) != info["pi_tool_call_count"]
+            or any(type(turn) is not int or turn < 1 for turn in turns)):
+        raise ValueError("invalid PI tool event log")
+    return len(set(turns))
+
+
+def with_round_cost(result, info):
+    """Opt-in shaping. Strict success and eligibility still drive the group gate."""
+    if result["judge_state"] != "PASS":
+        return result
+    try:
+        rounds = tool_rounds(info)
+    except (KeyError, TypeError, ValueError):
+        return _result("UNKNOWN", "unverified_tool_rounds")
+    score = 1.0 - 0.05 * min(6, max(0, rounds - 6)) / 6
+    return dict(result, score=score, reward=score)
+
+
+def compute_score_with_round_cost(data_source, solution_str, ground_truth, extra_info=None, **kwargs):
+    result = compute_score(data_source, solution_str, ground_truth, extra_info, **kwargs)
+    return with_round_cost(result, extra_info)
