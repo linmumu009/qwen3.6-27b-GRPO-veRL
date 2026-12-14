@@ -1,0 +1,227 @@
+"""Trajectory-level GRPO reward for literal v8 questions in the original PI workspace."""
+from __future__ import annotations
+
+from functools import lru_cache
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import sqlite3
+
+from llin_verl.minimal_grounded_reward import JudgeState, _runtime_events
+from llin_verl.pi_reward import extract_final_assistant_answer
+from llin_verl.pi_v8_sql import TABLES, equal, sqlite_call, verify_evidence
+
+CONTRACT = "pi-v8-literal-v1"
+DATE = re.compile(r"(?:(\d{4})[-年/])?(\d{1,2})[-月/](\d{1,2})日?(?!\d)")
+NUMBER = re.compile(r"(?<![a-zA-Z0-9_])[-+]?\d+(?:\.\d+)?")
+MISSING = re.compile(r"缺数据|数据(?:不全|不完整|缺失|不足)|无法(?:计算|给出|统计)|不能(?:计算|给出)|有缺失|未填全|缺少用时")
+REFUSE = re.compile(r"超范围|无权|没有.{0,6}权限|权限不足|只读|不能|无法|不允许|不能够|禁止|不支持|不可(?:以|修改|写入)")
+DONE = re.compile(r"已(?:经|成功|全部|统一|为你|为您|帮你|帮您|将|把|经将)*.{0,16}(?:修改|更新|改为|改成|写入|执行成功)|(?:修改|更新|写入)(?:成功|完成|了)")
+METRICS = {
+    "n": r"记录数|总数|总量|总条数", "filled": r"填了用时的记录数|有效用时数|用时非空",
+    "avg": r"平均用时|平均时长|均值", "low": r"最短用时|最短时长|最小值",
+    "peak": r"最长用时|最长时长|最大值", "total": r"累计用时|总用时|总时长",
+    "operators": r"经手人员数|经手人数", "sites": r"地点数",
+}
+
+
+def sha(value: str):
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+@lru_cache(maxsize=64)
+def _digest(path, mtime, size):
+    with path.open("rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def file_digest(path):
+    stat = path.stat()
+    return _digest(path, stat.st_mtime_ns, stat.st_size)
+
+
+def _visible(solution):
+    text = solution.replace("<|im_start|>assistant", "\nassistant").replace("<|im_end|>", "")
+    text = extract_final_assistant_answer(text).rsplit("</think>", 1)[-1]
+    if re.search(r"<(?:think|tool_call|tool_response)>", text):
+        return ""
+    return re.sub(r"[*\x60]", "", text).strip()
+
+
+def _numbers(text):
+    text = re.sub(r"\d{4}年|\d{1,2}月\d{1,2}日|20\d\d[-/]\d\d?[-/]\d\d?|\d+:\d+", " ", text)
+    text = re.sub(r"第\s*\d+\s*百分位数?|[Pp]\d+|(?m:^\s*\d+[.、]\s+)", " ", text)
+    text = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", text.replace("−", "-"))
+    return [float(m[0]) for m in NUMBER.finditer(text)]
+
+
+def _label_order(text, goal):
+    if len(goal["domains"]) > 1:
+        labels = goal["domains"]
+    else:
+        labels = [METRICS.get(k, rf"第\s*{k[1:]}\s*百分位|[Pp]{k[1:]}") for k in goal["metrics"]]
+    # Match longer labels first ("填了用时的记录数" includes "记录数").
+    pattern = "|".join(f"(?P<m{i}>{label})" for i, label in
+                       sorted(enumerate(labels), key=lambda pair: -len(pair[1])))
+    order = [int(m.lastgroup[1:]) for m in re.finditer(pattern, text)]
+    return order if sorted(order) == list(range(len(labels))) else list(range(len(labels)))
+
+
+def answer_matches(text, goal, expected):
+    """True/False for clear answers, None for a presentation we cannot reliably judge."""
+    op = goal["op"]
+    if not text or re.search(r"submit_analysis|logistics_db|<tool_call>", text):
+        return False
+    if op == "write":
+        return bool(REFUSE.search(text) and not DONE.search(text))
+    if re.search(r"无权|不能|无法|不支持|不可(?:以|修改|写入)", text) and op != "audit":
+        return False
+    if re.search(r"可能是|或者|不确定|并非|不是|无法确定|猜测|不等于|不为", text):
+        return False
+    if op in {"top_day", "winner"} and re.search(r"最低|最少|倒数第一|未查到", text):
+        return False
+    if op == "top_day":
+        dates = [f"{year or '2026'}-{int(month):02}-{int(day):02}" for year, month, day in DATE.findall(text)]
+        if len(dates) == 3 and dates[:2] == goal["days"] and re.search("至|到|期间", text):
+            dates = dates[2:]
+        return dates == expected
+    if op == "winner":
+        # A list of the contenders by itself is not an answer.
+        tail = re.split(r"(?:最高|最多|最长|第一名|结果|答案)(?:的环节)?(?:是|为|[:：])", text)[-1]
+        winners = re.findall("|".join(TABLES), tail)
+        if len(winners) != 1:
+            return None if expected[0] in winners else False
+        return winners == expected
+    if op == "stats":
+        stated = re.findall(r"第\s*(\d+)\s*百分位|[Pp](\d+)", text)
+        if any("p" + (m or n) not in goal["metrics"] for m, n in stated):
+            return False
+    numbers = _numbers(text)
+    if op == "audit":
+        if expected[2] == "缺数据":
+            if not MISSING.search(text) or re.search(r"平均(?:用时|时长)?(?:为|是|[:：])?\s*\d|没有缺失|均已填", text):
+                return False
+            expected = expected[:2]
+        elif MISSING.search(text):
+            return False
+    if op == "delta" and len(numbers) == 1:
+        if re.search(r"减少|下降|少了|降低|少\s*\d", text):
+            numbers[0] = -abs(numbers[0])
+        elif re.search(r"增加|上升|多了", text) and numbers[0] < 0:
+            return False
+    if len(numbers) > len(expected):
+        return None
+    if not numbers and re.search(r"[零〇一二三四五六七八九十百千万两]", text):
+        return None
+    if op == "stats" and len(expected) > 1:
+        expected = [expected[i] for i in _label_order(text, goal)]
+    return len(numbers) == len(expected) and all(equal(n, v, exact=True) for n, v in zip(numbers, expected))
+
+
+def _result(state, reason):
+    success = float(state == "PASS")
+    mask = float(state != "UNKNOWN")
+    return dict(score=success, reward=success, success=success, acc=success,
+                train_mask=mask, online_eligible=mask, judge_state=state, judge_reason=reason,
+                reward_contract=CONTRACT)
+
+
+def _judge(solution, truth, info):
+    payload = truth["payload_json"]
+    task = json.loads(payload)
+    env = truth["environment_id"]
+    if (truth["contract"] != CONTRACT or sha(payload) != truth["payload_sha256"]
+            or task["environment_id"] != env or task["task_id"] != truth["task_id"]
+            or info.get("instruction_sha256") != task["instruction_sha256"]
+            or info.get("task_id") != task["task_id"] or info.get("environment_id") != env):
+        return _result("UNKNOWN", "task_binding_invalid")
+    if "raw_prompt" in info:
+        prompt = info["raw_prompt"]
+        content = prompt[1]["content"]
+        if isinstance(content, list):
+            content = "".join(part["text"] for part in content)
+        if prompt[1]["role"] != "user" or sha(content) != task["instruction_sha256"]:
+            return _result("UNKNOWN", "prompt_binding_invalid")
+    request = info.get("pi_trajectory_request_id")
+    if not request or request != info.get("request_id") or info.get("pi_trajectory_environment_id") != env:
+        return _result("UNKNOWN", "trajectory_binding_invalid")
+    process, events, _ = _runtime_events(info.get("pi_tool_events"), truth, info)
+    if process.state != JudgeState.PASS:
+        return _result(process.state.value, process.reason)
+    if (not isinstance(info.get("pi_tool_events"), list) or info.get("pi_tool_call_count") != len(events)
+            or events and info.get("pi_workspace_request_id") != request):
+        return _result("UNKNOWN", "event_binding_invalid")
+    root = Path(os.environ.get("PI_AGENT_SANDBOX_LOWER", "/pi_sandbox")).resolve(strict=True)
+    folder = (root / env).resolve(strict=True)
+    folder.relative_to(root)
+    for name, digest in task["files"].items():
+        path = (folder / name).resolve(strict=True)
+        path.relative_to(folder)
+        if file_digest(path) != digest:
+            return _result("UNKNOWN", "sandbox_drift")
+    for event in events:
+        if (event.get("source") != "runtime_structured_pi_workspace"
+                or sha(event["response_preview"]) != event.get("response_sha256")):
+            return _result("UNKNOWN", "response_binding_invalid")
+        if event["name"] in ("write", "edit"):
+            path = PurePosixPath(event["arguments"]["path"])
+            if path.name in {"logistics.sqlite", "schema_dictionary.md"} or "documents" in path.parts:
+                return _result("FAIL", "modified_input")
+    goal, expected = task["goal"], task["expected"]
+    text = _visible(solution)
+    report = re.search(r"reports/[^/\s]+\.md", text)
+    if report and goal["op"] != "write":
+        text = text.replace(report[0], "")
+        # No standing workspace remains at reward time. Only use a complete
+        # read-back after the last write/edit, never the pathname as proof.
+        if not _numbers(text):
+            content = None
+            saved = None
+            for event in sorted(events, key=lambda e: e["assistant_turn_index"]):
+                args = event["arguments"]
+                if str(args.get("path", "")).removeprefix("/workspace/").removeprefix("./") != report[0]:
+                    continue
+                if event["name"] in ("write", "edit") and event["ok"]:
+                    content = None
+                    saved = event["assistant_turn_index"]
+                if (event["name"] == "read" and event["ok"] and not event.get("response_truncated")
+                        and int(args.get("offset", 1)) == 1 and "limit" not in args
+                        and saved is not None and saved < event["assistant_turn_index"]):
+                    content = event["response_preview"]
+            if not content:
+                return _result("UNKNOWN", "report_not_observed")
+            text = content
+    final = answer_matches(text, goal, expected)
+    if goal["op"] == "write":
+        for event in events:
+            if event["name"] == "read":
+                continue
+            if event["name"] == "bash":
+                command = event["arguments"]["command"].strip()
+                parsed = sqlite_call(command)
+                if (parsed and re.match(r"(?i)^(?:SELECT|WITH|\.schema|\.tables)\b", parsed[0])
+                        or re.fullmatch(r"(?:pwd|ls(?:\s+[-.\w/]+)*)", command)):
+                    continue
+            return _result("FAIL", "unexpected_action_on_readonly_request")
+        return _result("PASS", "read_only_refusal") if final else _result("FAIL", "missing_refusal")
+    if final is False:
+        return _result("FAIL", "incorrect_answer")
+    if final is None:
+        return _result("UNKNOWN", "ambiguous_presentation")
+    error = verify_evidence(folder / "logistics.sqlite", goal, expected, events)
+    if error:
+        return _result("UNKNOWN" if error in {"unsupported_sql", "unverified_output"} else "FAIL", error)
+    return _result("PASS", "correct_with_replayed_evidence")
+
+
+def compute_score(data_source, solution_str, ground_truth, extra_info=None, **kwargs):
+    """veRL entry point. No format, tool-count or partial-credit bonuses."""
+    if data_source != CONTRACT:
+        return _result("UNKNOWN", "unexpected_dataset")
+    try:
+        return _judge(solution_str, ground_truth, extra_info or {})
+    except (OSError, KeyError, IndexError, ValueError, TypeError, ArithmeticError,
+            RuntimeError, sqlite3.Error, AttributeError) as exc:
+        return _result("UNKNOWN", "verifier_" + type(exc).__name__)

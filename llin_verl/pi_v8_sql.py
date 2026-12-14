@@ -1,0 +1,373 @@
+"""PI v8 evidence checks. Replay SQL, never a model-authored shell command."""
+from __future__ import annotations
+
+import csv
+from contextlib import closing
+from datetime import date, datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+from functools import lru_cache
+import io
+import json
+import math
+from pathlib import Path
+import random
+import re
+import shlex
+import sqlite3
+
+TABLES = dict(揽收="fact_pickup", 分拣="fact_sorting", 干线="fact_transit",
+              派送="fact_delivery", 签收="fact_pod")
+STATUS = dict(已完成="completed", 待处理="pending", 异常="exception", 失败="failed")
+FIELDS = "timestamp,duration_hours,status,operator_id,location"
+RANK = {"winner", "top_day"}
+WORLDS = 16
+
+
+def rounded(value):
+    return float(Decimal(str(value)).quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
+
+
+def aggregate(metric, rows):
+    if metric == "n":
+        return len(rows)
+    if metric in ("sites", "operators"):
+        i = 4 if metric == "sites" else 3
+        return len({r[i] for r in rows if r[i] is not None})
+    times = sorted(Decimal(str(r[1])) for r in rows if r[1] is not None)
+    if metric == "filled":
+        return len(times)
+    if metric == "avg":
+        return sum(times) / len(times)
+    if metric == "total":
+        return sum(times)
+    if metric == "low":
+        return times[0]
+    if metric == "peak":
+        return times[-1]
+    if re.fullmatch(r"p\d+", metric):
+        return times[(len(times) * int(metric[1:]) + 99) // 100 - 1]
+    raise ValueError(metric)
+
+
+def reference(goal, records):
+    """Independent row calculation. Return both final values and unrounded operands."""
+    op, domains, days = goal["op"], goal["domains"], goal["days"]
+    if op == "write":
+        return ["超范围"], []
+    offset = timedelta(hours=int(goal["clock"][:2]))
+    groups = {}
+    for domain in domains:
+        for row in records[domain]:
+            if goal["status"] and row[2] != STATUS[goal["status"]]:
+                continue
+            day = (datetime.fromisoformat(row[0]) - offset).date().isoformat() if days else ""
+            groups.setdefault((domain, day), []).append(row)
+    if op == "top_day":
+        labels = sorted(d for _, d in groups if days[0] <= d <= days[1])
+        parts = [aggregate(goal["metrics"][0], groups[domains[0], d]) for d in labels]
+    else:
+        labels = domains
+        parts = []
+        for i, metric in enumerate(goal["metrics"]):
+            day = days[i if op == "delta" else 0] if days else ""
+            rows = groups[domains[i % len(domains)], day]
+            parts.append(aggregate(metric, rows))
+    if op in RANK:
+        result = [labels[parts.index(max(parts))]]
+    elif op == "delta":
+        result = [rounded(parts[1] - parts[0])]
+    elif op == "audit":
+        result = parts + ["缺数据" if parts[0] != parts[1] else rounded(aggregate("avg", rows))]
+    else:
+        result = [rounded(x) for x in parts]
+    return result, parts
+
+
+def real_records(conn, domains):
+    return {d: conn.execute(f"SELECT {FIELDS} FROM {TABLES[d]}").fetchall() for d in set(domains)}
+
+
+def challenge(goal, seed):
+    """Vary dates, NULLs, effective shift boundaries, branch wins, near ties and ties."""
+    rng = random.Random(9827 + seed)
+    op = goal["op"]
+    dates = goal["days"] or ["2026-05-01"]
+    first, last = date.fromisoformat(dates[0]), date.fromisoformat(dates[-1])
+    span = (last - first).days + 1
+    offset = int(goal["clock"][:2])
+    result = {}
+    for k, name in enumerate(dict.fromkeys(goal["domains"])):
+        data = []
+        for i in range(-1, span + 1):
+            midnight = datetime.combine(first + timedelta(days=i), datetime.min.time())
+            start = midnight + timedelta(hours=offset)
+            branch = k if op == "winner" else i
+            # An exact tie must pick the first, a tiny lead must pick the second.
+            edge = op in RANK and seed < 4 and 0 <= i < span
+            n = 6 if edge else rng.randrange(5, 23)
+            for j in range(n):
+                stamp = start + timedelta(minutes=[0, 1439, 500][j % 3])
+                code = rng.choice(list(STATUS.values()))
+                # Represent individual durations exactly in SQLite.
+                duration = rng.randrange(1, 1600) / 8
+                if edge:
+                    duration = 10.0
+                    if seed in (1, 2) and branch == 1 and j == 0:
+                        duration += .003 if seed == 1 else .01
+                    if seed == 3 and branch == 0:
+                        duration = 1.0
+                elif op == "audit":
+                    code = STATUS[goal["status"]] if j != 2 else "other"
+                    if seed % 2 and (j == 0 or seed == 15):
+                        duration = None
+                elif j > 0 and rng.random() < .25:
+                    duration = None
+                data.append((stamp.isoformat(" "), duration, code, str(rng.randrange(6)), str(rng.randrange(8))))
+        rng.shuffle(data)
+        result[name] = data
+    return result
+
+
+def fixture(conn, records):
+    for domain, rows in records.items():
+        table = TABLES[domain]
+        conn.execute(f"CREATE TABLE {table}({table[5:]}_id TEXT PRIMARY KEY,waybill_no TEXT,"
+                     "timestamp TEXT,operator_id TEXT,location TEXT,duration_hours REAL,status TEXT,remark TEXT)")
+        conn.executemany(f"INSERT INTO {table} VALUES(?,?,?,?,?,?,?,?)",
+                         [(f"I{i}", f"W{i}", t, who, where, hours, status, None)
+                          for i, (t, hours, status, who, where) in enumerate(rows)])
+
+
+def restrict(conn):
+    def allowed(code, name, detail, db, _trigger):
+        if code in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_RECURSIVE):
+            return sqlite3.SQLITE_OK
+        if code == sqlite3.SQLITE_READ and (name in TABLES.values() or (db is None and detail == "")):
+            return sqlite3.SQLITE_OK
+        if code == sqlite3.SQLITE_FUNCTION and (detail or "").lower() not in {
+            "load_extension", "readfile", "writefile", "random", "randomblob", "zeroblob",
+        }:
+            return sqlite3.SQLITE_OK
+        return sqlite3.SQLITE_DENY
+
+    conn.execute("PRAGMA query_only=ON")
+    if hasattr(conn, "setlimit"):
+        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 512_000)
+        conn.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 100)
+    conn.set_authorizer(allowed)
+
+
+def query(conn, sql):
+    if not re.match(r"(?i)^\s*(SELECT|WITH)\b", sql) or len(sql) > 32000:
+        raise ValueError("not a bounded query")
+    budget = iter(range(3000))
+    conn.set_progress_handler(lambda: int(next(budget, None) is None), 1000)
+    cur = conn.execute(sql)
+    names = [c[0] for c in cur.description]
+    rows = cur.fetchmany(202)
+    if len(rows) > 201:
+        raise ValueError("not a summary")
+    return names, rows
+
+
+def sqlite_call(command):
+    """Parse only stand-alone PI sqlite3 calls. Do not evaluate substitutions or pipelines."""
+    here = re.fullmatch(r"([^<>\n]+?)\s*<<\s*'?(\w+)'?\s*\n(.*?)\n\2\s*", command, re.S)
+    args = shlex.split(here[1] if here else command)
+    if not args or args.pop(0) != "sqlite3":
+        return None
+    flags = set()
+    sep = "|"
+    while args and args[0].startswith("-"):
+        flag = args.pop(0)
+        if flag == "-separator" and args and len(args[0]) == 1:
+            sep = args.pop(0)
+        elif flag not in ("-header", "-csv", "-json", "-readonly"):
+            return None
+        flags.add(flag)
+    if here:
+        args.append(here[3])
+    if len(args) != 2 or args[0] not in {"logistics.sqlite", "./logistics.sqlite", "/workspace/logistics.sqlite"}:
+        return None
+    return args[1].strip(), flags, "," if "-csv" in flags else sep
+
+
+def displayed(names, rows, flags, sep):
+    if "-json" in flags:
+        return json.dumps([dict(zip(names, r)) for r in rows], ensure_ascii=False)
+    output = io.StringIO()
+    writer = csv.writer(output, delimiter=sep, lineterminator="\n")
+    if "-header" in flags:
+        writer.writerow(names)
+    writer.writerows(rows)
+    return output.getvalue().rstrip("\n")
+
+
+def output_matches(preview, expected):
+    # PiWorkspaceTool appends a newline and stderr. An Ascend login shell
+    # with no devices emits exactly this diagnostic even on a successful query.
+    actual = preview.rstrip("\r\n")
+    return actual in (expected, expected + "\n\ncan not use command: npu-smi info")
+
+
+def ranking_rule(sql):
+    # Check the actual ordering expression, not commas in function arguments, strings or comments.
+    source = re.sub(r"'(?:''|[^'])*'|--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S)
+    source = re.sub(r'["\x60\[\]]', "", source.lower())
+    if re.search(r"\b(round|printf|trunc|format)\s*\(", source):
+        return "premature_rounding"
+    for match in re.finditer(r"\border\s+by\b", source):
+        depth = 0
+        for token in re.findall(r"\w+|[(),;]", source[match.end():]):
+            if not depth and token in {"limit", "offset", ")", ";", "union", "rows", "range"}:
+                break
+            if not depth and token == ",":
+                return ""
+            depth += int(token == "(") - int(token == ")")
+    return "missing_tie_rule"
+
+
+def equal(actual, expected, exact=False):
+    if isinstance(expected, str):
+        return actual == expected
+    if type(actual) not in (float, int) or not math.isfinite(actual):
+        return False
+    if math.isclose(actual, float(expected), abs_tol=1e-8, rel_tol=1e-12):
+        return True
+    return not exact and rounded(actual) == rounded(expected)
+
+
+def _matches(rows, goal, expected, parts, *, grouped=False):
+    """Track the same result cell through every world. Parallel branches can supply different cells."""
+    hits = set()
+    op = goal["op"]
+    if not rows:
+        return hits
+    if op in RANK:
+        for j, cell in enumerate(rows[0]):
+            if cell == expected[0]:
+                hits.add(("answer", j, 0))
+    # A complete table is also a proof. For example, a model can query both
+    # daily totals together, then report their difference in the final turn.
+    if grouped and op in {"winner", "top_day", "delta"} and len(rows) == len(parts):
+        keys = goal["domains"] if op == "winner" else goal["days"]
+        if op == "top_day":
+            start = date.fromisoformat(keys[0])
+            keys = [(start + timedelta(days=i)).isoformat() for i in range(len(parts))]
+        for i in range(len(rows[0])):
+            mapping = {row[i]: row for row in rows}
+            if set(mapping) != set(keys):
+                continue
+            for j in range(len(rows[0])):
+                if all(equal(mapping[key][j], part, exact=True) for key, part in zip(keys, parts)):
+                    hits.add(("grouped", (i, j), 0))
+    if len(rows) == 1 or op == "stats" and len(rows) == len(expected):
+        for i, row in enumerate(rows):
+            for j, cell in enumerate(row):
+                if op not in RANK:
+                    for idx, value in enumerate(expected):
+                        if equal(cell, value):
+                            hits.add(("answer", (i, j), idx))
+                if op in ("delta", "winner") and len(rows) == 1:
+                    for idx, value in enumerate(parts):
+                        if equal(cell, value, exact=True):
+                            hits.add(("operand", (i, j), idx))
+                # The assistant can infer incompleteness from verified counts
+                # alone. A SQL status column, if supplied, must itself generalize.
+                if op == "audit" and len(expected) == 3 and len(row) <= 2 and all(
+                    type(v) in (float, int) for v in row
+                ):
+                    for idx, value in enumerate(parts):
+                        if equal(cell, value, exact=True):
+                            hits.add(("operand", (i, j), idx))
+    return hits
+
+
+def _complete(hits, goal, expected):
+    indices = {idx for kind, _, idx in hits if kind == "answer"}
+    operands = {idx for kind, _, idx in hits if kind == "operand"}
+    return (any(kind == "grouped" for kind, _, _ in hits)
+            or indices >= set(range(len(expected)))
+            or goal["op"] == "audit" and expected[-1] == "缺数据" and operands >= {0, 1}
+            or goal["op"] in ("delta", "winner") and operands >= set(range(len(goal["metrics"]))))
+
+
+@lru_cache(maxsize=1024)
+def _challenge_data(goal_json, seed):
+    goal = json.loads(goal_json)
+    for attempt in range(12):
+        records = challenge(goal, seed + WORLDS * attempt)
+        expected, parts = reference(goal, records)
+        # SQLite builds vary on exact decimal half cents after AVG. Vary
+        # only the synthetic input, never the accepted answer or tolerance.
+        if goal["op"] == "audit" and parts[0] == parts[1]:
+            avg_goal = dict(goal, op="stats", metrics=["avg"])
+            _, checks = reference(avg_goal, records)
+        else:
+            checks = parts if goal["op"] == "stats" else []
+        if not any(Decimal(x) * 100 % 1 == Decimal(".5") and float(x) * 8 % 1 for x in checks):
+            return records, (expected, parts)
+    raise RuntimeError("ambiguous rounding fixtures")
+
+
+def verify_evidence(database: Path, goal, expected, events):
+    """Check observed output on the frozen DB plus 16 independent row-calculated worlds."""
+    candidates = []
+    error = "missing_sql"
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
+        actual, parts = reference(goal, real_records(conn, goal["domains"]))
+        if actual != expected:
+            raise RuntimeError("gold_drift")
+        restrict(conn)
+        for event in events:
+            if event["name"] != "bash" or not event.get("ok") or event.get("response_truncated"):
+                continue
+            cmd = event["arguments"].get("command", "")
+            try:
+                call = sqlite_call(cmd)
+                if call is None:
+                    if re.search(r"(?i)\bsqlite3\b", cmd):
+                        error = "unsupported_sql"
+                    continue
+                sql, flags, sep = call
+                if not re.match(r"(?i)^(SELECT|WITH)\b", sql):
+                    continue
+                names, rows = query(conn, sql)
+                if not output_matches(event["response_preview"], displayed(names, rows, flags, sep)):
+                    error = "unverified_output"
+                    continue
+                ordered = re.search(r"\border\s+by\b", sql, re.I)
+                if goal["op"] in RANK:
+                    if ordered or len(rows) == 1 and expected[0] in rows[0]:
+                        problem = ranking_rule(sql)
+                        if problem:
+                            error = problem
+                            continue
+                hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta")
+                if hits:
+                    candidates.append((sql, hits))
+                else:
+                    error = "wrong_query_result"
+            except (ValueError, sqlite3.Error, csv.Error, OverflowError):
+                error = "unsupported_sql"
+    if not candidates:
+        return error
+    goal_json = json.dumps(goal, ensure_ascii=False, sort_keys=True)
+    for seed in range(WORLDS):
+        records, (target, operands) = _challenge_data(goal_json, seed)
+        survivors = []
+        with closing(sqlite3.connect(":memory:")) as conn:
+            fixture(conn, records)
+            restrict(conn)
+            for sql, hits in candidates:
+                try:
+                    _, rows = query(conn, sql)
+                    common = hits & _matches(rows, goal, target, operands, grouped=True)
+                    if common:
+                        survivors.append((sql, common))
+                except (ValueError, sqlite3.Error, OverflowError):
+                    continue
+        candidates = survivors
+        if not _complete(set().union(*(hits for _, hits in candidates)), goal, expected):
+            return "counterexample"
+    return ""

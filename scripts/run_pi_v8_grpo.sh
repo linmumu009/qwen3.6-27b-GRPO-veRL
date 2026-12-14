@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Use the same PI workspace and Qwen tool interface as the short-trajectory SFT.
+set -euo pipefail
+PROJECT_ROOT="${PROJECT_ROOT:-/workspace/llin-verl-grpo}"
+VERL_ROOT="${VERL_ROOT:-/verl}"
+BUNDLE="${BUNDLE:-${PROJECT_ROOT}/outputs/pi-v8-grpo-20261214}"
+export PROJECT_ROOT VERL_ROOT
+export PI_AGENT_SANDBOX_LOWER="${BUNDLE}/sandbox"
+python3 "${PROJECT_ROOT}/scripts/check_pi_v8_grpo.py" --bundle "${BUNDLE}"
+if [[ "${1:-}" == "--check" ]]; then exit 0; fi
+: "${MODEL_PATH:?Set MODEL_PATH to the selected HF export}"
+: "${RUN_NAME:?Set an unused RUN_NAME}"
+: "${TOTAL_TRAINING_STEPS:?Specify the nominal step budget}"
+[[ -s "${MODEL_PATH}/model.safetensors.index.json" && -s "${MODEL_PATH}/tokenizer.json" ]]
+[[ "${TOTAL_TRAINING_STEPS}" =~ ^[1-9][0-9]*$ ]]
+export MODEL_PATH RUN_NAME TOTAL_TRAINING_STEPS
+export OUTPUT_DIR="${OUTPUT_DIR:-${PROJECT_ROOT}/runs/${RUN_NAME}}"
+export PI_AGENT_TOKENIZER_PATH="${MODEL_PATH}"
+export PI_AGENT_RUN_TAG="${RUN_NAME}"
+export DATA_FILE="${BUNDLE}/train.parquet"
+export RESPONSES_PER_GROUP=4 GROUPS_PER_STEP=4 FASTEST_K=4 OVERSAMPLE_CANDIDATES=4
+export MAX_PARALLEL_TOOL_CALLS=4 STALENESS_THRESHOLD=0
+export TOTAL_ROLLOUT_GROUPS="$((TOTAL_TRAINING_STEPS * GROUPS_PER_STEP))"
+export MAX_ASSISTANT_TURNS="${MAX_ASSISTANT_TURNS:-13}" MAX_USER_TURNS="${MAX_USER_TURNS:-12}"
+export ROLLOUT_TP="${ROLLOUT_TP:-4}" SAVE_FREQ="${SAVE_FREQ:-$TOTAL_TRAINING_STEPS}"
+python3 "${PROJECT_ROOT}/scripts/patch_verl_grpo_strict_variance_gate.py" \
+  --trainer "${VERL_ROOT}/verl/experimental/separation/ray_trainer.py" \
+  --fully-async-trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
+bash "${PROJECT_ROOT}/scripts/run_pi_grpo_fully_async_tp4_pp2_cp2.sh" \
+  data.val_files="${BUNDLE}/validation.parquet" data.shuffle=true data.seed=20261214 \
+  ++data.apply_chat_template_kwargs.enable_thinking=true \
+  ++data.apply_chat_template_kwargs.preserve_thinking=true \
+  actor_rollout_ref.rollout.multi_turn.tool_config_path="${BUNDLE}/pi_workspace_tools.yaml" \
+  actor_rollout_ref.rollout.agent.agent_loop_config_path="${PROJECT_ROOT}/configs/pi_agent_loops.yaml" \
+  actor_rollout_ref.rollout.agent.default_agent_loop=pi_agent \
+  actor_rollout_ref.rollout.temperature=1.0 actor_rollout_ref.rollout.top_p=0.95 \
+  actor_rollout_ref.actor.optim.lr="${LEARNING_RATE:-5e-8}" \
+  reward.custom_reward_function.path="${PROJECT_ROOT}/llin_verl/pi_v8_reward.py" \
+  reward.custom_reward_function.name=compute_score \
+  trainer.resume_mode=disable trainer.val_before_train=false trainer.test_freq=-1 \
+  trainer.max_actor_ckpt_to_keep=2 \
+  'actor_rollout_ref.actor.checkpoint.save_contents=[model,optimizer,extra]'
