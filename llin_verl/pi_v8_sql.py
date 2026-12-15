@@ -237,7 +237,51 @@ def equal(actual, expected, exact=False):
     return not exact and rounded(actual) == rounded(expected)
 
 
-def _matches(rows, goal, expected, parts, *, grouped=False):
+def _date_key(value, days, clock):
+    """Bind an unambiguous printed calendar label to one requested day."""
+    if not isinstance(value, str):
+        return None
+    value = re.sub(r"\s+", "", value)
+    shift = {"06:00": "晨班", "08:00": "早班", "12:00": "午班"}.get(clock)
+    if shift:
+        value = re.sub(rf"(?<=日)(?:{shift}(?:日报|业务日)?|业务日|日报)$", "", value)
+    match = re.fullmatch(r"(?:(\d{4})[-年/])?(\d{1,2})[-月/](\d{1,2})日?", value)
+    if not match:
+        return None
+    suffix = f"-{int(match[2]):02}-{int(match[3]):02}"
+    found = [day for day in days if day.endswith(suffix) and (not match[1] or day[:4] == match[1])]
+    return found[0] if len(found) == 1 else None
+
+
+def _ordered_days(sql, days):
+    """A single numeric column needs explicit date order plus replay in every world."""
+    code = re.sub(r"""--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:""|[^"])*"|\x60[^\x60]*\x60|\[[^\]]*\]""",
+                  " ", sql, flags=re.S)
+    if re.search(r"\bGROUP\s+BY\b", code, re.I):
+        order = re.search(r"\bORDER\s+BY\s+((?:date|substr|strftime)\s*\([^;]*?\)|timestamp)"
+                          r"\s*(ASC|DESC)?\s*;?\s*$", code, re.I)
+        if order and re.search(r"\btimestamp\b", order[1], re.I):
+            return (1, 0) if (order[2] or "").upper() == "DESC" else (0, 1)
+    if (len(re.findall(r"\bUNION\s+ALL\b", code, re.I)) != 1
+            or re.search(r"\b(?:ORDER|GROUP)\s+BY\b|--|/\*", sql, re.I)):
+        return None
+    branches = re.split(r"\bUNION\s+ALL\b", sql, flags=re.I)
+    if len(branches) != 2:
+        return None
+    # An interval may also mention the next day as its exclusive end.
+    starts = []
+    for branch in branches:
+        where = re.split(r"\bWHERE\b", branch, maxsplit=1, flags=re.I)
+        if len(where) != 2:
+            return None
+        stamp = re.search(r"""['"](\d{4}-\d\d-\d\d)(?=[ T'"])""", where[1])
+        if not stamp or stamp[1] not in days:
+            return None
+        starts.append(days.index(stamp[1]))
+    return tuple(starts) if sorted(starts) == [0, 1] else None
+
+
+def _matches(rows, goal, expected, parts, *, grouped=False, sql=""):
     """Track the same result cell through every world. Parallel branches can supply different cells."""
     hits = set()
     op = goal["op"]
@@ -255,12 +299,16 @@ def _matches(rows, goal, expected, parts, *, grouped=False):
             start = date.fromisoformat(keys[0])
             keys = [(start + timedelta(days=i)).isoformat() for i in range(len(parts))]
         for i in range(len(rows[0])):
-            mapping = {row[i]: row for row in rows}
+            mapping = {(_date_key(row[i], keys, goal["clock"]) if op == "delta" else row[i]): row for row in rows}
             if set(mapping) != set(keys):
                 continue
             for j in range(len(rows[0])):
                 if all(equal(mapping[key][j], part, exact=True) for key, part in zip(keys, parts)):
                     hits.add(("grouped", (i, j), 0))
+        if op == "delta" and len(rows[0]) == 1:
+            order = _ordered_days(sql, keys)
+            if order and all(equal(row[0], parts[i], exact=True) for row, i in zip(rows, order)):
+                hits.add(("grouped", ("ordered", order), 0))
     if len(rows) == 1 or op == "stats" and len(rows) == len(expected):
         for i, row in enumerate(rows):
             for j, cell in enumerate(row):
@@ -353,7 +401,7 @@ def _rebind(conn, sql, binding, records):
     return sql[:start] + str((count * p + 99) // 100 - 1) + sql[end:]
 
 
-def verify_evidence(database: Path, goal, expected, events):
+def verify_evidence(database: Path, goal, expected, events, *, claims=()):
     """Check observed output on the frozen DB plus 16 independent row-calculated worlds."""
     candidates = []
     error = "missing_sql"
@@ -362,6 +410,22 @@ def verify_evidence(database: Path, goal, expected, events):
         actual, parts = reference(goal, real)
         if actual != expected:
             raise RuntimeError("gold_drift")
+        for kind, idx, value in claims:
+            if kind == "operand":
+                target = parts[idx]
+            else:
+                domain = goal["domains"][idx % len(goal["domains"])]
+                n = sum(r[1] is not None for r in real[domain])
+                if kind == "rank":
+                    target = (n * int(goal["metrics"][idx][1:]) + 99) // 100
+                elif kind == "valid":
+                    target = n
+                elif kind == "missing":
+                    target = len(real[domain]) - n
+                else:
+                    raise ValueError("unknown explanation claim")
+            if not equal(value, target, exact=True):
+                return "inconsistent_explanation"
         restrict(conn)
         counts = []
         for event in sorted(events, key=lambda e: e.get("assistant_turn_index", 0)):
@@ -394,7 +458,7 @@ def verify_evidence(database: Path, goal, expected, events):
                         if problem:
                             error = problem
                             continue
-                hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta")
+                hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta", sql=sql)
                 if hits:
                     binding = _counted_offset(sql, goal, turn, counts)
                     if binding and _rebind(conn, sql, binding, real) != sql:
@@ -416,7 +480,7 @@ def verify_evidence(database: Path, goal, expected, events):
             for sql, hits, binding in candidates:
                 try:
                     _, rows = query(conn, _rebind(conn, sql, binding, records))
-                    common = hits & _matches(rows, goal, target, operands, grouped=True)
+                    common = hits & _matches(rows, goal, target, operands, grouped=True, sql=sql)
                     if common:
                         survivors.append((sql, common, binding))
                 except (ValueError, sqlite3.Error, OverflowError):

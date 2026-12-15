@@ -19,7 +19,8 @@ from llin_verl.pi_v8_reward import CONTRACT, _numbers, judge_observed, sha, tool
 from llin_verl.pi_v8_sql import verify_evidence
 from scripts.pi_v8_calibration import load_plan, MODELS, report, require
 
-ANSWER_STATES = {"incorrect_answer", "ambiguous_presentation", "correct_with_replayed_evidence",
+ANSWER_STATES = {"incorrect_answer", "ambiguous_presentation", "inconsistent_explanation",
+                 "correct_with_replayed_evidence",
                  "wrong_query_result", "missing_sql", "unsupported_sql", "unverified_output", "counterexample"}
 
 

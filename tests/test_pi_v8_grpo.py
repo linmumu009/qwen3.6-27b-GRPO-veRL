@@ -234,3 +234,126 @@ def test_percentile_requires_matching_observed_count_from_earlier_turn(tmp_path,
                     dict(count, ok=False), event("SELECT COUNT(*) FROM fact_pickup", 1),
                     event(f"SELECT COUNT(*)*0+{n} FROM fact_pickup", 1)):
             assert verify_evidence(db, g, values, [bad, result])
+
+
+def test_delta_mixed_dates_and_claims(tmp_path, monkeypatch):
+    g = goal("delta", metrics=("n", "n"), days=("2026-05-02", "2026-05-03"))
+    row, expected = task(tmp_path, monkeypatch, g)
+    _, (a, b) = reference(g, challenge(g, 15))
+    sql = ["SELECT count(*) FROM fact_pickup WHERE date(timestamp)=" + repr(d) for d in g["days"]]
+    msg = f"5 月 3 日比 5 月 2 日多 {expected[0]} 条（5 月 2 日 {a} 条，5 月 3 日 {b} 条）。"
+    assert replay(row, msg, sql)["score"] == 1
+    assert replay(row, msg, [])["score"] == 0
+    contradictory = msg.replace(f"日 {a} 条", f"日 {a + 1} 条")
+    assert replay(row, contradictory, sql)["judge_reason"] == "inconsistent_explanation"
+    assert replay(row, msg.replace("条", "小时"), sql)["score"] == 0
+    assert replay(row, msg + "最终为 123456 条", sql)["score"] == 0
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("5 月 2 日 12 条，5 月 3 日 8 条，3日比2日少4条，即 -4 条。", True),
+    ("5 月 3 日比 5 月 2 日多 -4 条（5 月 2 日 12 条，5 月 3 日 8 条）。", True),
+    ("5月3日 8 条，5月2日 12 条，差值 -4，减少 4 条。", True),
+    ("5月2日 12 条，5月3日 8 条，2日比3日少4条。", False),
+    ("5月2日 12 条，5月3日 8 条，5月2日比5月3日少4条。", False),
+    ("5月3日比5月2日增加了 -4 条。", False),
+    ("5月3日比5月2日少4条，结论是 4 条。", False),
+    ("5月2日为12，5月3日为8，差值为 -4 条，或 7 条。", False),
+    ("5月2日 4 条，5月3日 8 条。", False),
+    ("差值 -4 条（即增加 4 条）。", False),
+])
+def test_signed_delta_statements(text, ok):
+    g = goal("delta", metrics=("n", "n"), days=("2026-05-02", "2026-05-03"))
+    assert (answer_matches(text, g, [-4]) is True) == ok
+
+
+def test_union_days_need_date_binding(tmp_path, monkeypatch):
+    g = goal("delta", metrics=("n", "n"), days=("2026-05-03", "2026-05-04"))
+    row, values = task(tmp_path, monkeypatch, g)
+    text = f"差值 {values[0]} 条。"
+    queries = [f"SELECT count(*) FROM fact_pickup WHERE date(timestamp)='{day}'" for day in g["days"]]
+    def score(sql):
+        return replay(row, text, [sql])["score"]
+    for seq in (queries, queries[::-1]):
+        assert score(" UNION ALL ".join(seq)) == 1
+    labels = [q.replace("SELECT ", f"SELECT '5月{i}日',") for i, q in enumerate(queries, 3)]
+    assert score(" UNION ALL ".join(labels[::-1])) == 1
+    assert score(" UNION ALL ".join(labels).replace("5月3日", "5月4日")) == 0
+    assert score(" UNION ALL ".join(labels).replace("5月3日", "2025年5月3日")) == 0
+    swapped = " UNION ALL ".join(labels).replace("5月3日", "5月x日").replace("5月4日", "5月3日").replace("x日", "4日")
+    assert score(swapped) == 0
+    assert score(" UNION ALL ".join(queries).replace("count(*)", "count(duration_hours)")) == 0
+    stmt = ("SELECT count(*) FROM fact_pickup WHERE date(timestamp) BETWEEN '2026-05-03' AND '2026-05-04' "
+            "GROUP BY date(timestamp)")
+    assert score(stmt) == 0
+    assert score(stmt + " /* ORDER BY date(timestamp) */") == 0
+    assert score(stmt + " ORDER BY count(*)") == 0
+    assert score(stmt + " ORDER BY date(timestamp) DESC") == 1
+
+
+def test_percentile_conclusion_and_invalid_claims(tmp_path, monkeypatch):
+    g = goal(metrics=("p80",), days=())
+    row, values = task(tmp_path, monkeypatch, g)
+    n = sum(r[1] is not None for r in challenge(g, 15)["揽收"])
+    rank = (n * 80 + 99) // 100
+    query_text = ("SELECT duration_hours FROM fact_pickup WHERE duration_hours IS NOT NULL "
+                  "ORDER BY duration_hours LIMIT 1 OFFSET (SELECT (count(duration_hours)*80+99)/100-1 FROM fact_pickup)")
+    text = f"有效用时 {n} 条，按升序取第 {rank} 个，第 80 百分位的结果为 {values[0]} 小时。"
+    assert replay(row, text, [query_text])["score"] == 1
+    excluded = len(challenge(g, 15)["揽收"]) - n
+    note = text.rstrip("。") + f"（剔除 NULL {excluded} 条）。"
+    assert replay(row, note, [query_text])["score"] == 1
+    wrong_note = note.replace(f"NULL {excluded} 条", f"NULL {excluded+1} 条")
+    assert replay(row, wrong_note, [query_text])["judge_reason"] == "inconsistent_explanation"
+    for bad in (text.replace(f"第 {rank} 个", f"第 {rank+1} 个"), text.replace(f"{n} 条", f"{n+1} 条"),
+                text.replace("升序", "降序"), text.replace("80 百分位", "90 百分位"),
+                text.replace("小时", "分钟"), text + "答案是 777 小时。"):
+        assert replay(row, bad, [query_text])["score"] == 0
+    assert replay(row, text, [f"SELECT {values[0]}"])["score"] == 0
+
+
+def test_explanations_cannot_override_answer_or_only_list_request():
+    assert answer_matches("5 月 3 日揽收日报（最短用时） 12 小时。", goal(metrics=("low",)), [12])
+    g = goal(metrics=("peak",))
+    assert answer_matches("最长用时 12 小时，运单号 42，操作员 张。", g, [12]) is False
+    assert answer_matches("最长用时 12 小时。按运单号去重。", g, [12])
+    assert not answer_matches("最长用时 12 小时。\n|运单号|经手人|\n|---|---|\n|X1|甲|", g, [12])
+    assert answer_matches("最长用时 12 小时（当天 21 条，有效）。", g, [12]) is None
+    g = goal(metrics=("filled", "avg", "peak"))
+    assert answer_matches("5 月 3 日揽收 6 条，平均用时 13 小时，最长 17 小时。", g, [6, 13, 17]) is None
+    g = goal(metrics=("filled", "total"), days=())
+    assert answer_matches("已填用时记录数 6 条，累计用时 90 小时（即 90 小时）", g, [6, 90])
+    assert not answer_matches("已填用时记录数 6 条，累计用时 90 小时（即 99 小时）", g, [6, 90])
+
+
+def test_delta_shift_and_printed_date_key(tmp_path, monkeypatch):
+    g = dict(goal("delta", metrics=("peak", "peak"), days=("2026-04-30", "2026-05-01")), clock="06:00")
+    row, values = task(tmp_path, monkeypatch, g)
+    query_text = " UNION ALL ".join(
+        f"SELECT '{label}晨班', MAX(duration_hours) FROM fact_pickup WHERE date(timestamp,'-6 hours')='{d}'"
+        for label, d in zip(("4月30日", "5月1日"), g["days"]))
+    answer = f"5 月 1 日比 4 月 30 日多 {values[0]} 小时"
+    assert replay(row, answer, [query_text])["score"] == 1
+    for wrong in (query_text.replace("晨班", "午班"), query_text.replace("'-6 hours'", "'-0 hours'"),
+                  query_text.replace("4月30日", "5月30日"), query_text.replace("MAX(", "MIN(")):
+        assert replay(row, answer, [wrong])["score"] == 0
+
+
+def test_percentile_annotations_and_multiple_domains():
+    from llin_verl.pi_v8_answers import explanation_claims
+
+    g = goal(domains=("派送", "揽收"), metrics=("p80", "p80"), days=())
+    text = ("派送用时第80百分位数：36小时\n揽收用时第80百分位数：24小时\n"
+            "说明：有效条数派送 107，揽收 210，第80百分位按升序取值。")
+    assert answer_matches(text, g, [36, 24])
+    assert not answer_matches(text, g, [24, 36])
+    assert list(explanation_claims(text, g)) == [("valid", 0, 107), ("valid", 1, 210)]
+    single = goal(metrics=("p80",), days=())
+    note = "按升序取第 81 个，第80百分位数为 12.5 小时（空值 3 条）。"
+    assert answer_matches(note, single, [12.5])
+    assert ("missing", 0, 3) in list(explanation_claims(note, single))
+    assert not answer_matches(note + "最终答案为 9 小时。", single, [12.5])
+    combo = goal(metrics=("sites", "p80"), days=())
+    text = "地点数：5\n第80百分位数：20 小时（有效条数101，取第81个）"
+    assert answer_matches(text, combo, [5, 20])
+    assert not answer_matches(text.replace("地点数：5", "地点数：7"), combo, [5, 20])

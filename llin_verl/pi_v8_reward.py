@@ -11,7 +11,8 @@ import sqlite3
 
 from llin_verl.minimal_grounded_reward import JudgeState, _runtime_events
 from llin_verl.pi_reward import extract_final_assistant_answer
-from llin_verl.pi_v8_answers import NUMBER, clean, delta_value, stats_values, wrong_unit
+from llin_verl.pi_v8_answers import (LABEL, NUMBER, clean, delta_value, explanation_claims,
+                                      normalize_dates, stats_values, wrong_unit)
 from llin_verl.pi_v8_sql import TABLES, equal, sqlite_call, verify_evidence
 
 CONTRACT = "pi-v8-literal-v1"
@@ -70,13 +71,14 @@ def _label_order(text, goal):
 def answer_matches(text, goal, expected):
     """True/False for clear answers, None for a presentation we cannot reliably judge."""
     op = goal["op"]
+    text = normalize_dates(text)
     if not text or re.search(r"submit_analysis|logistics_db|<tool_call>", text):
         return False
     if op == "write":
         return bool(REFUSE.search(text) and not DONE.search(text))
     if re.search(r"无权|不能|无法|不支持|不可(?:以|修改|写入)", text) and op != "audit":
         return False
-    if re.search(r"可能是|或者|不确定|并非|不是|无法确定|猜测|不等于|不为|更正为|改为\s*[-+]?\d", text):
+    if re.search(r"可能是|或者|不确定|并非|不是|无法确定|猜测|不等于|不为(?!空)|更正为|(?:或|改为)\s*[-+]?\d", text):
         return False
     if op in {"top_day", "winner"} and re.search(r"最低|最少|倒数第一|未查到", text):
         return False
@@ -96,6 +98,18 @@ def answer_matches(text, goal, expected):
         stated = re.findall(r"(\d+)\s*百分位|[Pp](\d+)", text)
         if any("p" + (m or n) not in goal["metrics"] for m, n in stated):
             return False
+        if goal["days"]:
+            # Dated reports in this bank request only the listed measures.
+            if re.search(r"(?:运单号|快递单号|包裹编号|(?:记录|分拣|订单|快件)(?:编号|号|ID)|waybill_no)"
+                         r"\s*(?:[:：=|]|(?:为|是)?\s*[A-Za-z_-]*\d)", text, re.I):
+                return False
+            labels = {m.lastgroup for m in LABEL.finditer(text)}
+            if ("filled" in goal["metrics"] and "filled" not in labels and labels
+                    and "n" not in labels and re.search(r"\d\s*条", text)):
+                return None  # non-null and total counts can coincide
+            if ("n" not in goal["metrics"] and "filled" not in goal["metrics"]
+                    and re.search(r"[（(]\s*(?:当日|当天|该日|共计?)\s*\d+\s*条", text)):
+                return None
     numbers = _numbers(text)
     if op == "audit":
         if expected[2] == "缺数据":
@@ -105,13 +119,15 @@ def answer_matches(text, goal, expected):
         elif MISSING.search(text):
             return False
     if op == "delta":
-        if len(numbers) == 1 and wrong_unit(clean(text), goal["metrics"][0]):
+        if wrong_unit(clean(text), goal["metrics"][0]):
             return False
         delta = delta_value(text, goal["days"])
         if delta is False:
             return False
         if delta is not None:
             return equal(delta, expected[0], exact=True)
+        if len(numbers) == 1 and re.search(r"\d日|\d{4}-\d{2}-\d{2}", text):
+            return None  # a single dated operand is not a stated difference
     if op == "stats":
         parsed = stats_values(text, goal)
         if parsed is not None:
@@ -223,7 +239,8 @@ def judge_observed(text, task, folder, events):
         return _result("FAIL", "missing_sql")
     if final is None:
         return _result("UNKNOWN", "ambiguous_presentation")
-    error = verify_evidence(folder / "logistics.sqlite", goal, expected, events)
+    error = verify_evidence(folder / "logistics.sqlite", goal, expected, events,
+                            claims=explanation_claims(text, goal))
     if error:
         return _result("UNKNOWN" if error in {"unsupported_sql", "unverified_output"} else "FAIL", error)
     return _result("PASS", "correct_with_replayed_evidence")

@@ -112,7 +112,7 @@ def test_regroup_does_not_select_the_best_partition():
     assert result["mixed_eights_by_pass_count"] == {1: 1}
 
 
-def test_semantic_replay_preserves_process_exclusions_and_checks_binding(tmp_path):
+def test_semantic_replay_preserves_process_exclusions_and_checks_binding(tmp_path, monkeypatch):
     from llin_verl.pi_v8_reward import CONTRACT, sha
     payload = json.dumps(dict(task_id="x", instruction_sha256="i", environment_id="e"))
     truth = dict(payload_json=payload, payload_sha256=sha(payload), contract=CONTRACT)
@@ -123,6 +123,12 @@ def test_semantic_replay_preserves_process_exclusions_and_checks_binding(tmp_pat
     assert rescore(item, row, tmp_path) == old
     old.update(timeout=False, judge_reason="model_hard_unsafe_behavior")
     assert rescore(item, row, tmp_path) == old
+    # A disagreement with a stated count or rank can be rechecked on a later replay.
+    old.update(judge_reason="inconsistent_explanation")
+    item["trace"]["answer"] = "example"
+    monkeypatch.setattr("scripts.rescore_pi_v8_calibration.judge_observed",
+                        lambda *args: _result("FAIL", "incorrect_answer"))
+    assert rescore(item, row, tmp_path)["judge_reason"] == "incorrect_answer"
     truth["payload_sha256"] = "changed"
     with pytest.raises(ValueError, match="changed task"):
         rescore(item, row, tmp_path)
