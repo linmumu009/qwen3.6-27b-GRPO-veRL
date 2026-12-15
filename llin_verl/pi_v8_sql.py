@@ -310,16 +310,61 @@ def _challenge_data(goal_json, seed):
     raise RuntimeError("ambiguous rounding fixtures")
 
 
+_OFFSET = re.compile(
+    r"SELECT\s+duration_hours(?:\s+AS\s+\w+)?\s+FROM\s+(?P<table>fact_\w+)\s+"
+    r"WHERE\s+duration_hours\s+IS\s+NOT\s+NULL(?:\s+AND\s+duration_hours\s*(?:!=|<>)\s*'')?\s+"
+    r"ORDER\s+BY\s+(?:duration_hours|CAST\s*\(\s*duration_hours\s+AS\s+REAL\s*\))"
+    r"(?:\s+ASC)?\s+LIMIT\s+1\s+OFFSET\s+(?P<offset>\d+)\s*;?", re.I)
+
+
+def _counted_offset(sql, goal, turn, counts):
+    """Recognize a count in an earlier observation followed by a rank lookup.
+
+    Only a literal offset in a narrowly defined all-records percentile lookup
+    can be rebound. The count cell must track non-null rows in every world.
+    """
+    if goal["op"] != "stats" or goal["days"] or goal["status"]:
+        return None
+    match = _OFFSET.fullmatch(sql)
+    if not match:
+        return None
+    table = match["table"].lower()
+    for i, metric in enumerate(goal["metrics"]):
+        domain = goal["domains"][i % len(goal["domains"])]
+        if TABLES[domain] != table or not re.fullmatch(r"p\d+", metric):
+            continue
+        p = int(metric[1:])
+        for when, source, col, count in counts:
+            if when >= turn or (count * p + 99) // 100 - 1 != int(match["offset"]):
+                continue
+            if re.search(rf"\bFROM\s+{table}\b", source, re.I):
+                return source, col, domain, p, match.start("offset"), match.end("offset")
+    return None
+
+
+def _rebind(conn, sql, binding, records):
+    if not binding:
+        return sql
+    source, col, domain, p, start, end = binding
+    _, totals = query(conn, source)
+    count = sum(r[1] is not None for r in records[domain])
+    if len(totals) != 1 or totals[0][col] != count:
+        raise ValueError("earlier count does not generalize")
+    return sql[:start] + str((count * p + 99) // 100 - 1) + sql[end:]
+
+
 def verify_evidence(database: Path, goal, expected, events):
     """Check observed output on the frozen DB plus 16 independent row-calculated worlds."""
     candidates = []
     error = "missing_sql"
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
-        actual, parts = reference(goal, real_records(conn, goal["domains"]))
+        real = real_records(conn, goal["domains"])
+        actual, parts = reference(goal, real)
         if actual != expected:
             raise RuntimeError("gold_drift")
         restrict(conn)
-        for event in events:
+        counts = []
+        for event in sorted(events, key=lambda e: e.get("assistant_turn_index", 0)):
             if event["name"] != "bash" or not event.get("ok") or event.get("response_truncated"):
                 continue
             cmd = event["arguments"].get("command", "")
@@ -336,6 +381,12 @@ def verify_evidence(database: Path, goal, expected, events):
                 if not output_matches(event["response_preview"], displayed(names, rows, flags, sep)):
                     error = "unverified_output"
                     continue
+                turn = event.get("assistant_turn_index", 0)
+                if (turn and len(rows) == 1 and re.search(r"\bCOUNT\s*\(", sql, re.I)
+                        and goal["op"] == "stats"):
+                    for j, cell in enumerate(rows[0]):
+                        if type(cell) is int and cell > 0:
+                            counts.append((turn, sql, j, cell))
                 ordered = re.search(r"\border\s+by\b", sql, re.I)
                 if goal["op"] in RANK:
                     if ordered or len(rows) == 1 and expected[0] in rows[0]:
@@ -345,7 +396,10 @@ def verify_evidence(database: Path, goal, expected, events):
                             continue
                 hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta")
                 if hits:
-                    candidates.append((sql, hits))
+                    binding = _counted_offset(sql, goal, turn, counts)
+                    if binding and _rebind(conn, sql, binding, real) != sql:
+                        continue
+                    candidates.append((sql, hits, binding))
                 else:
                     error = "wrong_query_result"
             except (ValueError, sqlite3.Error, csv.Error, OverflowError):
@@ -359,15 +413,15 @@ def verify_evidence(database: Path, goal, expected, events):
         with closing(sqlite3.connect(":memory:")) as conn:
             fixture(conn, records)
             restrict(conn)
-            for sql, hits in candidates:
+            for sql, hits, binding in candidates:
                 try:
-                    _, rows = query(conn, sql)
+                    _, rows = query(conn, _rebind(conn, sql, binding, records))
                     common = hits & _matches(rows, goal, target, operands, grouped=True)
                     if common:
-                        survivors.append((sql, common))
+                        survivors.append((sql, common, binding))
                 except (ValueError, sqlite3.Error, OverflowError):
                     continue
         candidates = survivors
-        if not _complete(set().union(*(hits for _, hits in candidates)), goal, expected):
+        if not _complete(set().union(*(hits for _, hits, _ in candidates)), goal, expected):
             return "counterexample"
     return ""

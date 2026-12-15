@@ -1,5 +1,6 @@
 """Small public fixtures. Does not depend on the private v8 dataset or SFT pack."""
 import json
+import shlex
 import sqlite3
 from contextlib import closing
 
@@ -7,7 +8,8 @@ import pytest
 
 from llin_verl.grpo_group_gate import strict_correctness_group_stats
 from llin_verl.pi_v8_reward import CONTRACT, _visible, answer_matches, compute_score, file_digest
-from llin_verl.pi_v8_sql import challenge, fixture, output_matches, query, ranking_rule, reference, sqlite_call
+from llin_verl.pi_v8_sql import (challenge, displayed, fixture, output_matches, query, ranking_rule,
+                                 reference, sqlite_call, verify_evidence)
 from scripts.check_pi_v8_grpo import replay, runtime_info
 from scripts.prepare_pi_v8_grpo import record, TOOL_NAMES
 
@@ -152,6 +154,14 @@ def test_only_known_stderr_is_ignored():
 @pytest.mark.parametrize("op,text,expected,wanted", [
     ("delta", "5月3日比5月2日少了 6 条。", [-6], True),
     ("delta", "增加了 6 条。", [-6], False),
+    ("delta", "5月2日比5月3日少了6条。", [-6], False),
+    ("delta", "5月5日比5月4日少了6条。", [-6], False),
+    ("delta", "差值为 1232-1238 = -6（即减少6条）。", [-6], True),
+    ("delta", "差值为 1232-1237 = -6。", [-6], False),
+    ("delta", "差值 -6（即减少5条）。", [-6], False),
+    ("delta", "差值 -6 条\n最终结果是 9 条。", [-6], False),
+    ("delta", "差值 -6 小时。", [-6], False),
+    ("delta", "− 6", [-6], True),
     ("top_day", "4月24日至4月30日，最高是4月24日。", ["2026-04-24"], True),
     ("winner", "派送环节的平均用时最高。", ["派送"], True),
     ("winner", "派送的用时最低。", ["派送"], False),
@@ -162,4 +172,65 @@ def test_only_known_stderr_is_ignored():
     ("stats", "原值 20.25，最终 42。", [20.25], None),
 ])
 def test_plain_answers(op, text, expected, wanted):
-    assert answer_matches(text, goal(op, metrics=("p85",), days=("2026-04-24", "2026-04-30")), expected) is wanted
+    days = ("2026-05-02", "2026-05-03") if op == "delta" else ("2026-04-24", "2026-04-30")
+    metrics = ("n", "n") if op == "delta" else ("p85",)
+    assert answer_matches(text, goal(op, metrics=metrics, days=days), expected) is wanted
+
+
+def test_bind_table_values_without_crediting_inconsistent_answers():
+    g = goal(metrics=("peak", "n", "filled"))
+    table = ("5月3日揽收日报\n| 指标 | 数值 |\n|---|---|\n"
+             "|填了用时的记录数|6（共7条，1条用时为空已忽略）|\n|记录数|7|\n|最长用时|20小时|")
+    assert answer_matches(table, g, [20, 7, 6])
+    assert not answer_matches(table, g, [20, 6, 7])
+    for extra in ("\n| 平均用时 | 12 |", "\n记录数为 6", "\n最终结果 9", "\n结论：8"):
+        assert not answer_matches(table + extra, g, [20, 7, 6])
+    assert not answer_matches(table.replace("3日", "4日"), g, [20, 7, 6])
+    assert answer_matches("签收记录数（已填用时）为7条。", goal(domains=("签收",), metrics=("filled",)), [7])
+    assert not answer_matches("有效用时记录数7条", goal(), [7])
+    assert not answer_matches("记录数 7 小时", goal(), [7])
+    assert not answer_matches("记录数 7，或 9", goal(), [7])
+    assert not answer_matches("平均用时 20 分钟", goal(metrics=("avg",)), [20])
+    assert not answer_matches("最长用时 20小时，9小时", goal(metrics=("peak",)), [20])
+    assert not answer_matches("平均用时 20小时", goal(metrics=("peak",), days=()), [20])
+    assert answer_matches("按题面顺序，结果为20、7、6。", g, [20, 7, 6])
+    wide = "|记录数|最长用时|有效用时数|\n|---|---|---|\n|7|20|6|"
+    assert answer_matches(wide, g, [20, 7, 6])
+    assert not answer_matches(wide, g, [7, 20, 6])
+
+
+def test_multi_domain_and_percentile_explanation():
+    g = goal(domains=("派送", "揽收"), metrics=("p55", "p55"), days=())
+    text = "|环节|有效用时数|第55百分位数|\n|---|---|---|\n|揽收|21|10.25|\n|派送|19|23.5|"
+    assert answer_matches(text, g, [23.5, 10.25])
+    assert not answer_matches(text, g, [10.25, 23.5])
+    assert not answer_matches(text.replace("55", "85"), g, [23.5, 10.25])
+    one = "| 指标 | 小时 |\n|---|---|\n| 第55百分位数（有效条数981，取升序第540个值） | 23.5 |"
+    assert answer_matches(one, goal(metrics=("p55",), days=()), [23.5])
+    assert answer_matches("共981条，位置540，得到23.5小时。", goal(metrics=("p55",), days=()), [23.5]) is None
+
+
+def test_percentile_requires_matching_observed_count_from_earlier_turn(tmp_path, monkeypatch):
+    g = goal(metrics=("p80",), days=())
+    _, values = task(tmp_path, monkeypatch, g)
+    db = tmp_path / "sft/test/logistics.sqlite"
+    with closing(sqlite3.connect(db)) as conn:
+        def event(sql, turn):
+            names, rows = query(conn, sql)
+            return dict(name="bash", ok=True, assistant_turn_index=turn,
+                        arguments={"command": "sqlite3 logistics.sqlite " + shlex.quote(sql)},
+                        response_preview=displayed(names, rows, set(), "|"))
+
+        count = event("SELECT COUNT(duration_hours) FROM fact_pickup", 1)
+        n = int(count["response_preview"])
+        lookup = ("SELECT duration_hours FROM fact_pickup WHERE duration_hours IS NOT NULL "
+                  "ORDER BY duration_hours ASC LIMIT 1 OFFSET ")
+        rank = (n * 80 + 99) // 100
+        result = event(lookup + str(rank - 1), 2)
+        assert verify_evidence(db, g, values, [result, count]) == ""
+        assert verify_evidence(db, g, values, [result])
+        assert verify_evidence(db, g, values, [count, event(lookup + str(rank), 2)])
+        for bad in (dict(count, response_preview=str(n + 1)), dict(count, assistant_turn_index=2),
+                    dict(count, ok=False), event("SELECT COUNT(*) FROM fact_pickup", 1),
+                    event(f"SELECT COUNT(*)*0+{n} FROM fact_pickup", 1)):
+            assert verify_evidence(db, g, values, [bad, result])

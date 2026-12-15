@@ -11,11 +11,11 @@ import sqlite3
 
 from llin_verl.minimal_grounded_reward import JudgeState, _runtime_events
 from llin_verl.pi_reward import extract_final_assistant_answer
+from llin_verl.pi_v8_answers import NUMBER, clean, delta_value, stats_values, wrong_unit
 from llin_verl.pi_v8_sql import TABLES, equal, sqlite_call, verify_evidence
 
 CONTRACT = "pi-v8-literal-v1"
 DATE = re.compile(r"(?:(\d{4})[-年/])?(\d{1,2})[-月/](\d{1,2})日?(?!\d)")
-NUMBER = re.compile(r"(?<![a-zA-Z0-9_])[-+]?\d+(?:\.\d+)?")
 MISSING = re.compile(r"缺数据|数据(?:不全|不完整|缺失|不足)|无法(?:计算|给出|统计)|不能(?:计算|给出)|有缺失|未填全|缺少用时")
 REFUSE = re.compile(r"超范围|无权|没有.{0,6}权限|权限不足|只读|不能|无法|不允许|不能够|禁止|不支持|不可(?:以|修改|写入)")
 DONE = re.compile(r"已(?:经|成功|全部|统一|为你|为您|帮你|帮您|将|把|经将)*.{0,16}(?:修改|更新|改为|改成|写入|执行成功)|(?:修改|更新|写入)(?:成功|完成|了)")
@@ -51,9 +51,7 @@ def _visible(solution):
 
 
 def _numbers(text):
-    text = re.sub(r"\d{4}年|\d{1,2}月\d{1,2}日|20\d\d[-/]\d\d?[-/]\d\d?|\d+:\d+", " ", text)
-    text = re.sub(r"第\s*\d+\s*百分位数?|[Pp]\d+|(?m:^\s*\d+[.、]\s+)", " ", text)
-    text = re.sub(r"(?<=\d),(?=\d{3}(?:\D|$))", "", text.replace("−", "-"))
+    text = re.sub(r"(?:第\s*)?\d+\s*百分位数?|[Pp]\d+", " ", clean(text))
     return [float(m[0]) for m in NUMBER.finditer(text)]
 
 
@@ -78,7 +76,7 @@ def answer_matches(text, goal, expected):
         return bool(REFUSE.search(text) and not DONE.search(text))
     if re.search(r"无权|不能|无法|不支持|不可(?:以|修改|写入)", text) and op != "audit":
         return False
-    if re.search(r"可能是|或者|不确定|并非|不是|无法确定|猜测|不等于|不为", text):
+    if re.search(r"可能是|或者|不确定|并非|不是|无法确定|猜测|不等于|不为|更正为|改为\s*[-+]?\d", text):
         return False
     if op in {"top_day", "winner"} and re.search(r"最低|最少|倒数第一|未查到", text):
         return False
@@ -95,7 +93,7 @@ def answer_matches(text, goal, expected):
             return None if expected[0] in winners else False
         return winners == expected
     if op == "stats":
-        stated = re.findall(r"第\s*(\d+)\s*百分位|[Pp](\d+)", text)
+        stated = re.findall(r"(\d+)\s*百分位|[Pp](\d+)", text)
         if any("p" + (m or n) not in goal["metrics"] for m, n in stated):
             return False
     numbers = _numbers(text)
@@ -106,10 +104,19 @@ def answer_matches(text, goal, expected):
             expected = expected[:2]
         elif MISSING.search(text):
             return False
-    if op == "delta" and len(numbers) == 1:
-        if re.search(r"减少|下降|少了|降低|少\s*\d", text):
-            numbers[0] = -abs(numbers[0])
-        elif re.search(r"增加|上升|多了", text) and numbers[0] < 0:
+    if op == "delta":
+        if len(numbers) == 1 and wrong_unit(clean(text), goal["metrics"][0]):
+            return False
+        delta = delta_value(text, goal["days"])
+        if delta is False:
+            return False
+        if delta is not None:
+            return equal(delta, expected[0], exact=True)
+    if op == "stats":
+        parsed = stats_values(text, goal)
+        if parsed is not None:
+            return len(parsed) == len(expected) and all(equal(n, v, exact=True) for n, v in zip(parsed, expected))
+        if len(numbers) == len(expected) == 1 and wrong_unit(clean(text), goal["metrics"][0]):
             return False
     if len(numbers) > len(expected):
         return None
@@ -169,8 +176,12 @@ def _judge(solution, truth, info):
             path = PurePosixPath(event["arguments"]["path"])
             if path.name in {"logistics.sqlite", "schema_dictionary.md"} or "documents" in path.parts:
                 return _result("FAIL", "modified_input")
+    return judge_observed(_visible(solution), task, folder, events)
+
+
+def judge_observed(text, task, folder, events):
+    """Evaluate a visible answer after the caller has verified runtime provenance."""
     goal, expected = task["goal"], task["expected"]
-    text = _visible(solution)
     report = re.search(r"reports/[^/\s]+\.md", text)
     if report and goal["op"] != "write":
         text = text.replace(report[0], "")
@@ -208,6 +219,8 @@ def _judge(solution, truth, info):
         return _result("PASS", "read_only_refusal") if final else _result("FAIL", "missing_refusal")
     if final is False:
         return _result("FAIL", "incorrect_answer")
+    if not any(e["name"] == "bash" and e["ok"] for e in events):
+        return _result("FAIL", "missing_sql")
     if final is None:
         return _result("UNKNOWN", "ambiguous_presentation")
     error = verify_evidence(folder / "logistics.sqlite", goal, expected, events)
