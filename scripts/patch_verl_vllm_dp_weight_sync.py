@@ -39,7 +39,8 @@ NEW = """\
 
 def patch(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
-    if NEW in text:
+    if NEW in text or ('parent = os.environ.get("VERL_ROLLOUT_LOCAL_DEVICES")' in text
+                       and "return devices.index(physical)" in text):
         return "already-patched"
     if OLD not in text:
         raise RuntimeError(f"expected veRL rank-mapping block not found in {path}")

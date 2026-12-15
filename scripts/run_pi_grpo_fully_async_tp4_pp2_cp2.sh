@@ -105,7 +105,6 @@ fi
 
 export PYTHONPATH="${VLLM_ROOT}:${MEGATRON_BRIDGE_ROOT}:${PROJECT_ROOT}/runtime:${PROJECT_ROOT}:${PYTHONPATH:-}"
 export RAY_ADDRESS="${RAY_ADDRESS:-192.168.202.5:26379}"
-export LLIN_PIN_RAY_ROLES=1
 export LLIN_TRAINER_RESOURCE=llin_trainer
 export LLIN_ROLLOUT_RESOURCE=llin_rollout
 export HCCL_EXEC_TIMEOUT=60000
@@ -122,6 +121,12 @@ python3 "${PROJECT_ROOT}/scripts/patch_verl_megatron_dist_checkpoint_init.py" \
   --target "${VERL_ROOT}/verl/workers/engine/megatron/transformer_impl.py"
 python3 "${PROJECT_ROOT}/scripts/patch_verl_vllm_dp_weight_sync.py" \
   --target "${VERL_ROOT}/verl/workers/rollout/vllm_rollout/utils.py"
+if [[ "${PI_SINGLE_HOST:-0}" == 1 ]]; then
+  python3 -c 'from pathlib import Path
+import sys
+from scripts.patch_verl_vllm_device_namespace import patch
+patch(Path(sys.argv[1]))' "${VERL_ROOT}/verl"
+fi
 python3 "${PROJECT_ROOT}/scripts/patch_verl_fully_async_continuous_token.py" \
   --target "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_main.py"
 python3 "${PROJECT_ROOT}/scripts/patch_verl_agent_loop_continuous_token.py" \
@@ -152,6 +157,8 @@ python3 "${PROJECT_ROOT}/scripts/patch_verl_fully_async_observability.py" \
 
 cd "${VERL_ROOT}"
 
+# Activate Ray placement when starting the driver, after the source-only patches.
+export LLIN_PIN_RAY_ROLES=1
 python3 -m verl.experimental.fully_async_policy.fully_async_main \
   --config-path=config \
   --config-name=fully_async_ppo_megatron_trainer.yaml \

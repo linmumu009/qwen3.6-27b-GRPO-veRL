@@ -47,14 +47,39 @@ def patch(path: Path) -> str:
     return "patched"
 
 
+def patch_pre_sync_metrics(path: Path) -> str:
+    """Persist aggregate evidence of an update even if subsequent weight sync fails."""
+    source = path.read_text(encoding="utf-8")
+    anchor = "            batch = self._fit_update_actor(batch)\n"
+    replacement = '''\
+            from collections import Counter
+            print("[PI_V8_BATCH]", self.global_steps, dict(Counter(batch.non_tensor_batch.get("judge_state", []))),
+                  {k:v for k,v in self.metrics.items() if k.startswith("grpo/")}, flush=True)
+            batch = self._fit_update_actor(batch)
+            print("[PI_V8_UPDATE]", self.global_steps,
+                  {k:v for k,v in self.metrics.items() if k in ("training/optimizer_step","actor/grad_norm","actor/pg_loss","actor/lr","actor/update_skipped_no_strict_mixed")}, flush=True)
+'''
+    if replacement in source:
+        return "already-patched"
+    if source.count(anchor) != 1:
+        raise RuntimeError(f"Expected one fully async actor update in {path}")
+    updated = source.replace(anchor, replacement)
+    compile(updated, str(path), "exec")
+    path.write_text(updated, encoding="utf-8")
+    return "patched"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--trainer",
         default="/verl/verl/experimental/separation/ray_trainer.py",
     )
+    parser.add_argument("--pre-sync-trainer", type=Path)
     args = parser.parse_args()
     print(f"{patch(Path(args.trainer))}: {args.trainer}")
+    if args.pre_sync_trainer:
+        print(f"{patch_pre_sync_metrics(args.pre_sync_trainer)}: {args.pre_sync_trainer}")
 
 
 if __name__ == "__main__":

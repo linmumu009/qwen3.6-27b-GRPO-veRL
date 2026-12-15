@@ -15,6 +15,11 @@ case "${PI_V8_REWARD_MODE:-strict}" in
   *) echo "PI_V8_REWARD_MODE must be strict or round_cost" >&2; exit 2 ;;
 esac
 export MAX_PARALLEL_TOOL_CALLS=4 STALENESS_THRESHOLD=0
+temperature="${PI_V8_TEMPERATURE:-1.0}"
+python3 -c 'import math, sys
+t = float(sys.argv[1])
+if not math.isfinite(t) or t <= 0:
+    sys.exit("PI_V8_TEMPERATURE must be positive and finite")' "$temperature"
 python3 "${PROJECT_ROOT}/scripts/check_pi_v8_grpo.py" --bundle "${BUNDLE}"
 printf 'groups=%s samples=%s fastest_k=%s candidates=%s parallel_calls=%s reward=%s\n' \
   "$GROUPS_PER_STEP" "$RESPONSES_PER_GROUP" "$FASTEST_K" "$OVERSAMPLE_CANDIDATES" \
@@ -43,10 +48,10 @@ bash "${PROJECT_ROOT}/scripts/run_pi_grpo_fully_async_tp4_pp2_cp2.sh" \
   actor_rollout_ref.rollout.multi_turn.tool_config_path="${BUNDLE}/pi_workspace_tools.yaml" \
   actor_rollout_ref.rollout.agent.agent_loop_config_path="${PROJECT_ROOT}/configs/pi_agent_loops.yaml" \
   actor_rollout_ref.rollout.agent.default_agent_loop=pi_agent \
-  actor_rollout_ref.rollout.temperature=1.0 actor_rollout_ref.rollout.top_p=0.95 \
+  actor_rollout_ref.rollout.temperature="${temperature}" actor_rollout_ref.rollout.top_p=0.95 \
   actor_rollout_ref.actor.optim.lr="${LEARNING_RATE:-5e-8}" \
   reward.custom_reward_function.path="${PROJECT_ROOT}/llin_verl/pi_v8_reward.py" \
   reward.custom_reward_function.name="${reward_fn}" \
   trainer.resume_mode=disable trainer.val_before_train=false trainer.test_freq=-1 \
   trainer.max_actor_ckpt_to_keep=2 \
-  'actor_rollout_ref.actor.checkpoint.save_contents=[model,optimizer,extra]'
+  'actor_rollout_ref.actor.checkpoint.save_contents=[model,optimizer,extra]' "$@"

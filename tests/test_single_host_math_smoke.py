@@ -6,7 +6,7 @@ import pytest
 
 from llin_verl.math_smoke_reward import compute_score
 from scripts.patch_verl_vllm_device_namespace import patch
-from scripts.patch_verl_vllm_dp_weight_sync import NEW
+from scripts.patch_verl_vllm_dp_weight_sync import NEW, patch as patch_dp_rank
 
 
 @pytest.mark.parametrize('parent,child,expected', [
@@ -24,6 +24,7 @@ def test_rollout_namespace(tmp_path, monkeypatch, parent, child, expected):
     utils.write_text('def resolve(worker_local_rank, parallel_config):\n' + NEW)
     patch(tmp_path)
     saved = utils.read_text()
+    assert patch_dp_rank(utils) == 'already-patched'
     patch(tmp_path)
     assert saved == utils.read_text()
     assert 'VERL_ROLLOUT_LOCAL_DEVICES' in server.read_text()

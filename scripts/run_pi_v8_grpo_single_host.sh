@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run in a fresh isolated training container. See docs/pi-v8-grpo-pilot-20261215.md.
+set -eo pipefail
+: "${RUN_NAME:?Supply a new run name}"
+cd /work
+[[ -s /model/model.safetensors.index.json && -s /bundle/train.parquet && -d /out ]]
+[[ ! -e /out/checkpoints && ! -e /out/rollouts ]]
+umask 077
+export PROJECT_ROOT=/work VERL_ROOT=/source BUNDLE=/bundle MODEL_PATH=/model MEGATRON_BRIDGE_ROOT=/bridge OUTPUT_DIR=/out
+export PYTHONPATH="/source:/work:/work/runtime:/bridge:/vllm:$PYTHONPATH"
+export HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_WORKER_MULTIPROC_METHOD=spawn
+export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 HYDRA_FULL_ERROR=1
+export PI_SINGLE_HOST=1 PI_V8_REWARD_MODE=strict PI_V8_TEMPERATURE=0.6
+export TRAIN_NPUS=8 TRAIN_TP=4 TRAIN_PP=2 TRAIN_CP=1 ROLLOUT_NPUS=4 ROLLOUT_TP=4
+export TOTAL_TRAINING_STEPS=8 SAVE_FREQ=8 LEARNING_RATE=5e-8
+export PI_AGENT_TOKENIZER_PATH=/model PI_AGENT_RUN_TAG="$RUN_NAME" PI_AGENT_SANDBOX_LOWER=/bundle/sandbox
+export ENGINE_OPTIMIZER_OFFLOAD=false
+export WEIGHT_BUCKET_MB=3072 ROLLOUT_GPU_MEMORY_UTILIZATION=0.60
+export HCCL_EXEC_TIMEOUT=1200 HCCL_CONNECT_TIMEOUT=600 HCCL_OP_EXPANSION_MODE=AIV
+export HCCL_IF_IP=127.0.0.1 HCCL_SOCKET_IFNAME=lo GLOO_SOCKET_IFNAME=lo VLLM_HOST_IP=127.0.0.1
+export CUDA_DEVICE_MAX_CONNECTIONS=1 RAY_USAGE_STATS_ENABLED=0 RAY_DEDUP_LOGS=1
+export RAY_ADDRESS=127.0.0.1:26379
+mkdir -p /workspace/grpo_run/pi_workspaces
+export TRANSFORMERS_VERBOSITY=error
+python3 -c 'import torch,torch_npu,socket; print("usable chips",torch.npu.device_count(),socket.gethostbyname(socket.gethostname()));assert torch.npu.device_count()==12'
+python3 scripts/patch_verl_megatron_dist_checkpoint_init.py --pageable-optimizer \
+  --target /source/verl/workers/engine/megatron/transformer_impl.py
+python3 scripts/patch_verl_none_rollout_logprobs.py --agent-loop /source/verl/experimental/agent_loop/agent_loop.py --detach-utils /source/verl/experimental/fully_async_policy/detach_utils.py
+python3 scripts/patch_verl_canary_rollout_audit.py --trainer /source/verl/experimental/separation/ray_trainer.py \
+  --pre-sync-trainer /source/verl/experimental/fully_async_policy/fully_async_trainer.py
+echo "starting isolated Ray"
+env -u RAY_ADDRESS ray start --head --node-ip-address=127.0.0.1 --port=26379 --num-cpus=100 \
+ --resources='{"llin_trainer":1,"llin_rollout":1}' --object-store-memory=34359738368 --include-dashboard=false --disable-usage-stats
+python3 -c 'import ray;ray.init(address="auto"); r=ray.cluster_resources();print(r);assert r.get("NPU")==12 and len([n for n in ray.nodes() if n["Alive"]])==1'
+exec bash scripts/run_pi_v8_grpo.sh \
+ +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_params=False \
+ +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_grads=False \
+ actor_rollout_ref.actor.optim.override_optimizer_config.overlap_cpu_optimizer_d2h_h2d=False \
+ actor_rollout_ref.actor.megatron.use_dist_checkpointing=true \
+ actor_rollout_ref.rollout.top_k=-1 \
+ '+ray_kwargs.ray_init.runtime_env.env_vars.HCCL_EXEC_TIMEOUT="1200"' \
+ '+ray_kwargs.ray_init.runtime_env.env_vars.HCCL_CONNECT_TIMEOUT="600"'

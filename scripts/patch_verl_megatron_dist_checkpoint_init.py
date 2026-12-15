@@ -40,6 +40,24 @@ def patch(target: Path) -> str:
     return "patched"
 
 
+def patch_pageable_optimizer(target: Path) -> str:
+    """Install the SFT CPU pinning fix in each Ray actor before optimizer creation."""
+    source = target.read_text(encoding="utf-8")
+    anchor = "        self.optimizer = self._build_optimizer()\n"
+    replacement = (
+        "        from scripts.run_short_trajectory_sft_trainer import honor_pageable_cpu_offload\n"
+        "        honor_pageable_cpu_offload()\n" + anchor
+    )
+    if replacement in source:
+        return "already-patched"
+    if source.count(anchor) != 1:
+        raise RuntimeError(f"Expected one Megatron optimizer initialization in {target}")
+    updated = source.replace(anchor, replacement)
+    compile(updated, str(target), "exec")
+    target.write_text(updated, encoding="utf-8")
+    return "patched"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -47,8 +65,11 @@ def main() -> None:
         type=Path,
         default=Path("/verl/verl/workers/engine/megatron/transformer_impl.py"),
     )
+    parser.add_argument("--pageable-optimizer", action="store_true")
     args = parser.parse_args()
     print(f"{patch(args.target)}: {args.target}")
+    if args.pageable_optimizer:
+        print(f"pageable optimizer {patch_pageable_optimizer(args.target)}: {args.target}")
 
 
 if __name__ == "__main__":

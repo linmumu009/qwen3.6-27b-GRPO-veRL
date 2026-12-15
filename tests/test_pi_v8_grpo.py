@@ -357,3 +357,55 @@ def test_percentile_annotations_and_multiple_domains():
     text = "地点数：5\n第80百分位数：20 小时（有效条数101，取第81个）"
     assert answer_matches(text, combo, [5, 20])
     assert not answer_matches(text.replace("地点数：5", "地点数：7"), combo, [5, 20])
+
+
+def test_pageable_offload_is_installed_once_before_megatron_optimizer(tmp_path):
+    from scripts.patch_verl_megatron_dist_checkpoint_init import patch_pageable_optimizer
+
+    target = tmp_path / "transformer_impl.py"
+    anchor = "        self.optimizer = self._build_optimizer()\n"
+    original = "class Engine:\n    def initialize(self):\n" + anchor
+    target.write_text(original)
+    assert patch_pageable_optimizer(target) == "patched"
+    patched = target.read_text()
+    assert patched.index("honor_pageable_cpu_offload()") < patched.index(anchor)
+    assert patch_pageable_optimizer(target) == "already-patched"
+    assert target.read_text() == patched
+    for changed in ("", original + anchor):
+        target.write_text(changed)
+        with pytest.raises(RuntimeError, match="Expected one"):
+            patch_pageable_optimizer(target)
+        assert target.read_text() == changed
+
+
+def test_pre_sync_metrics_are_aggregate_and_update_runs_once(tmp_path, capsys):
+    from types import SimpleNamespace
+    from scripts.patch_verl_canary_rollout_audit import patch_pre_sync_metrics
+
+    target = tmp_path / "trainer.py"
+    target.write_text(
+        "def train(self, batch):\n"
+        "    if True:\n"
+        "        if True:\n"
+        "            batch = self._fit_update_actor(batch)\n"
+        "            raise RuntimeError('sync failed')\n"
+    )
+    assert patch_pre_sync_metrics(target) == "patched"
+    assert patch_pre_sync_metrics(target) == "already-patched"
+    scope = {}
+    exec(target.read_text(), scope)
+    batch = SimpleNamespace(non_tensor_batch={"judge_state": ["PASS", "FAIL"], "prompt": ["private"]})
+    calls = []
+    trainer = SimpleNamespace(global_steps=1, metrics={"grpo/strict_mixed_groups": 1, "text": "private"})
+
+    def update(batch):
+        calls.append(batch)
+        trainer.metrics["training/optimizer_step"] = 1
+        return batch
+
+    trainer._fit_update_actor = update
+    with pytest.raises(RuntimeError, match="sync failed"):
+        scope["train"](trainer, batch)
+    out = capsys.readouterr().out
+    assert "PASS" in out and "FAIL" in out and "training/optimizer_step" in out
+    assert "private" not in out and calls == [batch]
