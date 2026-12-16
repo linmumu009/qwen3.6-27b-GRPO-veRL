@@ -260,11 +260,11 @@ def build_loop(bundle, model, tokenizer, engine):
                        dataset_cls=None, tools=ToolListWrap(tools))
 
 
-async def run_one(loop, row, item, sample, name):
+async def run_one(loop, row, item, sample, name, *, temperature=1.0):
     start = time.time()
     meta = row["extra_info"]
     tid = item["task_id"]
-    params = dict(temperature=1.0, top_p=0.95, top_k=-1, repetition_penalty=1.0)
+    params = dict(temperature=temperature, top_p=0.95, top_k=-1, repetition_penalty=1.0)
     output = await loop.run(params, raw_prompt=row["prompt"], extra_info=meta,
                             tools_kwargs=meta["tools_kwargs"])
     info = dict(meta, **output.extra_fields)
@@ -273,7 +273,8 @@ async def run_one(loop, row, item, sample, name):
                                       row["reward_model"]["ground_truth"], info)
     cost = with_round_cost(verdict, info)
     end = time.time()
-    stats = dict(**item, model=name, sample=sample, seed=sample_seed(tid, sample), start=start, end=end,
+    stats = dict(**item, model=name, sample=sample, seed=sample_seed(tid, sample), temperature=temperature,
+                 start=start, end=end,
                  seconds=end - start, rounds=tool_rounds(info), calls=info["pi_tool_call_count"],
                  failed_calls=sum(not e["ok"] for e in info["pi_tool_events"]),
                  timeout=info["trajectory_timeout"], prompt_tokens=len(output.prompt_ids),
@@ -286,7 +287,7 @@ async def run_one(loop, row, item, sample, name):
     return stats, trace
 
 
-async def sample_model(args, plan, tasks):
+async def sample_model(args, plan, tasks, *, samples=SAMPLES, temperature=1.0):
     from transformers import AutoTokenizer
     from llin_verl.pi_workspace_tools import WORKSPACES
 
@@ -312,12 +313,13 @@ async def sample_model(args, plan, tasks):
             old = json.loads(dest.read_text(encoding="utf-8"))["stats"]
             require(old["task_id"] == tid and old["sample"] == sample and old["model"] == args.model
                     and old["seed"] == sample_seed(tid, sample)
-                    and old["instruction_sha256"] == item["instruction_sha256"], "mismatched resume")
+                    and old.get("temperature", 1.0) == temperature
+                    and all(old.get(k) == v for k, v in item.items()), "mismatched resume")
             return
         async with slots:
             server = Candidate(engine, tid, sample)
             loop = build_loop(args.bundle, model, tokenizer, server)
-            stats, trace = await run_one(loop, tasks[tid], item, sample, args.model)
+            stats, trace = await run_one(loop, tasks[tid], item, sample, args.model, temperature=temperature)
             tmp = dest.with_suffix(".tmp")
             tmp.write_text(dump(dict(stats=stats, trace=trace)), encoding="utf-8")
             tmp.replace(dest)
@@ -325,7 +327,7 @@ async def sample_model(args, plan, tasks):
 
     try:
         targets = plan[args.shard::args.shards]
-        await asyncio.gather(*(run(item, sample) for item in targets for sample in range(SAMPLES)))
+        await asyncio.gather(*(run(item, sample) for item in targets for sample in range(samples)))
         require(not WORKSPACES._states, "unreleased PI workspace")
     finally:
         engine.engine.shutdown()
