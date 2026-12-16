@@ -7,7 +7,7 @@ import pytest
 
 from scripts.eval_pi_v8_dictionary import NOTE, dump, sha, variant
 from scripts.pi_v8_calibration import MAX_PARALLEL_CALLS
-from scripts.prepare_pi_v8_epoch import scheduled_source
+from scripts.prepare_pi_v8_epoch import scheduled_source, validation_rows, validation_source
 
 
 TRAINER = """\
@@ -58,6 +58,63 @@ def test_validate_actual_version_only_once_and_at_finish(end):
 def test_reject_trainer_drift():
     with pytest.raises(RuntimeError):
         scheduled_source(TRAINER.replace("await self._fit_update_weights()", "pass"))
+
+
+VALIDATION = """\
+class Validator:
+    def validate(self, batches):
+        sample_gts = []
+        sample_scores = []
+        reward_extra_infos_dict = defaultdict(list)
+        for scores, reward_extra_info, test_batch, ground_truths in batches:
+            reward_extra_infos_dict["reward"].extend(scores)
+            for key, values in reward_extra_info.items():
+                reward_extra_infos_dict[key].extend(values)
+        val_data_dir = "validation"
+        self.dump(
+                reward_extra_infos_dict=reward_extra_infos_dict,
+                dump_path=val_data_dir,
+        )
+        return reward_extra_infos_dict
+"""
+
+
+def test_validation_records_one_reward_per_question_and_separate_diagnostics():
+    from collections import defaultdict
+
+    text = validation_source(VALIDATION)
+    assert validation_source(text) == text
+    with pytest.raises(RuntimeError, match="aggregation"):
+        validation_source(VALIDATION.replace("sample_gts", "labels"))
+    env = {"defaultdict": defaultdict}
+    exec(text, env)
+    validator = env["Validator"]()
+    dumped = {}
+    validator.dump = lambda **kwargs: dumped.update(kwargs["reward_extra_infos_dict"])
+    batches = []
+    for size in [16] * 12 + [8]:
+        scores = [0, 1] * (size // 2)
+        extras = dict(reward=list(scores), acc=list(scores))
+        batch = NS(non_tensor_batch={"trajectory_execution_seconds": [3.2] * size})
+        batches.append((scores, extras, batch, [{}] * size))
+    fields = validator.validate(batches)
+    assert fields == dict(reward=[0, 1] * 100, acc=[0, 1] * 100)
+    assert dumped["trajectory_execution_seconds"] == [3.2] * 200
+    assert dumped["pi_query_mode"] == ["unavailable"] * 200
+
+
+def test_validation_parallel_query_summary_does_not_dump_raw_events():
+    from scripts.audit_pi_v8_parallel import EMPTY
+
+    truth = dict(payload_json=json.dumps(dict(goal=dict(op="stats", domains=["揽收", "派送"]))))
+    events = [dict(name="read", ok=True, arguments={"path": "/workspace/schema_dictionary.md"},
+                   response_sha256=EMPTY, assistant_turn_index=1)]
+    for table in ("fact_pickup", "fact_delivery"):
+        events.append(dict(name="bash", ok=True, arguments={"command": f"SELECT COUNT(*) FROM {table}"},
+                           assistant_turn_index=2))
+    row, = validation_rows({"pi_tool_events": [events]}, [truth])
+    assert row == dict(pi_tool_rounds=2, pi_tool_calls=3, pi_failed_calls=0, pi_empty_dictionary=1,
+                       pi_parallel_rounds=1, pi_query_mode="parallel")
 
 
 def test_guided_validation_keeps_its_split_and_scoring_target():
