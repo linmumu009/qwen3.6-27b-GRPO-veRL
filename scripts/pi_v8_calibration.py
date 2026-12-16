@@ -25,6 +25,7 @@ from scripts.prepare_pi_v8_grpo import SFT_DIGEST, TOOL_NAMES, dump, require
 BUCKETS = ("single", "multi", "delta", "percentile")
 SEED = 20261214
 SAMPLES = 8
+MAX_PARALLEL_CALLS = 15
 MODELS = ("base", "step15")
 
 
@@ -247,7 +248,7 @@ def build_loop(bundle, model, tokenizer, engine):
     from llin_verl.pi_agent_loop import PiAgentLoop
 
     tools = load_tools(bundle)
-    multi = dict(enable=True, max_user_turns=12, max_assistant_turns=13, max_parallel_calls=4,
+    multi = dict(enable=True, max_user_turns=12, max_assistant_turns=13, max_parallel_calls=MAX_PARALLEL_CALLS,
                  max_tool_response_length=32768, tool_response_truncate_side="middle",
                  format="qwen3_coder", agent_timeout_seconds=900, tokenization_sanity_check_mode="disable")
     rollout = dict(prompt_length=4096, response_length=45056, multi_turn=multi)
@@ -274,7 +275,7 @@ async def run_one(loop, row, item, sample, name, *, temperature=1.0):
     cost = with_round_cost(verdict, info)
     end = time.time()
     stats = dict(**item, model=name, sample=sample, seed=sample_seed(tid, sample), temperature=temperature,
-                 start=start, end=end,
+                 start=start, end=end, max_parallel_calls=MAX_PARALLEL_CALLS,
                  seconds=end - start, rounds=tool_rounds(info), calls=info["pi_tool_call_count"],
                  failed_calls=sum(not e["ok"] for e in info["pi_tool_events"]),
                  timeout=info["trajectory_timeout"], prompt_tokens=len(output.prompt_ids),
@@ -314,6 +315,7 @@ async def sample_model(args, plan, tasks, *, samples=SAMPLES, temperature=1.0):
             require(old["task_id"] == tid and old["sample"] == sample and old["model"] == args.model
                     and old["seed"] == sample_seed(tid, sample)
                     and old.get("temperature", 1.0) == temperature
+                    and old.get("max_parallel_calls", 4) == MAX_PARALLEL_CALLS
                     and all(old.get(k) == v for k, v in item.items()), "mismatched resume")
             return
         async with slots:

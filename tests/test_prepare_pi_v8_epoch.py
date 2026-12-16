@@ -6,6 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from scripts.eval_pi_v8_dictionary import NOTE, dump, sha, variant
+from scripts.pi_v8_calibration import MAX_PARALLEL_CALLS
 from scripts.prepare_pi_v8_epoch import scheduled_source
 
 
@@ -86,4 +87,8 @@ def test_single_host_full_profile():
     assert "trainer.val_before_train=true trainer.test_freq=10" in run
     assert "data.val_max_samples=-1" in run and "rollout.val_kwargs.n=1" in run
     assert 'data.val_files="$val_file"' in run and '"${validation[@]}"' in run
-    assert "MAX_PARALLEL_TOOL_CALLS=4" in run and "RESPONSES_PER_GROUP=8 GROUPS_PER_STEP=4" in run
+    assert MAX_PARALLEL_CALLS == 15
+    assert f"export MAX_PARALLEL_TOOL_CALLS={MAX_PARALLEL_CALLS} " in run
+    launcher = (root / "run_pi_grpo_fully_async_tp4_pp2_cp2.sh").read_text(encoding="utf-8")
+    assert 'actor_rollout_ref.rollout.multi_turn.max_parallel_calls="${MAX_PARALLEL_TOOL_CALLS}"' in launcher
+    assert "RESPONSES_PER_GROUP=8 GROUPS_PER_STEP=4" in run

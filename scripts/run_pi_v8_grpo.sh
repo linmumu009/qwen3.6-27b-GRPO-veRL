@@ -14,7 +14,7 @@ case "${PI_V8_REWARD_MODE:-strict}" in
   round_cost) reward_fn=compute_score_with_round_cost ;;
   *) echo "PI_V8_REWARD_MODE must be strict or round_cost" >&2; exit 2 ;;
 esac
-export MAX_PARALLEL_TOOL_CALLS=4 STALENESS_THRESHOLD=0
+export MAX_PARALLEL_TOOL_CALLS=15 STALENESS_THRESHOLD=0
 temperature="${PI_V8_TEMPERATURE:-1.0}"
 python3 -c 'import math, sys
 t = float(sys.argv[1])
