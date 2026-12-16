@@ -35,6 +35,21 @@ export OUTPUT_DIR="${OUTPUT_DIR:-${PROJECT_ROOT}/runs/${RUN_NAME}}"
 export PI_AGENT_TOKENIZER_PATH="${MODEL_PATH}"
 export PI_AGENT_RUN_TAG="${RUN_NAME}"
 export DATA_FILE="${BUNDLE}/train.parquet"
+val_file="${BUNDLE}/validation.parquet"
+validation=(trainer.val_before_train=false trainer.test_freq=-1)
+if [[ "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
+  [[ "$TOTAL_TRAINING_STEPS" == 200 ]] || { echo "Full v8 run requires 200 batches" >&2; exit 2; }
+  python3 "${PROJECT_ROOT}/scripts/prepare_pi_v8_epoch.py" \
+    --bundle "$BUNDLE" --out "$OUTPUT_DIR/inputs" \
+    --trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
+  export DATA_FILE="$OUTPUT_DIR/inputs/train.parquet"
+  val_file="$OUTPUT_DIR/inputs/validation.parquet"
+  validation=(trainer.val_before_train=true trainer.test_freq=10
+    trainer.validation_data_dir="$OUTPUT_DIR/validation" data.val_batch_size=16 data.val_max_samples=-1
+    actor_rollout_ref.rollout.val_kwargs.n=1 actor_rollout_ref.rollout.val_kwargs.do_sample=true
+    actor_rollout_ref.rollout.val_kwargs.temperature="$temperature"
+    actor_rollout_ref.rollout.val_kwargs.top_p=0.95 actor_rollout_ref.rollout.val_kwargs.top_k=-1)
+fi
 export TOTAL_ROLLOUT_GROUPS="$((TOTAL_TRAINING_STEPS * GROUPS_PER_STEP))"
 export MAX_ASSISTANT_TURNS="${MAX_ASSISTANT_TURNS:-13}" MAX_USER_TURNS="${MAX_USER_TURNS:-12}"
 export ROLLOUT_TP="${ROLLOUT_TP:-4}" SAVE_FREQ="${SAVE_FREQ:-$TOTAL_TRAINING_STEPS}"
@@ -42,7 +57,7 @@ python3 "${PROJECT_ROOT}/scripts/patch_verl_grpo_strict_variance_gate.py" \
   --trainer "${VERL_ROOT}/verl/experimental/separation/ray_trainer.py" \
   --fully-async-trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
 bash "${PROJECT_ROOT}/scripts/run_pi_grpo_fully_async_tp4_pp2_cp2.sh" \
-  data.val_files="${BUNDLE}/validation.parquet" data.shuffle=true data.seed=20261214 \
+  data.val_files="$val_file" data.shuffle=true data.seed=20261214 \
   ++data.apply_chat_template_kwargs.enable_thinking=true \
   ++data.apply_chat_template_kwargs.preserve_thinking=true \
   actor_rollout_ref.rollout.multi_turn.tool_config_path="${BUNDLE}/pi_workspace_tools.yaml" \
@@ -52,6 +67,6 @@ bash "${PROJECT_ROOT}/scripts/run_pi_grpo_fully_async_tp4_pp2_cp2.sh" \
   actor_rollout_ref.actor.optim.lr="${LEARNING_RATE:-5e-8}" \
   reward.custom_reward_function.path="${PROJECT_ROOT}/llin_verl/pi_v8_reward.py" \
   reward.custom_reward_function.name="${reward_fn}" \
-  trainer.resume_mode=disable trainer.val_before_train=false trainer.test_freq=-1 \
+  trainer.resume_mode=disable "${validation[@]}" \
   trainer.max_actor_ckpt_to_keep=2 \
   'actor_rollout_ref.actor.checkpoint.save_contents=[model,optimizer,extra]' "$@"

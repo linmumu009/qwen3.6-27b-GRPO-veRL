@@ -21,7 +21,7 @@ ARMS = ("original", "guided")
 TEMPERATURE = 0.6
 
 
-def variant(row, guided):
+def variant(row, guided, *, split="train"):
     row = deepcopy(row)
     meta = row["extra_info"]
     truth = row["reward_model"]["ground_truth"]
@@ -29,7 +29,7 @@ def variant(row, guided):
     user = row["prompt"][1]
     header, marker, question = user["content"].partition("\n\n任务：")
     require(marker and question and header.splitlines()[-1].startswith("- 数据字典：/workspace/schema_dictionary.md")
-            and NOTE not in user["content"] and meta["split"] == "train"
+            and NOTE not in user["content"] and split in ("train", "validation") and meta["split"] == split
             and meta["task_id"] == truth["task_id"] == payload["task_id"]
             and sha(user["content"]) == meta["instruction_sha256"] == payload["instruction_sha256"]
             and sha(truth["payload_json"]) == truth["payload_sha256"], "input binding drift")

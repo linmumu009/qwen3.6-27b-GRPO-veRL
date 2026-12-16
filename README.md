@@ -2,6 +2,11 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.240（2026-12-16）
+
+- [五号机单机入口](scripts/run_pi_v8_grpo_single_host.sh)新增 `--full`。800 道训练题每批 4 题、每题 8 条轨迹，采用[从第 1 行读取字典的提示](docs/pi-v8-dictionary-ab-20261216.md)。训练前、每 10 次实际更新及结束时验证 200 题，每题 1 次，相同权重版本只验证一次。每轮最多并行 4 次工具调用。无参数时保留 8 批试训。
+- 沿用[试训容器布局](docs/pi-v8-grpo-pilot-20261215.md)，在新的私有 veRL 副本中执行 `bash /work/scripts/run_pi_v8_grpo_single_host.sh --full`。新提示的两份输入写入 `/out/inputs`，验证输出写入 `/out/validation`。验证间隔与检查点保存间隔独立，默认结束时保存完整检查点，上次单份约 459 GiB。
+
 ## v1.13.239（2026-12-16）
 
 - 对照八步试训的 256 条原始轨迹与提示词实验题单，确认两批各 32 道题仅重合 2 道，修正[字典提示实验](docs/pi-v8-dictionary-ab-20261216.md)的训练题覆盖说明。

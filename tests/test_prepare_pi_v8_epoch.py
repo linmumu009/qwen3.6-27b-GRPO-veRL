@@ -1,0 +1,89 @@
+import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+from scripts.eval_pi_v8_dictionary import NOTE, dump, sha, variant
+from scripts.prepare_pi_v8_epoch import scheduled_source
+
+
+TRAINER = """\
+class Trainer:
+    async def fit(self):
+        if self.current_param_version % self.config.trainer.test_freq != 0 or self.local_trigger_step > 1:
+            await self._fit_update_weights()
+            await self._fit_validate()
+        self._fit_save_checkpoint(force=True)
+
+    async def _fit_validate(self, val_before_train=False):
+        if self.local_trigger_step != 1:
+            return
+        need_validate = self.current_param_version > 0 and self.current_param_version % self.config.trainer.test_freq == 0
+        if not need_validate and not val_before_train:
+            return
+        self.validated.append(self.current_param_version)
+"""
+
+
+@pytest.mark.parametrize("end", [0, 8, 10, 25, 197, 200])
+def test_validate_actual_version_only_once_and_at_finish(end):
+    text = scheduled_source(TRAINER)
+    assert scheduled_source(text) == text
+    ns = {}
+    exec(text, ns)
+    trainer = ns["Trainer"]()
+    trainer.config = NS(trainer=NS(test_freq=10))
+    trainer.validated = []
+    trainer.local_trigger_step = 1
+    trainer.current_param_version = 0
+    saved = []
+    trainer._fit_save_checkpoint = lambda force: saved.append(force)
+
+    async def run():
+        await trainer._fit_validate(True)
+        for version in range(end + 1):
+            trainer.current_param_version = version
+            await trainer._fit_validate()
+            await trainer._fit_validate()  # consecutive batches with no optimizer update
+        await trainer.fit()
+
+    asyncio.run(run())
+    assert trainer.validated == sorted({*range(0, end + 1, 10), end})
+    assert saved == [True]
+
+
+def test_reject_trainer_drift():
+    with pytest.raises(RuntimeError):
+        scheduled_source(TRAINER.replace("await self._fit_update_weights()", "pass"))
+
+
+def test_guided_validation_keeps_its_split_and_scoring_target():
+    text = "布局\n- 数据字典：/workspace/schema_dictionary.md\n\n任务：查记录数"
+    meta = dict(task_id="held_out", split="validation", instruction_sha256=sha(text))
+    body = dict(task_id="held_out", instruction_sha256=sha(text), goal={"op": "stats"}, expected=[8])
+    payload = dump(body)
+    truth = dict(task_id="held_out", payload_json=payload, payload_sha256=sha(payload))
+    row = dict(extra_info=meta, reward_model=dict(ground_truth=truth),
+               prompt=[dict(role="system", content="PI"), dict(role="user", content=text)])
+    with pytest.raises(ValueError):
+        variant(row, True)
+    guided = variant(row, True, split="validation")
+    user = guided["prompt"][1]["content"]
+    assert user.replace(NOTE, "") == text and user.count(NOTE) == 1
+    assert guided["extra_info"] == dict(meta, instruction_sha256=sha(user))
+    gt = guided["reward_model"]["ground_truth"]
+    assert json.loads(gt["payload_json"]) == dict(body, instruction_sha256=sha(user))
+    assert gt["payload_sha256"] == sha(gt["payload_json"])
+
+
+def test_single_host_full_profile():
+    root = Path(__file__).resolve().parents[1] / "scripts"
+    host = (root / "run_pi_v8_grpo_single_host.sh").read_text(encoding="utf-8")
+    run = (root / "run_pi_v8_grpo.sh").read_text(encoding="utf-8")
+    assert "1:--full) export PI_V8_FULL_EPOCH=1 TOTAL_TRAINING_STEPS=200" in host
+    assert "trainer.val_before_train=true trainer.test_freq=10" in run
+    assert "data.val_max_samples=-1" in run and "rollout.val_kwargs.n=1" in run
+    assert 'data.val_files="$val_file"' in run and '"${validation[@]}"' in run
+    assert "MAX_PARALLEL_TOOL_CALLS=4" in run and "RESPONSES_PER_GROUP=8 GROUPS_PER_STEP=4" in run

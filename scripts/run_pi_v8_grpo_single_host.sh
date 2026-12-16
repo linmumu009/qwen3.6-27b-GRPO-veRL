@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Run in a fresh isolated training container. See docs/pi-v8-grpo-pilot-20261215.md.
+# No arguments reproduce the pilot. Use --full for the 800/200 run.
 set -eo pipefail
 : "${RUN_NAME:?Supply a new run name}"
+case "$#:${1:-}" in
+  0:) export PI_V8_FULL_EPOCH=0 TOTAL_TRAINING_STEPS=8 SAVE_FREQ=8 ;;
+  1:--full) export PI_V8_FULL_EPOCH=1 TOTAL_TRAINING_STEPS=200 SAVE_FREQ="${SAVE_FREQ:-200}" ;;
+  *) echo "usage: $0 [--full]" >&2; exit 2 ;;
+esac
 cd /work
 [[ -s /model/model.safetensors.index.json && -s /bundle/train.parquet && -d /out ]]
 [[ ! -e /out/checkpoints && ! -e /out/rollouts ]]
@@ -12,7 +17,7 @@ export HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_WORKER_MULTIPROC_METHOD=spawn
 export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 HYDRA_FULL_ERROR=1
 export PI_SINGLE_HOST=1 PI_V8_REWARD_MODE=strict PI_V8_TEMPERATURE=0.6
 export TRAIN_NPUS=8 TRAIN_TP=4 TRAIN_PP=2 TRAIN_CP=1 ROLLOUT_NPUS=4 ROLLOUT_TP=4
-export TOTAL_TRAINING_STEPS=8 SAVE_FREQ=8 LEARNING_RATE=5e-8
+export LEARNING_RATE=5e-8
 export PI_AGENT_TOKENIZER_PATH=/model PI_AGENT_RUN_TAG="$RUN_NAME" PI_AGENT_SANDBOX_LOWER=/bundle/sandbox
 export ENGINE_OPTIMIZER_OFFLOAD=false
 export WEIGHT_BUCKET_MB=3072 ROLLOUT_GPU_MEMORY_UTILIZATION=0.60
