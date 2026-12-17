@@ -12,7 +12,8 @@ import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.audit_pi_v8_parallel import EMPTY, classify, kind
-from scripts.eval_pi_v8_dictionary import variant
+from llin_verl.pi_v8_named import NAMED_CONTRACT
+from scripts.eval_pi_v8_dictionary import NOTE, variant
 from scripts.prepare_pi_v8_grpo import require
 
 
@@ -23,7 +24,14 @@ def prepare_inputs(bundle, out):
     for split, expected in (("train", 800), ("validation", 200)):
         table = pq.read_table(bundle / f"{split}.parquet")
         require(table.num_rows == expected, f"wrong {split} count")
-        rows = [variant(row, True, split=split) for row in table.to_pylist()]
+        rows = table.to_pylist()
+        if rows[0]["data_source"] == NAMED_CONTRACT:
+            # The named bundle already carries both the dictionary note and the JSON rules.
+            require(all(r["data_source"] == NAMED_CONTRACT and r["extra_info"]["split"] == split
+                        and r["prompt"][1]["content"].count(NOTE) == 1 for r in rows),
+                    "named split or dictionary guidance drift")
+        else:
+            rows = [variant(row, True, split=split) for row in rows]
         ids = {row["extra_info"]["task_id"] for row in rows}
         require(len(ids) == expected and ids.isdisjoint(seen), "duplicate task or split overlap")
         seen.update(ids)

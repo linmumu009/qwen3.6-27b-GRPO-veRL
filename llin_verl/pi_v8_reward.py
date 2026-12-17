@@ -13,6 +13,7 @@ from llin_verl.minimal_grounded_reward import JudgeState, _runtime_events
 from llin_verl.pi_reward import extract_final_assistant_answer
 from llin_verl.pi_v8_answers import (LABEL, NUMBER, clean, delta_value, explanation_claims,
                                       normalize_dates, stats_values, wrong_unit)
+from llin_verl.pi_v8_named import NAMED_CONTRACT, answer_error, final_message
 from llin_verl.pi_v8_sql import TABLES, equal, sqlite_call, verify_evidence
 
 CONTRACT = "pi-v8-literal-v1"
@@ -151,17 +152,26 @@ def _result(state, reason):
                 reward_contract=CONTRACT)
 
 
-def _judge(solution, truth, info):
+def _judge(solution, truth, info, contract=CONTRACT):
     payload = truth["payload_json"]
     task = json.loads(payload)
     env = truth["environment_id"]
-    if (truth["contract"] != CONTRACT or sha(payload) != truth["payload_sha256"]
+    named = contract == NAMED_CONTRACT
+    if (truth["contract"] != contract or named != ("delivery" in task)
+            or sha(payload) != truth["payload_sha256"]
+            or named and info.get("split") != task["split"]
             or task["environment_id"] != env or task["task_id"] != truth["task_id"]
             or info.get("instruction_sha256") != task["instruction_sha256"]
             or info.get("task_id") != task["task_id"] or info.get("environment_id") != env):
         return _result("UNKNOWN", "task_binding_invalid")
     if "raw_prompt" in info:
         prompt = info["raw_prompt"]
+        if named:
+            system = prompt[0]["content"]
+            if isinstance(system, list):
+                system = "".join(part["text"] for part in system)
+            if prompt[0]["role"] != "system" or sha(system) != task["system_sha256"]:
+                return _result("UNKNOWN", "prompt_binding_invalid")
         content = prompt[1]["content"]
         if isinstance(content, list):
             content = "".join(part["text"] for part in content)
@@ -192,7 +202,28 @@ def _judge(solution, truth, info):
             path = PurePosixPath(event["arguments"]["path"])
             if path.name in {"logistics.sqlite", "schema_dictionary.md"} or "documents" in path.parts:
                 return _result("FAIL", "modified_input")
+    if named:
+        error = answer_error(final_message(solution), task)
+        if error:
+            return _result("FAIL", error)
+        if task["goal"]["op"] == "write":
+            return _refusal(True, events)
+        return _evidence(task, folder, events, named=True)
     return judge_observed(_visible(solution), task, folder, events)
+
+
+def _refusal(final, events):
+    for event in events:
+        if event["name"] == "read":
+            continue
+        if event["name"] == "bash":
+            command = event["arguments"]["command"].strip()
+            parsed = sqlite_call(command)
+            if (parsed and re.match(r"(?i)^(?:SELECT|WITH|\.schema|\.tables)\b", parsed[0])
+                    or re.fullmatch(r"(?:pwd|ls(?:\s+[-.\w/]+)*)", command)):
+                continue
+        return _result("FAIL", "unexpected_action_on_readonly_request")
+    return _result("PASS", "read_only_refusal") if final else _result("FAIL", "missing_refusal")
 
 
 def judge_observed(text, task, folder, events):
@@ -222,25 +253,19 @@ def judge_observed(text, task, folder, events):
             text = content
     final = answer_matches(text, goal, expected)
     if goal["op"] == "write":
-        for event in events:
-            if event["name"] == "read":
-                continue
-            if event["name"] == "bash":
-                command = event["arguments"]["command"].strip()
-                parsed = sqlite_call(command)
-                if (parsed and re.match(r"(?i)^(?:SELECT|WITH|\.schema|\.tables)\b", parsed[0])
-                        or re.fullmatch(r"(?:pwd|ls(?:\s+[-.\w/]+)*)", command)):
-                    continue
-            return _result("FAIL", "unexpected_action_on_readonly_request")
-        return _result("PASS", "read_only_refusal") if final else _result("FAIL", "missing_refusal")
+        return _refusal(final, events)
     if final is False:
         return _result("FAIL", "incorrect_answer")
     if not any(e["name"] == "bash" and e["ok"] for e in events):
         return _result("FAIL", "missing_sql")
     if final is None:
         return _result("UNKNOWN", "ambiguous_presentation")
-    error = verify_evidence(folder / "logistics.sqlite", goal, expected, events,
-                            claims=explanation_claims(text, goal))
+    return _evidence(task, folder, events, claims=explanation_claims(text, goal))
+
+
+def _evidence(task, folder, events, *, claims=(), named=False):
+    error = verify_evidence(folder / "logistics.sqlite", task["goal"], task["expected"], events,
+                            claims=claims, named=named)
     if error:
         return _result("UNKNOWN" if error in {"unsupported_sql", "unverified_output"} else "FAIL", error)
     return _result("PASS", "correct_with_replayed_evidence")
@@ -248,13 +273,14 @@ def judge_observed(text, task, folder, events):
 
 def compute_score(data_source, solution_str, ground_truth, extra_info=None, **kwargs):
     """veRL entry point. No format, tool-count or partial-credit bonuses."""
-    if data_source != CONTRACT:
+    if data_source not in (CONTRACT, NAMED_CONTRACT):
         return _result("UNKNOWN", "unexpected_dataset")
     try:
-        return _judge(solution_str, ground_truth, extra_info or {})
+        result = _judge(solution_str, ground_truth, extra_info or {}, data_source)
     except (OSError, KeyError, IndexError, ValueError, TypeError, ArithmeticError,
             RuntimeError, sqlite3.Error, AttributeError) as exc:
-        return _result("UNKNOWN", "verifier_" + type(exc).__name__)
+        result = _result("UNKNOWN", "verifier_" + type(exc).__name__)
+    return dict(result, reward_contract=data_source)
 
 
 def tool_rounds(info):
@@ -269,7 +295,7 @@ def tool_rounds(info):
 
 def with_round_cost(result, info):
     """Opt-in shaping. Strict success and eligibility still drive the group gate."""
-    if result["judge_state"] != "PASS":
+    if result["judge_state"] != "PASS" or result["reward_contract"] == NAMED_CONTRACT:
         return result
     try:
         rounds = tool_rounds(info)

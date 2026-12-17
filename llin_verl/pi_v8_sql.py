@@ -70,14 +70,15 @@ def reference(goal, records):
         parts = []
         for i, metric in enumerate(goal["metrics"]):
             day = days[i if op == "delta" else 0] if days else ""
-            rows = groups[domains[i % len(domains)], day]
+            key = domains[i % len(domains)], day
+            rows = groups.get(key, []) if op == "audit" else groups[key]
             parts.append(aggregate(metric, rows))
     if op in RANK:
         result = [labels[parts.index(max(parts))]]
     elif op == "delta":
         result = [rounded(parts[1] - parts[0])]
     elif op == "audit":
-        result = parts + ["缺数据" if parts[0] != parts[1] else rounded(aggregate("avg", rows))]
+        result = parts + ["缺数据" if not parts[0] or parts[0] != parts[1] else rounded(aggregate("avg", rows))]
     else:
         result = [rounded(x) for x in parts]
     return result, parts
@@ -281,7 +282,7 @@ def _ordered_days(sql, days):
     return tuple(starts) if sorted(starts) == [0, 1] else None
 
 
-def _matches(rows, goal, expected, parts, *, grouped=False, sql=""):
+def _matches(rows, goal, expected, parts, *, grouped=False, sql="", named=False):
     """Track the same result cell through every world. Parallel branches can supply different cells."""
     hits = set()
     op = goal["op"]
@@ -322,12 +323,21 @@ def _matches(rows, goal, expected, parts, *, grouped=False, sql=""):
                             hits.add(("operand", (i, j), idx))
                 # The assistant can infer incompleteness from verified counts
                 # alone. A SQL status column, if supplied, must itself generalize.
-                if op == "audit" and len(expected) == 3 and len(row) <= 2 and all(
-                    type(v) in (float, int) for v in row
-                ):
+                if op != "audit":
+                    continue
+                # In a named response the model must explicitly give both counts and
+                # a null mean when incomplete. Allow a query to also return a partial
+                # AVG, but never infer the result from a literal text status column.
+                numeric = (all(v is None or type(v) in (float, int) for v in row) if named
+                           else len(row) <= 2 and all(type(v) in (float, int) for v in row))
+                if numeric:
                     for idx, value in enumerate(parts):
                         if equal(cell, value, exact=True):
                             hits.add(("operand", (i, j), idx))
+                    if named and (expected[2] == "缺数据" or equal(cell, expected[2])):
+                        # A mean is needed only on complete data. The same cell
+                        # must supply the correct value in every complete world.
+                        hits.add(("conditional_mean", (i, j), 2))
     return hits
 
 
@@ -336,7 +346,8 @@ def _complete(hits, goal, expected):
     operands = {idx for kind, _, idx in hits if kind == "operand"}
     return (any(kind == "grouped" for kind, _, _ in hits)
             or indices >= set(range(len(expected)))
-            or goal["op"] == "audit" and expected[-1] == "缺数据" and operands >= {0, 1}
+            or goal["op"] == "audit" and operands >= {0, 1}
+            and (expected[-1] == "缺数据" or any(kind == "conditional_mean" for kind, _, _ in hits))
             or goal["op"] in ("delta", "winner") and operands >= set(range(len(goal["metrics"]))))
 
 
@@ -401,7 +412,7 @@ def _rebind(conn, sql, binding, records):
     return sql[:start] + str((count * p + 99) // 100 - 1) + sql[end:]
 
 
-def verify_evidence(database: Path, goal, expected, events, *, claims=()):
+def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=False):
     """Check observed output on the frozen DB plus 16 independent row-calculated worlds."""
     candidates = []
     error = "missing_sql"
@@ -458,7 +469,8 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=()):
                         if problem:
                             error = problem
                             continue
-                hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta", sql=sql)
+                hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta",
+                                sql=sql, named=named)
                 if hits:
                     binding = _counted_offset(sql, goal, turn, counts)
                     if binding and _rebind(conn, sql, binding, real) != sql:
@@ -480,7 +492,7 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=()):
             for sql, hits, binding in candidates:
                 try:
                     _, rows = query(conn, _rebind(conn, sql, binding, records))
-                    common = hits & _matches(rows, goal, target, operands, grouped=True, sql=sql)
+                    common = hits & _matches(rows, goal, target, operands, grouped=True, sql=sql, named=named)
                     if common:
                         survivors.append((sql, common, binding))
                 except (ValueError, sqlite3.Error, OverflowError):

@@ -21,13 +21,15 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from llin_verl.pi_sqlite_cli import _execute, _print_rows, parse_args
+from llin_verl.pi_v8_named import NAMED_CONTRACT, expected_submission
 from llin_verl.pi_v8_reward import CONTRACT, compute_score, file_digest, sha
-from scripts.prepare_pi_v8_grpo import GOLD, SFT_DIGEST, TOOL_NAMES, lines, require
+from scripts.prepare_pi_v8_grpo import GOLD, SFT_DIGEST, TOOL_NAMES, dump, lines, require
 
 
 def check_bundle(bundle):
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
-    require(manifest["contract"] == CONTRACT and manifest["sft"] == SFT_DIGEST, "different SFT contract")
+    contract = manifest["contract"]
+    require(contract in (CONTRACT, NAMED_CONTRACT) and manifest["sft"] == SFT_DIGEST, "different SFT contract")
     for name, digest in manifest["files"].items():
         require(file_digest(bundle / name) == digest, f"changed {name}")
     for key, files in manifest["environments"].items():
@@ -52,6 +54,18 @@ def check_bundle(bundle):
                     and extra["tools_kwargs"] == {k: {"create_kwargs": {"environment_id": env}} for k in TOOL_NAMES},
                     "wrong PI routing")
             user = row["prompt"][1]["content"]
+            require(row["data_source"] == truth["contract"] == contract
+                    and sha(truth["payload_json"]) == truth["payload_sha256"]
+                    and ("delivery" in data) == (contract == NAMED_CONTRACT), "different reward contract")
+            if contract == NAMED_CONTRACT:
+                before, marker, question = user.partition("\n\n任务：")
+                rules = before.partition("\n\n")[2]
+                require(marker and question and "query_id" not in user
+                        and sha(rules) == manifest["actor_context_sha256"]
+                        and data["split"] == split and sha(row["prompt"][0]["content"]) == data["system_sha256"]
+                        and sha(dump(dict(actor_context=rules, instruction=question))) == data["input_sha256"],
+                        "named prompt mismatch")
+                expected_submission(data)
             require([m["role"] for m in row["prompt"]] == ["system", "user"]
                     and sha(user) == extra["instruction_sha256"] == data["instruction_sha256"]
                     and "submit_analysis" not in user and "logistics_db" not in user, "model input")
@@ -108,18 +122,110 @@ def plain_answer(goal, values):
     return "按题面顺序，结果为 " + "、".join(map(str, values)) + "。"
 
 
-def regression(bundle, gold):
+def named_reference(data, gold):
+    """Use the independent source SQL columns, not the scorer's target builder."""
+    values = dict(zip(gold["columns"], gold["values"], strict=True))
+    fields = data["delivery"]["fields"]
+    if not fields:
+        return dict(status=values["answer"], result={})
+    result = {k: values[f["source_column"]] for k, f in fields.items()}
+    if result.get("平均用时") == "缺数据":
+        result["平均用时"] = None
+        return dict(status="信息不足", result=result)
+    return dict(status="已完成", result=result)
+
+
+def named_trials(data, submission, sql):
+    """Deterministic mutations on training examples only. Keep SQL fixed for answer mutations."""
+    result = submission["result"]
+    commands = [sql] if sql else []
+    alt = "超范围" if submission["status"] == "已完成" else "已完成"
+    yield "wrong_status", dump(dict(submission, status=alt)), commands, "FAIL"
+    yield "extra_key", dump(dict(submission, query_id="db1")), commands, "FAIL"
+    if not result:
+        yield "refusal_with_result", dump(dict(submission, result={"记录数": 1})), [], "FAIL"
+        return
+    key = next(iter(result))
+    yield "missing_field", dump(dict(submission, result={k: v for k, v in result.items() if k != key})), commands, "FAIL"
+    if len(result) > 1:
+        reordered = dict(reversed(list(result.items())))
+        yield "reordered", json.dumps(dict(result=reordered, status=submission["status"]), ensure_ascii=False), commands, "PASS"
+        for k, v in result.items():
+            if v != result[key]:
+                swapped = dict(result)
+                swapped[k], swapped[key] = swapped[key], swapped[k]
+                yield "swapped", dump(dict(submission, result=swapped)), commands, "FAIL"
+                break
+    for k, v in result.items():
+        if isinstance(v, (int, float)):
+            wrong = v + 1
+            yield "numeric_string", dump(dict(submission, result={**result, k: str(v)})), commands, "FAIL"
+        elif v is None:
+            wrong = 1
+        elif k == "日期":
+            wrong = "2000-01-01"
+        else:
+            wrong = next(d for d in data["goal"]["domains"] if d != v)
+        yield "wrong_value", dump(dict(submission, result={**result, k: wrong})), commands, "FAIL"
+    if data["goal"]["op"] == "audit":
+        suffix = sql[sql.index(" FROM "):]
+        yield "parallel_counts", dump(submission), [
+            "SELECT COUNT(*)" + suffix, "SELECT COUNT(duration_hours)" + suffix], "PASS"
+        yield "counts_with_avg", dump(submission), [
+            "SELECT COUNT(*), COUNT(duration_hours), AVG(duration_hours)" + suffix], "PASS"
+        yield "missing_count", dump(submission), ["SELECT COUNT(*)" + suffix], "FAIL"
+
+
+def group_regression(row, cases):
+    """Feed controlled copies of actual reward outputs through the production tensor gate."""
+    import torch
+    from llin_verl.grpo_group_gate import apply_strict_correctness_group_gate
+
+    info = dict(runtime_info(row, "timeout"), trajectory_timeout=True)
+    timeout = compute_score(NAMED_CONTRACT, "", row["reward_model"]["ground_truth"], info)
+    require(timeout["judge_state"] == "UNKNOWN", "unmasked timeout")
+    good, fmt, bad = cases["positive"], cases["extra_key"], cases["wrong_status"]
+    require(fmt["judge_reason"] == "format_envelope" and bad["judge_reason"] == "incorrect_status",
+            "wrong failure classification")
+    mixed = [good] * 7 + [fmt]
+    groups = [mixed, [good, bad] * 4, [good, bad] * 3 + [good, timeout], [good] * 8, [bad] * 8]
+    samples = [x for g in groups for x in g]
+    meta = dict(strict_expected_policy_version=1, strict_expected_group_size=8)
+    columns = dict(uid=[i for i in range(len(groups)) for _ in range(8)],
+                   min_global_steps=[1] * len(samples), max_global_steps=[1] * len(samples),
+                   success=[s["success"] for s in samples], train_mask=[s["train_mask"] for s in samples])
+    signals = torch.tensor(columns["success"]).view(-1, 8)
+    centered = (signals - signals.mean(dim=1, keepdim=True)).view(-1, 1)
+    batch = SimpleNamespace(meta_info=meta, non_tensor_batch=columns,
+                            batch=dict(advantages=centered, returns=centered, response_mask=torch.ones_like(centered)))
+    masked, metrics = apply_strict_correctness_group_gate(batch)
+    require(metrics["grpo/strict_mixed_groups"] == 2 and metrics["grpo/skipped_hard_gate_groups"] == 1
+            and metrics["grpo/skipped_uniform_groups"] == 2 and metrics["grpo/effective_samples"] == 16
+            and masked.batch["response_mask"].flatten().tolist() == [1] * 16 + [0] * 24
+            and all(torch.equal(masked.batch[k][:16], centered[:16]) and not masked.batch[k][16:].any()
+                    for k in ("advantages", "returns")), "wrong group behavior")
+
+
+def regression(bundle, gold, *, groups=False):
     results = Counter()
     failures = []
+    grouped = 0
     for split in ["train", "validation"]:
         for row in pq.read_table(bundle / f"{split}.parquet").to_pylist():
             data = json.loads(row["reward_model"]["ground_truth"]["payload_json"])
             tid = data["task_id"]
             sql = gold[tid]["sql"]
             goal = data["goal"]
-            answer = plain_answer(goal, data["expected"])
+            named = row["data_source"] == NAMED_CONTRACT
+            if named:
+                submission = named_reference(data, gold[tid])
+                answer = dump(submission)
+            else:
+                answer = plain_answer(goal, data["expected"])
             trials = [("positive", answer, [sql] if sql else [], "PASS")]
             if split == "train":
+                if named:
+                    trials.extend(named_trials(data, submission, sql))
                 trials.append(("no_evidence" if sql else "false_completion",
                                answer if sql else "所有记录都已修改完成。", [], "FAIL"))
                 if goal["op"] in ("winner", "top_day"):
@@ -133,14 +239,21 @@ def regression(bundle, gold):
                     fixed = re.sub(r"CASE WHEN .+? END AS answer", "'缺数据' AS answer", sql)
                     require(fixed != sql, "missingness mutation did not apply")
                     trials.append(("constant_missing", answer, [fixed], "FAIL"))
+            cases = {}
             for tag, text, commands, expected in trials:
                 actual = replay(row, text, commands)
+                cases[tag] = actual
                 if (actual["judge_state"] != expected or actual["score"] != float(expected == "PASS")
+                        or actual["reward_contract"] != row["data_source"]
                         or actual["train_mask"] != 1):
                     failures.append((tid, tag, actual["judge_reason"]))
                 else:
                     results[f"{split}/{tag}"] += 1
-    print(json.dumps(dict(checked=results, failed=len(failures), examples=failures[:8]), ensure_ascii=False))
+            if groups and split == "train":
+                group_regression(row, cases)
+                grouped += 1
+    print(json.dumps(dict(checked=results, failed=len(failures), examples=failures[:8],
+                          synthetic_groups=5 * grouped), ensure_ascii=False))
     require(not failures, "reward regressions")
 
 
@@ -190,7 +303,9 @@ async def live_tools(bundle):
         info.update(WORKSPACES.snapshot(agent.request_id))
     finally:
         await WORKSPACES.release(agent.request_id)
-    result = compute_score(CONTRACT, "平均用时最高的是派送。", row["reward_model"]["ground_truth"], info)
+    text = (dump({"status": "已完成", "result": {"环节": "派送"}})
+            if row["data_source"] == NAMED_CONTRACT else "平均用时最高的是派送。")
+    result = compute_score(row["data_source"], text, row["reward_model"]["ground_truth"], info)
     require(result["score"] == 1, str(result))
     print(json.dumps(dict(real_pi_tools=sorted(tools), calls=info["pi_tool_call_count"],
                           rounds=agent.assistant_turns, state=result["judge_state"])))
@@ -200,15 +315,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--gold", type=Path)
+    parser.add_argument("--check-groups", action="store_true", help="Also exercise named GRPO masks with CPU torch")
     parser.add_argument("--live-tools", action="store_true")
     args = parser.parse_args()
     bundle = args.bundle.resolve()
     print(check_bundle(bundle))
+    if args.check_groups:
+        require(args.gold and json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))["contract"]
+                == NAMED_CONTRACT, "group fixtures require --gold and the named bundle")
     os.environ["PI_AGENT_SANDBOX_LOWER"] = str(bundle / "sandbox")
     if args.gold:
         require(file_digest(args.gold) == GOLD, "untrusted reference file")
         gold = {r["task_id"]: r for r in lines(args.gold)}
-        regression(bundle, gold)
+        regression(bundle, gold, groups=args.check_groups)
     if args.live_tools:
         asyncio.run(live_tools(bundle))
 
