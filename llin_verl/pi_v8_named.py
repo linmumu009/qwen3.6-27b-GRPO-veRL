@@ -128,6 +128,65 @@ def expected_submission(task):
     return {"status": status, "result": result}
 
 
+def _metric_names(metric, domain):
+    """Enumerate only equivalent spellings. Percentile numbers are significant."""
+    names = {NAMES[metric]}
+    if re.fullmatch(r"p\d+", metric):
+        for suffix in ("百分位", "百分位数"):
+            label = f"第{metric[1:]}{suffix}"
+            names.update((label, "用时" + label, "用时的" + label, label + "用时"))
+    elif metric == "sites":
+        names.add("地点数")
+    elif metric == "operators":
+        names.add("记录经手人员数")
+    elif metric in ("peak", "low", "avg", "total"):
+        # e.g. 最短签收用时 already specifies the domain.
+        yield NAMES[metric][:-2] + domain + "用时", True
+    for name in names:
+        yield name, False
+
+
+def bind_result_fields(result, goal, required):
+    """Resolve keys without looking at any submitted or reference value."""
+    if result.keys() == required.keys():
+        return result
+    if len(result) != len(required):
+        return None
+    op, domains, metrics = goal["op"], goal["domains"], goal["metrics"]
+    aliases = {key: {key} for key in required}
+    if op == "winner" and len(set(metrics)) == 1:
+        aliases["环节"].add(NAMES[metrics[0]] + "最高的环节")
+    elif op in ("stats", "delta", "audit"):
+        multiple = len(domains) > 1
+        suffix = "差值" if op == "delta" else ""
+        if op == "audit":
+            metrics = [*metrics, "avg"]
+        elif op == "delta":
+            metrics = metrics[:1]
+        # Only for one common percentile across explicitly named domains.
+        # The SQL verifier still has to establish each domain's requested rank.
+        shorthand = (op == "stats" and multiple and len(metrics) == len(domains)
+                     and len(set(metrics)) == 1 and metrics[0].startswith("p")
+                     and set(result) == {domain + "·用时" for domain in domains})
+        for i, metric in enumerate(metrics):
+            domain = domains[i] if multiple else domains[0]
+            key = (domain + "·" if multiple else "") + NAMES[metric] + suffix
+            if shorthand:
+                aliases[key].add(domain + "·用时")
+            for name, has_domain in _metric_names(metric, domain):
+                if has_domain or not multiple:
+                    aliases[key].add(name + suffix)
+                if not has_domain:
+                    aliases[key].update((domain + name + suffix, domain + "·" + name + suffix))
+    bound = {}
+    for raw, value in result.items():
+        matches = [key for key, names in aliases.items() if raw in names]
+        if len(matches) != 1 or matches[0] in bound:
+            return None
+        bound[matches[0]] = value
+    return bound
+
+
 def answer_error(text, task):
     target = expected_submission(task)  # bad private data is a verifier failure, not a model error
     try:
@@ -140,10 +199,11 @@ def answer_error(text, task):
         return "format_envelope"
     if answer["status"] != target["status"]:
         return "incorrect_status"
-    if answer["result"].keys() != target["result"].keys():
+    result = bind_result_fields(answer["result"], task["goal"], target["result"])
+    if result is None:
         return "format_fields"
     for key, expected in target["result"].items():
-        value = answer["result"][key]
+        value = result[key]
         field = task["delivery"]["fields"][key]
         if value is None and field.get("nullable"):
             if expected is not None:

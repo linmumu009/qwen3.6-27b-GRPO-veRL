@@ -58,6 +58,66 @@ def make_row(tmp_path, monkeypatch, *, op="stats", seed=15):
     return row, task
 
 
+def test_aliases_still_require_replayed_sql_and_one_to_one_fields(tmp_path, monkeypatch):
+    row, task = make_row(tmp_path, monkeypatch)
+    n, peak = task["expected"]
+    sql = ["SELECT COUNT(*),MAX(duration_hours) FROM fact_pickup WHERE date(timestamp)='2026-05-03'"]
+    obj = dict(status="已完成", result={"最长揽收用时": peak, "揽收·记录数": n})
+    text = dump(obj)
+    assert replay(row, text, sql)["score"] == 1
+    assert replay(row, text, [])["judge_reason"] == "missing_sql"
+    assert replay(row, text, [f"SELECT {n},{peak}"])["score"] == 0
+    for fields, reason in [
+        ({"最长揽收用时": peak, "揽收·记录数": n + 1}, "incorrect_answer"),
+        ({"最长揽收用时": peak, "揽收·记录数": str(n)}, "format_type"),
+        ({"最长用时": peak, "签收·记录数": n}, "format_fields"),
+        ({"最长用时": peak, "揽收最长用时": peak}, "format_fields"),
+        ({**obj["result"], "记录数": n}, "format_fields"),
+        ({"揽收最短用时": peak, "揽收记录数": n}, "format_fields"),
+    ]:
+        result = replay(row, dump(dict(obj, result=fields)), sql)
+        assert result["judge_reason"] == reason and result["score"] == 0
+
+
+def test_cross_domain_aliases_use_names_not_value_or_order():
+    from llin_verl.pi_v8_named import bind_result_fields
+
+    goal = dict(op="stats", domains=["揽收", "派送"], metrics=["p45", "p45"])
+    required = {"揽收·用时的第45百分位数": 1, "派送·用时的第45百分位数": 2}
+    assert bind_result_fields({"派送第45百分位": 2, "揽收·用时第45百分位数": 1}, goal, required) == required
+    assert bind_result_fields({"派送·用时": 2, "揽收·用时": 1}, goal, required) == required
+    swapped = bind_result_fields({"派送第45百分位数用时": 1, "揽收第45百分位": 2}, goal, required)
+    assert swapped["派送·用时的第45百分位数"] == 1 and swapped != required
+    for wrong in [
+        {"派送第40百分位": 2, "揽收第45百分位": 1},
+        {"第45百分位数": 2, "揽收第45百分位": 1},
+        {"派送·用时": 2, "揽收第45百分位": 1},
+        {"派送第45百分位": 1, "派送·第45百分位": 2},
+        {"签收第45百分位": 2, "揽收第45百分位": 1},
+    ]:
+        assert bind_result_fields(wrong, goal, required) is None
+    different = dict(goal, metrics=["p35", "p45"])
+    assert bind_result_fields({"派送·用时": 2, "揽收·用时": 1}, different,
+                              {"揽收·用时的第35百分位数": 1, "派送·用时的第45百分位数": 2}) is None
+
+
+def test_aliases_preserve_requested_metric_and_operation():
+    from llin_verl.pi_v8_named import bind_result_fields
+
+    cases = [
+        ("stats", "sites", "涉及地点数", "地点数", "经手人数"),
+        ("stats", "operators", "经手人员数", "分拣记录经手人员数", "分拣记录数"),
+        ("stats", "p85", "用时的第85百分位数", "第85百分位数", "用时"),
+        ("delta", "n", "记录数差值", "分拣记录数差值", "分拣记录数"),
+        ("winner", "peak", "环节", "最长用时最高的环节", "平均用时最高的环节"),
+    ]
+    for op, metric, key, valid, invalid in cases:
+        goal = dict(domains=["分拣", "干线"] if op == "winner" else ["分拣"], op=op,
+                    metrics=[metric] * (2 if op in {"winner", "delta"} else 1))
+        assert bind_result_fields({valid: 2}, goal, {key: 1}) == {key: 2}
+        assert bind_result_fields({invalid: 1}, goal, {key: 1}) is None
+
+
 def test_named_parallel_sql_and_wrong_values(tmp_path, monkeypatch):
     row, task = make_row(tmp_path, monkeypatch)
     n, peak = task["expected"]
