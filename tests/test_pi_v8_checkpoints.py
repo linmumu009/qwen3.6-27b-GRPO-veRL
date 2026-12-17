@@ -1,0 +1,215 @@
+"""No accelerator or production checkpoint is needed for this selection simulation."""
+import asyncio
+import json
+from pathlib import Path
+import sys
+from types import SimpleNamespace as NS
+
+import pytest
+
+from llin_verl.pi_v8_checkpoints import publish, select, selected_contents, validation_summary, verify_checkpoint
+from scripts.prepare_pi_v8_epoch import check_resume, check_selection_storage, selection_engine, selection_source
+
+
+def record(step, correct):
+    return dict(step=step, correct=correct, total=200, dataset="frozen")
+
+
+def write_validation(folder, step, correct):
+    folder.mkdir(exist_ok=True)
+    p = folder / f"{step}.jsonl"
+    with p.open("w", encoding="utf-8") as f:
+        for i in reversed(range(200)):
+            truth = dict(task_id=str(i), contract="named", payload_sha256=str(i))
+            row = dict(step=step, gts=truth if i % 2 else json.dumps(truth),
+                       reward_contract="named", score=float(i < correct),
+                       judge_state="PASS" if i < correct else ("FAIL" if i % 2 else "UNKNOWN"))
+            print(json.dumps(row), file=f)
+    return p
+
+
+def write_actor(actor, step, contents):
+    actor.mkdir()
+    for part in contents:
+        folder = actor / part / "dist_ckpt"
+        folder.mkdir(parents=True)
+        for name in ("__0_0.distcp", "common.pt", ".metadata"):
+            (folder / name).write_bytes(b"test")
+    manifest = dict(global_step=step, save_contents=contents, world_size=1,
+                    saved_any_dist_ckpt=True, role="actor")
+    (actor / "transformer_config.json").write_text("{}")
+    (actor / "ckpt_contents.json").write_text(json.dumps(manifest))
+
+
+def writer(step, calls):
+    def save(path, full):
+        calls.append((step, full))
+        write_actor(path / "actor", step, ["model", "extra"] + (["optimizer"] if full else []))
+        if full:
+            (path / "data.pt").write_bytes(b"progress")
+    return save
+
+
+def test_history_replay_and_safe_rotation(tmp_path):
+    calls = []
+    for step, value in enumerate([86, 88, 95, 88, 94, 104, 83]):
+        row = record(step * 10, value)
+        state = publish(tmp_path, row, writer(step * 10, calls))
+        assert publish(tmp_path, row, writer(step * 10, calls)) == state
+    assert calls == [(10, True), (20, True), (50, True), (60, False)]
+    assert state["best"]["step"] == 50 and len(state["history"]) == 7
+    assert state["changes"] == [dict(record(60, 83), previous_step=50, delta=-21,
+                                     path="changes/global_step_60")]
+    assert [p.name for p in (tmp_path / "best").iterdir()] == ["global_step_50"]
+    check_resume(tmp_path / state["best"]["path"])
+    change = tmp_path / state["changes"][0]["path"]
+    verify_checkpoint(change, 60, False)
+    assert not (change / "actor/optimizer").exists() and not (change / "data.pt").exists()
+    with pytest.raises(ValueError):
+        check_resume(change)
+    with pytest.raises(ValueError):
+        check_resume(Path("global_step_50"))
+
+
+def test_reserve_space_for_replacement_and_keep_final_separate(tmp_path, monkeypatch):
+    monkeypatch.setenv("PI_SINGLE_HOST", "1")
+    monkeypatch.setattr("shutil.disk_usage", lambda path: NS(free=812 * 2**30))
+    with pytest.raises(ValueError, match="1128 GiB"):
+        check_selection_storage(tmp_path, 3)
+    monkeypatch.setattr("shutil.disk_usage", lambda path: NS(free=1200 * 2**30))
+    check_selection_storage(tmp_path, 3)
+    with pytest.raises(ValueError, match="1232 GiB"):
+        check_selection_storage(tmp_path, 5)
+    (tmp_path / "selection/index.json").write_text("{}")
+    with pytest.raises(ValueError, match="fresh"):
+        check_selection_storage(tmp_path, 3)
+
+
+def test_neighbor_threshold_tie_and_dual_roles(tmp_path):
+    calls = []
+    for step, score in [(0, 100), (10, 110), (20, 110), (30, 95), (40, 79), (50, 130), (60, 131)]:
+        state = publish(tmp_path, record(step, score), writer(step, calls), keep=2)
+    assert [c["step"] for c in state["changes"]] == [50, 40]
+    assert state["best"]["step"] == 60
+    assert (tmp_path / "changes/global_step_50/actor/model").is_dir()
+    assert not (tmp_path / "best/global_step_50").exists()
+    assert (20, True) not in calls and (30, False) not in calls
+    # Compare 80 to the adjacent 131, not to any other archived checkpoint.
+    state = publish(tmp_path, record(70, 80), writer(70, calls), keep=2)
+    assert [c["step"] for c in state["changes"]] == [50, 70]
+    assert not (tmp_path / "changes/global_step_40").exists()
+    assert (tmp_path / "best/global_step_60").is_dir()
+
+
+def test_do_not_discard_best_on_partial_write_or_wrong_owner(tmp_path):
+    publish(tmp_path, record(10, 100), writer(10, []))
+    first = (tmp_path / "index.json").read_bytes()
+    active = tmp_path / "best/global_step_10"
+
+    def incomplete(folder, full):
+        writer(20, [])(folder, full)
+        (folder / "actor/optimizer/dist_ckpt/__0_0.distcp").unlink()
+
+    with pytest.raises(ValueError, match="shards"):
+        publish(tmp_path, record(20, 101), incomplete)
+    assert (tmp_path / "index.json").read_bytes() == first
+    verify_checkpoint(active, 10, True)
+    (active / ".pi-owner").write_text("foreign")
+    with pytest.raises(ValueError, match="unowned"):
+        publish(tmp_path, record(20, 101), writer(20, []))
+    assert active.is_dir()
+
+
+def test_validation_rejects_drift_and_partial_batches(tmp_path):
+    path = write_validation(tmp_path, 10, 77)
+    summary = validation_summary(path, 10)
+    assert summary["correct"] == 77 and summary["total"] == 200
+    state = select({}, summary)
+    for bad in (dict(summary, step=9), dict(summary, correct=78),
+                dict(summary, step=20, dataset="new")):
+        with pytest.raises(ValueError):
+            select(state, bad)
+    with pytest.raises(ValueError):
+        validation_summary(path, 20)
+    lines = path.read_text().splitlines()
+    # Optional round cost must not affect strict accuracy.
+    path.write_text("\n".join(lines[:-1] + [json.dumps(dict(json.loads(lines[-1]), score=0.95))]))
+    assert validation_summary(path, 10) == summary
+    for bad in (lines[:-1], lines[:-1] + [lines[0]], lines + [lines[0]]):
+        path.write_text("\n".join(bad))
+        with pytest.raises(ValueError):
+            validation_summary(path, 10)
+
+
+ENGINE = """class Engine:
+    def save_checkpoint(self, local_path, hdfs_path=None, global_step=0, max_ckpt_to_keep=None):
+        self.checkpoint_mananager.save_checkpoint(
+            local_path=local_path, hdfs_path=hdfs_path, global_step=global_step, max_ckpt_to_keep=max_ckpt_to_keep
+        )
+"""
+
+TRAINER = """class Trainer:
+    async def _fit_validate(self, val_before_train=False, *, final=False):
+        if getattr(self, "_pi_v8_validated_version", None) == self.current_param_version:
+            return
+        self._pi_v8_validated_version = self.current_param_version
+        if self.hybrid:
+            await self._trainer_side_validate()
+        else:
+            val_metrics = {}
+            self.logger.log(data=val_metrics, step=self.current_param_version)
+
+    async def _trainer_side_validate(self):
+        pass
+"""
+
+
+def test_hook_writes_verified_data_and_restores_worker(tmp_path, monkeypatch):
+    env = {}
+    source = selection_source(TRAINER, 8, 3)
+    assert source == selection_source(source, 8, 3)
+    assert selection_engine(ENGINE) == selection_engine(selection_engine(ENGINE))
+    with pytest.raises(RuntimeError):
+        selection_engine(ENGINE.replace("mananager", "manager"))
+    with pytest.raises(RuntimeError):
+        selection_source(TRAINER.replace("self.logger.log", "self.logger.info"), 8, 3)
+    exec(source + selection_engine(ENGINE), env)
+    trainer, engine = env["Trainer"](), env["Engine"]()
+    manager = NS(checkpoint_config=NS(async_save=False), previous_saved_paths=["native"],
+                 checkpoint_save_contents=["model", "optimizer", "extra"])
+    engine.checkpoint_mananager = manager
+    trainer.config = NS(trainer=NS(default_local_dir=str(tmp_path / "checkpoints"),
+                                   validation_data_dir=str(tmp_path / "validation")))
+    trainer.logger = NS(log=lambda **kw: None)
+    trainer.actor_rollout_wg = engine
+    calls = []
+
+    def save(local_path, global_step, **options):
+        calls.append(global_step)
+        assert not manager.previous_saved_paths
+        manager.previous_saved_paths.append(local_path)
+        write_actor(Path(local_path), global_step, manager.checkpoint_save_contents)
+
+    manager.save_checkpoint = save
+    monkeypatch.setitem(sys.modules, "ray", NS(get=lambda result: result))
+    trainer.rollouter = NS(save_checkpoint=NS(remote=lambda path: (Path(path) / "data.pt").write_bytes(b"data")))
+    for step, correct in [(0, 86), (10, 90), (20, 70)]:
+        trainer.current_param_version = step
+        trainer.hybrid = step == 10
+        write_validation(tmp_path / "validation", step, correct)
+        asyncio.run(trainer._fit_validate())
+        asyncio.run(trainer._fit_validate(final=True))
+        assert manager.previous_saved_paths == ["native"]
+        assert manager.checkpoint_save_contents == ["model", "optimizer", "extra"]
+    assert calls == [10, 20]
+    selection = tmp_path / "selection"
+    verify_checkpoint(selection / "best/global_step_10", 10, True)
+    verify_checkpoint(selection / "changes/global_step_20", 20, False)
+    assert not (tmp_path / "checkpoints").exists()
+    with pytest.raises(OSError):
+        with selected_contents(manager, tmp_path / ".pi-changes-xyz/actor"):
+            assert "optimizer" not in manager.checkpoint_save_contents
+            raise OSError("failed save")
+    with selected_contents(manager, tmp_path / "global_step_30/actor"):
+        assert manager.previous_saved_paths == ["native"]
+        assert "optimizer" in manager.checkpoint_save_contents

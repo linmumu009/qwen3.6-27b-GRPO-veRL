@@ -37,10 +37,20 @@ export PI_AGENT_RUN_TAG="${RUN_NAME}"
 export DATA_FILE="${BUNDLE}/train.parquet"
 val_file="${BUNDLE}/validation.parquet"
 validation=(trainer.val_before_train=false trainer.test_freq=-1)
+resume=(trainer.resume_mode=disable)
 if [[ "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
   [[ "$TOTAL_TRAINING_STEPS" == 200 ]] || { echo "Full v8 run requires 200 batches" >&2; exit 2; }
+  resume_check=()
+  if [[ -n "${PI_V8_RESUME_FROM:-}" ]]; then
+    PI_V8_RESUME_FROM="${PI_V8_RESUME_FROM%/}"
+    resume_check=(--resume-from "$PI_V8_RESUME_FROM")
+    resume=(trainer.resume_mode=resume_path trainer.resume_from_path="$PI_V8_RESUME_FROM"
+      trainer.del_local_ckpt_after_load=false)
+  fi
   python3 "${PROJECT_ROOT}/scripts/prepare_pi_v8_epoch.py" \
     --bundle "$BUNDLE" --out "$OUTPUT_DIR/inputs" \
+    --change-pp "${PI_V8_CHANGE_PP:-8}" --keep-changes "${PI_V8_KEEP_CHANGES:-3}" \
+    "${resume_check[@]}" \
     --trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
   export DATA_FILE="$OUTPUT_DIR/inputs/train.parquet"
   val_file="$OUTPUT_DIR/inputs/validation.parquet"
@@ -67,6 +77,6 @@ bash "${PROJECT_ROOT}/scripts/run_pi_grpo_fully_async_tp4_pp2_cp2.sh" \
   actor_rollout_ref.actor.optim.lr="${LEARNING_RATE:-5e-8}" \
   reward.custom_reward_function.path="${PROJECT_ROOT}/llin_verl/pi_v8_reward.py" \
   reward.custom_reward_function.name="${reward_fn}" \
-  trainer.resume_mode=disable "${validation[@]}" \
+  "${resume[@]}" "${validation[@]}" \
   trainer.max_actor_ckpt_to_keep=2 \
   'actor_rollout_ref.actor.checkpoint.save_contents=[model,optimizer,extra]' "$@"

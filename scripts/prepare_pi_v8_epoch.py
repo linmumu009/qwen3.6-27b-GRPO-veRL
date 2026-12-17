@@ -4,7 +4,9 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 import json
+import os
 from pathlib import Path
+import shutil
 import sys
 
 import pyarrow as pa
@@ -14,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.audit_pi_v8_parallel import EMPTY, classify, kind
 from llin_verl.pi_v8_named import NAMED_CONTRACT
 from scripts.eval_pi_v8_dictionary import NOTE, variant
+from scripts.patch_verl_fully_async_validation_step import patch_rollouter, patch_trainer
 from scripts.prepare_pi_v8_grpo import require
 
 
@@ -70,6 +73,46 @@ def scheduled_source(source):
         self._pi_v8_validated_version = self.current_param_version
 """)
     compile(source, "<v8 validation schedule>", "exec")
+    return source
+
+
+def selection_source(source, change_pp, keep):
+    """Both trainer- and rollout-side validation have returned at this point."""
+    if not 1 <= change_pp <= 100 or keep < 1:
+        raise ValueError("invalid checkpoint selection policy")
+    hook = f"""        from llin_verl.pi_v8_checkpoints import after_validation
+        after_validation(self, change_pp={change_pp}, keep={keep})
+
+"""
+    if hook in source:
+        return source
+    anchor = "    async def _trainer_side_validate(self):\n"
+    if (source.count(anchor) != 1 or "_pi_v8_validated_version" not in source
+            or "pi_v8_checkpoints import after_validation" in source):
+        raise RuntimeError("unexpected validation hook location or selection policy")
+    start = source.index("    async def _fit_validate(")
+    body = source[start:source.index(anchor)].rstrip()
+    if not body.endswith("self.logger.log(data=val_metrics, step=self.current_param_version)"):
+        raise RuntimeError("unexpected validation completion code")
+    source = source.replace(anchor, hook + anchor)
+    compile(source, "<PI validation selection>", "exec")
+    return source
+
+
+def selection_engine(source):
+    """Select checkpoint contents on the worker, where the manager actually lives."""
+    hook = "        from llin_verl.pi_v8_checkpoints import selected_contents\n"
+    if hook in source:
+        return source
+    old = """        self.checkpoint_mananager.save_checkpoint(
+            local_path=local_path, hdfs_path=hdfs_path, global_step=global_step, max_ckpt_to_keep=max_ckpt_to_keep
+        )
+"""
+    if source.count(old) != 1:
+        raise RuntimeError("unexpected Megatron checkpoint writer")
+    wrapped = hook + "        with selected_contents(self.checkpoint_mananager, local_path):\n"
+    source = source.replace(old, wrapped + "".join("    " + line for line in old.splitlines(True)))
+    compile(source, "<PI checkpoint contents>", "exec")
     return source
 
 
@@ -139,17 +182,55 @@ def validation_source(source):
     return source
 
 
+def check_selection_storage(out, keep):
+    """Budget for the 27B single-host layout, including temporary replacement files."""
+    selection = out / "selection"
+    selection.mkdir(parents=True, exist_ok=True)
+    require(not (selection / "index.json").exists(), "use a fresh selection directory for a new run")
+    # A new best must fit alongside its predecessor until the commit point.
+    estimate = 2 * 460 + (keep + 1) * 52
+    free = shutil.disk_usage(selection).free // 2**30
+    if free < estimate:
+        advice = (f"PI checkpoint selection needs about {estimate} GiB, {free} GiB available. "
+                  f"Mount a larger volume at {selection} before starting training.")
+        require(os.environ.get("PI_SINGLE_HOST") != "1", advice)
+        print(f"WARNING: {advice}", file=sys.stderr)
+    if selection.stat().st_dev != out.stat().st_dev:
+        require(shutil.disk_usage(out).free >= 460 * 2**30,
+                f"reserve 460 GiB under {out} for the final checkpoint")
+
+
+def check_resume(path):
+    from llin_verl.pi_v8_checkpoints import verify_checkpoint
+    step = path.name.removeprefix("global_step_")
+    require(path.is_absolute() and step.isdecimal() and path.name == f"global_step_{int(step)}",
+            "use the absolute path of a resumable global_step_N folder")
+    verify_checkpoint(path, int(step), full=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--trainer", type=Path, required=True)
+    parser.add_argument("--change-pp", type=int, default=8)
+    parser.add_argument("--keep-changes", type=int, default=3)
+    parser.add_argument("--resume-from", type=Path)
     args = parser.parse_args()
+    if args.resume_from:
+        check_resume(args.resume_from)
+    check_selection_storage(args.out.parent, args.keep_changes)
+    patch_trainer(args.trainer)
+    patch_rollouter(args.trainer.with_name("fully_async_rollouter.py"))
     source = scheduled_source(args.trainer.read_text(encoding="utf-8"))
+    source = selection_source(source, args.change_pp, args.keep_changes)
+    engine = args.trainer.parents[2] / "workers/engine/megatron/transformer_impl.py"
+    writer = selection_engine(engine.read_text(encoding="utf-8"))
     base = args.trainer.parents[2] / "trainer/ppo/ray_trainer.py"
     aggregation = validation_source(base.read_text(encoding="utf-8"))
     prepare_inputs(args.bundle, args.out)
     args.trainer.write_text(source, encoding="utf-8")
+    engine.write_text(writer, encoding="utf-8")
     base.write_text(aggregation, encoding="utf-8")
     print("PI v8 guided train=800 validation=200, validate initial, periodic and final policy")
 

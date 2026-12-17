@@ -1,0 +1,195 @@
+"""Select PI v8 checkpoints only after a complete, comparable validation."""
+from __future__ import annotations
+
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import time
+from uuid import uuid4
+
+
+def validation_summary(path, step, size=200):
+    """Read the same held-out IDs once each. UNKNOWN is a zero, not an exclusion."""
+    ids = {}
+    correct = 0
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            row = json.loads(line)
+            truth = row["gts"]
+            if isinstance(truth, str):
+                truth = json.loads(truth)
+            key = truth["task_id"]
+            state = row["judge_state"]
+            score = row["score"]
+            if (not key or key in ids or row["step"] != step
+                    or state not in {"PASS", "FAIL", "UNKNOWN"}
+                    or not (0 < score <= 1 if state == "PASS" else score == 0)
+                    or truth["contract"] != row["reward_contract"]):
+                raise ValueError(f"inconsistent validation row at policy {step}")
+            ids[key] = (truth["contract"], truth["payload_sha256"])
+            correct += int(state == "PASS")
+    if len(ids) != size:
+        raise ValueError(f"incomplete validation at policy {step}: {len(ids)} of {size}")
+    digest = hashlib.sha256(json.dumps(ids, sort_keys=True).encode()).hexdigest()
+    return dict(step=step, correct=correct, total=size, dataset=digest)
+
+
+def select(state, result, change_pp=8, keep=3):
+    """Always compare with the adjacent validation, including unsaved versions."""
+    if not 1 <= change_pp <= 100 or keep < 1:
+        raise ValueError("expected 1..100 percentage points and a positive archive size")
+    history = state.get("history", [])
+    best = state.get("best")
+    changes = list(state.get("changes", []))
+    previous = history[-1] if history else None
+    delta = 0
+    if previous:
+        if (result["dataset"], result["total"]) != (previous["dataset"], previous["total"]):
+            raise ValueError("validation set or scorer changed during selection")
+        if result == previous:
+            return state
+        if result["step"] <= previous["step"]:
+            raise ValueError("conflicting or out-of-order validation")
+        delta = result["correct"] - previous["correct"]
+    step = result["step"]
+    if step > 0 and (not best or result["correct"] > best["correct"]):
+        best = dict(result, path=f"best/global_step_{step}")
+    if previous and abs(delta) * 100 >= change_pp * result["total"]:
+        changes.append(dict(result, previous_step=previous["step"], delta=delta,
+                            path=f"changes/global_step_{step}"))
+        changes.sort(key=lambda x: (-abs(x["delta"]), x["step"]))
+    return dict(history=[*history, result], best=best, changes=changes[:keep],
+                change_pp=change_pp, keep=keep)
+
+
+def verify_checkpoint(path, step, full):
+    """Check Megatron's final manifest and the synchronous single-host DCP layout."""
+    actor = path / "actor"
+    manifest = json.loads((actor / "ckpt_contents.json").read_text(encoding="utf-8"))
+    parts = {"model", "extra"}
+    if full:
+        parts.add("optimizer")
+    if (manifest["global_step"] != step or set(manifest["save_contents"]) != parts
+            or manifest["role"] != "actor" or not manifest["saved_any_dist_ckpt"]
+            or manifest["world_size"] < 1):
+        raise ValueError("inconsistent PI actor checkpoint manifest")
+    files = [actor / "transformer_config.json"]
+    if full:
+        files.append(path / "data.pt")
+    for part in parts:
+        folder = actor / part / "dist_ckpt"
+        shards = list(folder.glob("*.distcp"))
+        if len(shards) < manifest["world_size"]:
+            raise ValueError(f"missing {part} shards")
+        files.extend([folder / ".metadata", folder / "common.pt", *shards])
+    if not all(f.is_file() and f.stat().st_size > 0 for f in files):
+        raise ValueError(f"incomplete PI checkpoint at policy {step}")
+
+
+@contextmanager
+def selected_contents(manager, local_path):
+    """Worker-side scope. Isolate selected checkpoints from veRL's FIFO retention."""
+    parent = Path(local_path).parent.name
+    if not parent.startswith((".pi-best-", ".pi-changes-")):
+        yield
+        return
+    if manager.checkpoint_config.async_save:
+        raise ValueError("PI checkpoint selection requires synchronous saving")
+    contents, paths = manager.checkpoint_save_contents, manager.previous_saved_paths
+    try:
+        manager.previous_saved_paths = []
+        manager.checkpoint_save_contents = ["model", "extra"]
+        if parent.startswith(".pi-best-"):
+            manager.checkpoint_save_contents.append("optimizer")
+        yield
+    finally:
+        manager.checkpoint_save_contents = contents
+        manager.previous_saved_paths = paths
+
+
+def _owned(state):
+    """Only the two managed namespaces may participate in retention."""
+    for role, items in (("best", [state.get("best")]), ("changes", state.get("changes", []))):
+        for item in items:
+            if not item:
+                continue
+            step = item["step"]
+            if type(step) is not int or step <= 0 or item["path"] != f"{role}/global_step_{step}":
+                raise ValueError("invalid managed checkpoint path")
+            yield item["path"]
+
+
+def _commit_directory(stage, target):
+    # Windows scanners can briefly keep a newly written shard open during local replay.
+    for attempt in range(5):
+        try:
+            return stage.rename(target)
+        except PermissionError as error:
+            if getattr(error, "winerror", None) not in (5, 32) or attempt == 4:
+                raise
+            time.sleep(0.05 * 2**attempt)
+
+
+def publish(root, result, save, change_pp=8, keep=3):
+    """Single trainer writer. Publish all new artifacts before retiring old ones."""
+    root = root.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    index = root / "index.json"
+    state = json.loads(index.read_text(encoding="utf-8")) if index.exists() else {}
+    updated = select(state, result, change_pp, keep)
+    if updated == state:
+        return updated
+    before, after = set(_owned(state)), set(_owned(updated))
+    run = updated["run"] = state.get("run") or uuid4().hex
+    for rel in before | after:
+        path = root / rel
+        if path.is_symlink() or path.parent.is_symlink() or path.resolve() != path:
+            raise ValueError("selected checkpoint may not be a link")
+        if rel in before and (path / ".pi-owner").read_text(encoding="utf-8") != run:
+            raise ValueError("refusing to retire an unowned checkpoint")
+    for rel in sorted(after - before):
+        target = root / rel
+        role = target.parent.name
+        target.parent.mkdir(exist_ok=True)
+        if target.exists():
+            raise FileExistsError(target)
+        stage = Path(tempfile.mkdtemp(prefix=f".pi-{role}-", dir=target.parent))
+        # Keep an incomplete staging directory on failure for operator inspection.
+        save(stage, role == "best")
+        verify_checkpoint(stage, result["step"], role == "best")
+        (stage / ".pi-owner").write_text(run, encoding="utf-8")
+        _commit_directory(stage, target)
+    temp = root / f".index-{uuid4().hex}"
+    with temp.open("x", encoding="utf-8") as f:
+        json.dump(updated, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temp, index)
+    for rel in sorted(before - after):
+        shutil.rmtree(root / rel)
+    return updated
+
+
+def after_validation(trainer, change_pp=8, keep=3):
+    """Run inside the trainer after the rollouter has finished writing its JSONL."""
+    import ray
+
+    config = trainer.config.trainer
+    step = int(trainer.current_param_version)
+    root = Path(config.default_local_dir).parent / "selection"
+    result = validation_summary(Path(config.validation_data_dir) / f"{step}.jsonl", step)
+
+    def save(path, full):
+        trainer.actor_rollout_wg.save_checkpoint(
+            str(path / "actor"), None, step, max_ckpt_to_keep=None
+        )
+        if full:
+            ray.get(trainer.rollouter.save_checkpoint.remote(str(path)))
+
+    state = publish(root, result, save, change_pp, keep)
+    print("[PI_V8_SELECTION]", step, result["correct"], "of", result["total"],
+          "retained", sorted(_owned(state)), flush=True)
