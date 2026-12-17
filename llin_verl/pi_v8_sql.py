@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from functools import lru_cache
@@ -412,9 +413,158 @@ def _rebind(conn, sql, binding, records):
     return sql[:start] + str((count * p + 99) // 100 - 1) + sql[end:]
 
 
+# Named results: bind only an observed percentile position, never a whole
+# expression or an arbitrary result cell. Keep the literal contract unchanged.
+_ALIAS = r"(?:\s+(?:AS\s+)?\w+)?"
+_VALUE = r"(?:duration_hours|ROUND\s*\(\s*duration_hours\s*,\s*2\s*\))" + _ALIAS
+_LABEL = r"'(?P<label>\w+)'" + _ALIAS + r"\s*,\s*"
+_SOURCE = (r"\s+FROM\s+(?P<table>fact_\w+)\s+WHERE\s+duration_hours\s+IS\s+NOT\s+NULL"
+           r"(?:\s+AND\s+duration_hours\s*(?:!=|<>)\s*'')?")
+_SORT = (r"ORDER\s+BY\s+(?:duration_hours|CAST\s*\(\s*duration_hours\s+AS\s+REAL\s*\))"
+         r"(?:\s+ASC)?(?:\s*,\s*timestamp(?:\s+(?:ASC|DESC))?)?")
+_AT_OFFSET = re.compile(
+    r"SELECT\s+(?:" + _LABEL + r")?" + _VALUE + _SOURCE + r"\s+" + _SORT
+    + r"\s+LIMIT\s+(?P<limit>[1-9][0-9]{0,2})\s+OFFSET\s+(?P<offset>[0-9]{1,12})", re.I)
+_AT_ROW = re.compile(
+    r"SELECT\s+" + _VALUE + r"\s+FROM\s*\(\s*SELECT\s+duration_hours\s*,\s*"
+    r"ROW_NUMBER\s*\(\s*\)\s+OVER\s*\(\s*" + _SORT + r"\s*\)\s+(?:AS\s+)?(?P<rn>\w+)"
+    r"(?:\s*,\s*COUNT\s*\(\s*\*\s*\)\s+OVER\s*\(\s*\)" + _ALIAS + r")?"
+    + _SOURCE + r"\s*\)" + _ALIAS + r"\s+WHERE\s+(?P=rn)\s*=\s*"
+    r"(?:(?P<rank>[0-9]{1,12})|CEIL\s*\(\s*(?P<ratio>0?\.[0-9]{1,12})\s*\*\s*"
+    r"(?P<count>[0-9]{1,12})\s*\))", re.I)
+_UNION_ITEM = re.compile(
+    r"SELECT\s+" + _LABEL + r"(?:duration_hours\s+FROM\s+)?"
+    r"\(\s*(?P<lookup>SELECT\s+[^;]+)\s*\)" + _ALIAS, re.I)
+
+
+@dataclass(frozen=True)
+class _Position:
+    index: int
+    domain: str
+    percentile: int
+    kind: str
+    span: tuple[int, int]
+    cell: tuple[int, int]
+
+    def literal(self, records):
+        n = sum(r[1] is not None for r in records[self.domain])
+        if self.kind == "count":
+            return n
+        return (n * self.percentile + 99) // 100 - int(self.kind == "offset")
+
+
+def _positions(sql, percentiles):
+    """Recognize direct lookups or one single-row lookup per UNION ALL arm."""
+    if not percentiles:
+        return ()
+    arms = re.split(r"\s+UNION\s+ALL\s+", sql.removesuffix(";").strip(), flags=re.I)
+    if len(arms) > len(percentiles):
+        return ()
+    positions = []
+    start = 0
+    for row, arm in enumerate(arms):
+        start = sql.index(arm, start)
+        wrapper = _UNION_ITEM.fullmatch(arm) if len(arms) > 1 else None
+        if len(arms) > 1 and not wrapper:
+            return ()
+        lookup = wrapper["lookup"] if wrapper else arm
+        match = _AT_OFFSET.fullmatch(lookup) or _AT_ROW.fullmatch(lookup)
+        if not match:
+            return ()
+        fields = match.groupdict()
+        if wrapper and (fields.get("limit") != "1" or fields.get("label")):
+            return ()
+        table = match["table"].lower()
+        if table not in percentiles:
+            return ()
+        idx, domain, p = percentiles[table]
+        label = wrapper["label"] if wrapper else fields.get("label")
+        if label and label.lower() not in (domain, table, table[5:]):
+            return ()
+        if fields.get("ratio") and Decimal(fields["ratio"]) * 100 != p:
+            return ()
+        kind = next(k for k in ("offset", "rank", "count") if fields.get(k))
+        base = start + (wrapper.start("lookup") if wrapper else 0)
+        span = (base + match.start(kind), base + match.end(kind))
+        positions.append(_Position(idx, domain, p, kind, span, (row, int(bool(label)))))
+        start += len(arm)
+    return tuple(positions)
+
+
+def _position_sql(sql, positions, records):
+    # Replace digits from right to left so all spans stay relative to the
+    # original SQL, even when the challenge has a different number of rows.
+    for pos in reversed(positions):
+        start, end = pos.span
+        sql = sql[:start] + str(pos.literal(records)) + sql[end:]
+    return sql
+
+
+def _position_hits(positions, rows, expected):
+    # Multi-row LIMIT is evidence only for the first value at the exact offset.
+    hits = set()
+    for pos in positions:
+        i, j = pos.cell
+        if i < len(rows) and j < len(rows[i]) and equal(rows[i][j], expected[pos.index]):
+            hits.add(("lookup_" + pos.kind, pos.cell, pos.index))
+    return hits
+
+
+def _observed_sizes(sql, rows, percentiles, records):
+    """Keep all plausible cells until the same cell survives every challenge."""
+    if not percentiles or len(rows) > len(percentiles) or not re.search(r"\b(?:COUNT|SUM)\s*\(", sql, re.I):
+        return set()
+    hits = set()
+    has_ceil = re.search(r"\bCEIL\s*\(", sql, re.I)
+    for table, (idx, domain, p) in percentiles.items():
+        if not re.search(rf"\bFROM\s+{table}\b", sql, re.I):
+            continue
+        count = sum(r[1] is not None for r in records[domain])
+        rank = (count * p + 99) // 100
+        for i, row in enumerate(rows):
+            for j, cell in enumerate(row):
+                if cell == count:
+                    hits.add(("size", (i, j), idx))
+                if cell == rank and has_ceil:
+                    hits.add(("rank", (i, j), idx))
+    return hits
+
+
+def _supported_hits(candidates):
+    # Candidates stay in turn order. A parallel sibling cannot supply the
+    # count for a lookup. A CEIL(ratio * n) literal needs n, not just a rank.
+    first = {}
+    hits = set()
+    for _, evidence, _, turn in candidates:
+        for kind, cell, idx in evidence:
+            if kind in ("size", "rank"):
+                if type(turn) is int and turn > 0:
+                    first.setdefault((kind, idx), turn)
+            elif kind.startswith("lookup_"):
+                if type(turn) is not int or turn < 1:
+                    continue
+                has_size = first.get(("size", idx), turn) < turn
+                has_rank = first.get(("rank", idx), turn) < turn
+                if has_size or (kind != "lookup_count" and has_rank):
+                    hits.add(("answer", cell, idx))
+            else:
+                hits.add((kind, cell, idx))
+    return hits
+
+
 def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=False):
     """Check observed output on the frozen DB plus 16 independent row-calculated worlds."""
     candidates = []
+    percentiles = {}
+    if named and goal["op"] == "stats" and not goal["days"] and not goal["status"]:
+        for i, metric in enumerate(goal["metrics"]):
+            if re.fullmatch(r"p\d+", metric):
+                domain = goal["domains"][i % len(goal["domains"])]
+                if TABLES[domain] in percentiles:
+                    # A bare lookup cannot identify which percentile is meant.
+                    percentiles.clear()
+                    break
+                percentiles[TABLES[domain]] = (i, domain, int(metric[1:]))
     error = "missing_sql"
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
         real = real_records(conn, goal["domains"])
@@ -457,7 +607,7 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=
                     error = "unverified_output"
                     continue
                 turn = event.get("assistant_turn_index", 0)
-                if (turn and len(rows) == 1 and re.search(r"\bCOUNT\s*\(", sql, re.I)
+                if (not percentiles and turn and len(rows) == 1 and re.search(r"\bCOUNT\s*\(", sql, re.I)
                         and goal["op"] == "stats"):
                     for j, cell in enumerate(rows[0]):
                         if type(cell) is int and cell > 0:
@@ -469,18 +619,30 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=
                         if problem:
                             error = problem
                             continue
-                hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta",
-                                sql=sql, named=named)
-                if hits:
-                    binding = _counted_offset(sql, goal, turn, counts)
-                    if binding and _rebind(conn, sql, binding, real) != sql:
+                positions = _positions(sql, percentiles)
+                if positions:
+                    if _position_sql(sql, positions, real) != sql:
+                        error = "wrong_query_result"
                         continue
-                    candidates.append((sql, hits, binding))
+                    hits = _position_hits(positions, rows, expected)
                 else:
+                    hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta",
+                                    sql=sql, named=named)
+                if not hits:
                     error = "wrong_query_result"
+                if percentiles and not positions:
+                    hits.update(_observed_sizes(sql, rows, percentiles, real))
+                if not hits:
+                    continue
+                binding = positions if percentiles else _counted_offset(sql, goal, turn, counts)
+                if not percentiles and binding and _rebind(conn, sql, binding, real) != sql:
+                    continue
+                candidates.append((sql, hits, binding, turn))
             except (ValueError, sqlite3.Error, csv.Error, OverflowError):
                 error = "unsupported_sql"
-    if not candidates:
+    # A count alone must not convert an unsupported lookup (UNKNOWN) to a
+    # failed counterexample. Only answer candidates warrant challenge replay.
+    if not any(kind not in ("size", "rank") for _, hits, _, _ in candidates for kind, _, _ in hits):
         return error
     goal_json = json.dumps(goal, ensure_ascii=False, sort_keys=True)
     for seed in range(WORLDS):
@@ -489,15 +651,21 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=
         with closing(sqlite3.connect(":memory:")) as conn:
             fixture(conn, records)
             restrict(conn)
-            for sql, hits, binding in candidates:
+            for sql, hits, binding, turn in candidates:
                 try:
-                    _, rows = query(conn, _rebind(conn, sql, binding, records))
-                    common = hits & _matches(rows, goal, target, operands, grouped=True, sql=sql, named=named)
+                    if percentiles and binding:
+                        _, rows = query(conn, _position_sql(sql, binding, records))
+                        common = hits & _position_hits(binding, rows, target)
+                    else:
+                        _, rows = query(conn, _rebind(conn, sql, binding, records))
+                        checked = _matches(rows, goal, target, operands, grouped=True, sql=sql, named=named)
+                        checked.update(_observed_sizes(sql, rows, percentiles, records))
+                        common = hits & checked
                     if common:
-                        survivors.append((sql, common, binding))
+                        survivors.append((sql, common, binding, turn))
                 except (ValueError, sqlite3.Error, OverflowError):
                     continue
         candidates = survivors
-        if not _complete(set().union(*(hits for _, hits, _ in candidates)), goal, expected):
+        if not _complete(_supported_hits(candidates), goal, expected):
             return "counterexample"
     return ""
