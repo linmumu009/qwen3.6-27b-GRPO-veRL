@@ -1,13 +1,15 @@
 import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace as NS
 
 import pytest
 
 from scripts.eval_pi_v8_dictionary import NOTE, dump, sha, variant
 from scripts.pi_v8_calibration import MAX_PARALLEL_CALLS
-from scripts.prepare_pi_v8_epoch import scheduled_source, validation_rows, validation_source
+from scripts.prepare_pi_v8_epoch import scheduled_source, synchronous_validation_source, validation_rows, validation_source
 
 
 TRAINER = """\
@@ -101,6 +103,70 @@ def test_validation_records_one_reward_per_question_and_separate_diagnostics():
     assert fields == dict(reward=[0, 1] * 100, acc=[0, 1] * 100)
     assert dumped["trajectory_execution_seconds"] == [3.2] * 200
     assert dumped["pi_query_mode"] == ["unavailable"] * 200
+
+
+WRITER = """\
+class Validator:
+    global_steps = 60
+
+    def validate(self, val_data_dir):
+        if val_data_dir:
+            self._dump_generations(
+                dump_path=val_data_dir,
+            )
+
+    def train(self):
+        self._dump_generations(dump_path="rollout")
+"""
+
+
+def test_validation_finishes_file_before_selection(tmp_path):
+    text = synchronous_validation_source(WRITER)
+    assert synchronous_validation_source(text) == text
+    ns = {}
+    exec(text, ns)
+    validator = ns["Validator"]()
+    partial, release = Event(), Event()
+
+    def write(dump_path, global_steps):
+        with (dump_path / f"{global_steps}.jsonl").open("w") as stream:
+            stream.write("{}\n" * 34)
+            stream.flush()
+            partial.set()
+            assert release.wait(5)
+            stream.write("{}\n" * 166)
+
+    validator._write_generations = write
+    queued = []
+    validator._dump_generations = lambda dump_path: queued.append(dump_path)
+    validator.train()
+    assert queued == ["rollout"]
+    path = tmp_path / "60.jsonl"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        validation = pool.submit(validator.validate, tmp_path)
+        try:
+            assert partial.wait(5)
+            assert len(path.read_text().splitlines()) == 34
+            assert not validation.done()
+        finally:
+            release.set()
+        validation.result(timeout=5)
+    assert len(path.read_text().splitlines()) == 200
+    assert queued == ["rollout"]
+
+
+def test_validation_write_error_propagates_and_drift_fails_closed():
+    def failed_write(**kwargs):
+        raise OSError("disk full")
+
+    ns = {}
+    exec(synchronous_validation_source(WRITER), ns)
+    validator = ns["Validator"]()
+    validator._write_generations = failed_write
+    with pytest.raises(OSError, match="disk full"):
+        validator.validate("validation")
+    with pytest.raises(RuntimeError, match="validation writer"):
+        synchronous_validation_source(WRITER.replace("dump_path=val_data_dir", "dump_path=folder"))
 
 
 def test_validation_parallel_query_summary_does_not_dump_raw_events():

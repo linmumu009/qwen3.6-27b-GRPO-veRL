@@ -182,6 +182,27 @@ def validation_source(source):
     return source
 
 
+def synchronous_validation_source(source):
+    """Finish the validation JSONL before the trainer can select a checkpoint."""
+    marker = "# PI_V8_VALIDATION_SYNC_WRITE"
+    start = "        if val_data_dir:\n"
+    end = "                dump_path=val_data_dir,\n"
+    writer = f"            {marker}\n            self._write_generations(\n"
+    step = "                global_steps=self.global_steps,\n"
+    if marker in source:
+        if source.count(start + writer) != 1 or source.count(end + step) != 1:
+            raise RuntimeError("incomplete PI v8 validation writer patch")
+        return source
+    # Reuse veRL's writer (including file close and error propagation). Ordinary
+    # training dumps still go through _dump_generations and its thread pool.
+    call = start + "            self._dump_generations(\n"
+    if source.count(call) != 1 or source.count(end) != 1 or source.index(call) >= source.index(end):
+        raise RuntimeError("unexpected veRL validation writer")
+    source = source.replace(call, start + writer, 1).replace(end, end + step, 1)
+    compile(source, "<v8 validation writer>", "exec")
+    return source
+
+
 def check_selection_storage(out, keep):
     """Budget for the 27B single-host layout, including temporary replacement files."""
     selection = out / "selection"
@@ -227,7 +248,7 @@ def main():
     engine = args.trainer.parents[2] / "workers/engine/megatron/transformer_impl.py"
     writer = selection_engine(engine.read_text(encoding="utf-8"))
     base = args.trainer.parents[2] / "trainer/ppo/ray_trainer.py"
-    aggregation = validation_source(base.read_text(encoding="utf-8"))
+    aggregation = synchronous_validation_source(validation_source(base.read_text(encoding="utf-8")))
     prepare_inputs(args.bundle, args.out)
     args.trainer.write_text(source, encoding="utf-8")
     engine.write_text(writer, encoding="utf-8")
