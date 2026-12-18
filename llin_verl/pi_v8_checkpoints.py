@@ -1,7 +1,7 @@
 """Select PI v8 checkpoints only after a complete, comparable validation."""
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import hashlib
 import json
 import os
@@ -88,6 +88,65 @@ def verify_checkpoint(path, step, full):
         files.extend([folder / ".metadata", folder / "common.pt", *shards])
     if not all(f.is_file() and f.stat().st_size > 0 for f in files):
         raise ValueError(f"incomplete PI checkpoint at policy {step}")
+
+
+@contextmanager
+def _reuse_cpu_adam_slots(hybrid, expected_step):
+    """Keep MindSpeed's two metadata loads from casting CPU Adam slots to NPU.
+
+    DistributedOptimizer passes its *own* state back to the inner optimizer
+    while building the DCP template and while applying the saved groups. The
+    actual tensors travel separately through load_parameter_state_from_dp_reshardable.
+    """
+    from unittest.mock import patch
+
+    if hybrid.offload_fraction != 1 or hybrid.gpu_optimizer is not None or not hybrid.param_update_in_fp32:
+        raise ValueError("PI resume requires fully CPU-offloaded FP32 Adam")
+    steps = set()
+
+    def load_groups(state_dict):
+        # Keep the original parameter objects and CPU AdamW aliases. Never
+        # discard a real incoming state dict if the upstream protocol changes.
+        groups, slots = state_dict["param_groups"], state_dict["state"]
+        if not slots or len(slots) != len(hybrid.state):
+            raise ValueError("unexpected CPU Adam slot count")
+        steps.clear()
+        for dst, src in zip(hybrid.param_groups, groups, strict=True):
+            for param, index in zip(dst["params"], src["params"], strict=True):
+                live = hybrid.state[param]
+                if slots[index] is not live:
+                    raise ValueError("CPU Adam load supplied new tensors instead of local slots")
+                if live["master_param"] is not hybrid.param_to_inner_param[param]:
+                    raise ValueError("CPU Adam master parameter is detached")
+                if any(live[k].device.type != "cpu" for k in ("master_param", "exp_avg", "exp_avg_sq")):
+                    raise ValueError("expected CPU Adam tensors")
+            dst.update({k: v for k, v in src.items() if k != "params"})
+            if src["params"]:
+                steps.add(float(src.get("step", -1)))
+        hybrid._sync_hdo_param_groups_to_sub_optimizers()
+
+    with patch.object(hybrid, "load_state_dict", load_groups):
+        yield
+    # dp_reshardable keeps step local (it may still be the placeholder step).
+    # Restore the saved group step only after DCP has copied all tensor shards.
+    if steps != {expected_step}:
+        raise ValueError(f"CPU Adam steps {steps} do not match policy {expected_step}")
+    for slot in hybrid.state.values():
+        slot["step"].fill_(expected_step)
+    print(f"[PI_V8_CPU_ADAM] restored {len(hybrid.state)} CPU slots at step {expected_step}", flush=True)
+
+
+@contextmanager
+def resume_cpu_adam(manager, local_path):
+    """Scope the workaround to the single-host PI actor's checkpoint read."""
+    from megatron.core.optimizer.cpu_offloading.hybrid_optimizer import HybridDeviceOptimizer
+
+    step = json.loads((Path(local_path) / "ckpt_contents.json").read_text())["global_step"]
+    with ExitStack() as stack:
+        for optim in getattr(manager.optimizer, "chained_optimizers", [manager.optimizer]):
+            if isinstance(optim.optimizer, HybridDeviceOptimizer):
+                stack.enter_context(_reuse_cpu_adam_slots(optim.optimizer, step))
+        yield
 
 
 @contextmanager

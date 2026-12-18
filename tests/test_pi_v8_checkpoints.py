@@ -11,6 +11,63 @@ from llin_verl.pi_v8_checkpoints import publish, select, selected_contents, vali
 from scripts.prepare_pi_v8_epoch import check_resume, check_selection_storage, selection_engine, selection_source
 
 
+def test_resume_engine_targets_the_load_call_only():
+    from scripts.prepare_pi_v8_epoch import resume_engine
+    source = """class Engine:
+    def load_checkpoint(self, local_path, hdfs_path, del_local_after_load):
+        self.checkpoint_mananager.load_checkpoint(
+            local_path=local_path, hdfs_path=hdfs_path, del_local_after_load=del_local_after_load
+        )
+"""
+    patched = resume_engine(source)
+    assert patched == resume_engine(patched)
+    assert patched.count("with resume_cpu_adam(") == 1
+    with pytest.raises(RuntimeError, match="reader"):
+        resume_engine(source.replace("mananager", "manager"))
+
+
+def test_resume_cpu_adam_preserves_slots_and_next_update():
+    from copy import deepcopy
+    from llin_verl.pi_v8_checkpoints import _reuse_cpu_adam_slots
+    torch = pytest.importorskip("torch")
+    param = torch.nn.Parameter(torch.ones(3))
+    opt = torch.optim.AdamW([param], lr=0.001)
+    opt.param_update_in_fp32 = True
+    opt.gpu_optimizer = None
+    opt.offload_fraction = 1
+    opt.param_to_inner_param = {param: param.detach()}
+    opt._sync_hdo_param_groups_to_sub_optimizers = lambda: None
+    param.grad = torch.ones(3)
+    opt.step()
+    state = opt.state[param]
+    state["master_param"] = opt.param_to_inner_param[param]
+    with _reuse_cpu_adam_slots(opt, 50):
+        opt.load_state_dict(opt.state_dict())
+        loaded = opt.state_dict()
+        loaded["param_groups"][0]["step"] = 50
+        opt.load_state_dict(loaded)
+        # Simulate the separate DCP parameter shard copy.
+        state["exp_avg"].fill_(0.4)
+        state["exp_avg_sq"].fill_(0.3)
+        state["step"].fill_(1)
+    assert opt.state[param] is state and state["step"].item() == 50
+    assert "load_state_dict" not in vars(opt)
+    target = torch.nn.Parameter(param.detach().clone())
+    reference = torch.optim.AdamW([target], lr=0.001)
+    reference.load_state_dict(deepcopy(opt.state_dict()))
+    target.grad = param.grad.clone()
+    opt.step()
+    reference.step()
+    assert torch.equal(target, param) and state["step"].item() == 51
+    with pytest.raises(ValueError, match="new tensors"):
+        with _reuse_cpu_adam_slots(opt, 50):
+            opt.load_state_dict(deepcopy(opt.state_dict()))
+    with pytest.raises(ValueError, match="do not match"):
+        with _reuse_cpu_adam_slots(opt, 60):
+            opt.load_state_dict(opt.state_dict())
+    assert "load_state_dict" not in vars(opt)
+
+
 def record(step, correct):
     return dict(step=step, correct=correct, total=200, dataset="frozen")
 

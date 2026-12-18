@@ -116,6 +116,22 @@ def selection_engine(source):
     return source
 
 
+def resume_engine(source):
+    hook = "        from llin_verl.pi_v8_checkpoints import resume_cpu_adam\n"
+    if hook in source:
+        return source
+    old = """        self.checkpoint_mananager.load_checkpoint(
+            local_path=local_path, hdfs_path=hdfs_path, del_local_after_load=del_local_after_load
+        )
+"""
+    if source.count(old) != 1:
+        raise RuntimeError("unexpected Megatron checkpoint reader")
+    wrapped = hook + "        with resume_cpu_adam(self.checkpoint_mananager, local_path):\n"
+    source = source.replace(old, wrapped + "".join("    " + line for line in old.splitlines(True)))
+    compile(source, "<PI checkpoint reader>", "exec")
+    return source
+
+
 def validation_rows(fields, truths):
     """Record PI diagnostics alongside validation answers, outside the reward path."""
     rows = []
@@ -247,6 +263,8 @@ def main():
     source = selection_source(source, args.change_pp, args.keep_changes)
     engine = args.trainer.parents[2] / "workers/engine/megatron/transformer_impl.py"
     writer = selection_engine(engine.read_text(encoding="utf-8"))
+    if args.resume_from and os.environ.get("PI_SINGLE_HOST") == "1":
+        writer = resume_engine(writer)
     base = args.trainer.parents[2] / "trainer/ppo/ray_trainer.py"
     aggregation = synchronous_validation_source(validation_source(base.read_text(encoding="utf-8")))
     prepare_inputs(args.bundle, args.out)
