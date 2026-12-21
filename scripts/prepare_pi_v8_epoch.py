@@ -132,6 +132,45 @@ def resume_engine(source):
     return source
 
 
+def tiled_actor_sources(engine, forward):
+    """Delay the last pipeline stage's FP32 upcast until after slicing by token."""
+    marker = "# PI_V8_TILED_LOG_PROBS"
+    scale = "        logits.div_(temperature.unsqueeze(dim=-1).to(logits.dtype))\n"
+    processor = "            response_attention_mask = None\n            if attention_mask is not None and not loss_mask.is_nested:\n"
+    bshd = "        output_orig = model(\n            input_ids=input_ids_bshd,\n"
+    pieces = [
+        (scale, f"""        {marker}
+        if data_format == "bshd" and not (
+            calculate_entropy or calculate_sum_pi_squared or distillation_use_topk or distillation_only
+        ):
+            from llin_verl.pi_v8_logprobs import actor_log_probs
+            return {{"log_probs": actor_log_probs(logits, label, temperature, vocab_parallel_log_probs_from_logits)}}
+"""),
+        (processor, """            logits_processor.pi_bf16_output = not (
+                calculate_entropy or calculate_sum_pi_squared or distillation_use_topk or distillation_only
+            )
+"""),
+        (bshd, f"""        {marker}
+        if post_process and getattr(logits_processor, "pi_bf16_output", False):
+            model_kwargs["fp32_output"] = False
+"""),
+    ]
+    def insert(source, changes):
+        applied = marker in source
+        for anchor, hook in changes:
+            if source.count(anchor) != 1:
+                raise RuntimeError("unexpected PI actor log-probability path")
+            if applied:
+                if source.count(hook + anchor) != 1:
+                    raise RuntimeError("incomplete PI actor log-probability patch")
+            else:
+                source = source.replace(anchor, hook + anchor)
+        compile(source, "<PI tiled actor>", "exec")
+        return source
+
+    return insert(engine, pieces[:2]), insert(forward, pieces[2:])
+
+
 def validation_rows(fields, truths):
     """Record PI diagnostics alongside validation answers, outside the reward path."""
     rows = []
@@ -265,6 +304,10 @@ def main():
     writer = selection_engine(engine.read_text(encoding="utf-8"))
     if args.resume_from and os.environ.get("PI_SINGLE_HOST") == "1":
         writer = resume_engine(writer)
+    if os.environ.get("PI_SINGLE_HOST") == "1":
+        forward = args.trainer.parents[2] / "models/mcore/model_forward.py"
+        writer, model_forward = tiled_actor_sources(writer, forward.read_text(encoding="utf-8"))
+        forward.write_text(model_forward, encoding="utf-8")
     base = args.trainer.parents[2] / "trainer/ppo/ray_trainer.py"
     aggregation = synchronous_validation_source(validation_source(base.read_text(encoding="utf-8")))
     prepare_inputs(args.bundle, args.out)
