@@ -1,23 +1,43 @@
 #!/usr/bin/env bash
-# No arguments run the pilot. --plan COUNT [--full] only renders the final arguments.
+# No arguments run the pilot. --plan COUNT [--full|--reward-probe] only renders arguments.
 set -eo pipefail
 export PI_V8_PLAN_ONLY=0
 if [[ "${1:-}" == --plan ]]; then
-  [[ $# -ge 2 ]] || { echo "usage: --plan 12|16 [--full]" >&2; exit 2; }
+  [[ $# -ge 2 ]] || { echo "usage: --plan 12|16 [--full|--reward-probe]" >&2; exit 2; }
   export PI_V8_PLAN_ONLY=1 RUN_NAME=pi-v8-plan
   chips="$2"
   shift 2
 fi
+export PI_V8_REWARD_PROBE=0
 case "$#:${1:-}" in
   0:) export PI_V8_FULL_EPOCH=0 TOTAL_TRAINING_STEPS=8 SAVE_FREQ=8 ;;
   1:--full) export PI_V8_FULL_EPOCH=1 TOTAL_TRAINING_STEPS=200 SAVE_FREQ="${SAVE_FREQ:-200}" ;;
-  *) echo "usage: $0 [--plan 12|16] [--full]" >&2; exit 2 ;;
+  1:--reward-probe)
+    export PI_V8_FULL_EPOCH=1 PI_V8_REWARD_PROBE=1 TOTAL_TRAINING_STEPS="${PI_V8_PROBE_BATCHES:-2}" SAVE_FREQ=-1
+    [[ "$TOTAL_TRAINING_STEPS" == [12] ]] || { echo "Probe requires 1 or 2 batches" >&2; exit 2; }
+    export PI_V8_EFFICIENCY="${PI_V8_EFFICIENCY:-on}"
+    [[ -z "${PI_V8_RESUME_FROM:-}" ]] || { echo "Probe requires a fresh Step 15 start" >&2; exit 2; }
+    ;;
+  *) echo "usage: $0 [--plan 12|16] [--full|--reward-probe]" >&2; exit 2 ;;
 esac
+case "${PI_V8_EFFICIENCY:-off}/$PI_V8_FULL_EPOCH" in
+  off/*|audit/1|on/1) ;;
+  *) echo "PI_V8_EFFICIENCY=off|audit|on, requires --full or --reward-probe" >&2; exit 2 ;;
+esac
+echo "PI v8 efficiency=${PI_V8_EFFICIENCY:-off} probe=$PI_V8_REWARD_PROBE"
 : "${RUN_NAME:?Supply a new run name}"
 if [[ "$PI_V8_PLAN_ONLY" == 0 ]]; then
   cd /work
   [[ -s /model/model.safetensors.index.json && -s /bundle/train.parquet && -d /out ]]
   [[ ! -e /out/checkpoints && ! -e /out/rollouts ]]
+  if [[ "$PI_V8_FULL_EPOCH" == 1 ]]; then
+    # A rendered Hydra override alone does not prove the worker dataclass accepts it.
+    python3 scripts/patch_verl_force_final_config.py --target /source/verl/workers/config/rollout.py
+    grep -q 'pi_v8_generation_budget: int' /source/verl/workers/config/rollout.py || {
+      echo "Update patch_verl_force_final_config.py before enabling the PI budget" >&2
+      exit 2
+    }
+  fi
   # Both workers initialize from this read-only HF export. Only the actor resumes.
   python3 scripts/check_pi_v8_step15.py /model
   chips="$(python3 -c 'import torch, torch_npu; print(torch.npu.device_count())')"
@@ -94,6 +114,7 @@ exec bash "$PROJECT_ROOT/scripts/run_pi_v8_grpo.sh" \
  actor_rollout_ref.actor.kl_loss_type=low_var_kl \
  actor_rollout_ref.ref.megatron.forward_only=True \
  actor_rollout_ref.ref.megatron.use_dist_checkpointing=False \
+ ++actor_rollout_ref.ref.megatron.override_transformer_config.use_flash_attn=True \
  +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_params=False \
  +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_grads=False \
  actor_rollout_ref.actor.optim.override_optimizer_config.overlap_cpu_optimizer_d2h_h2d=False \

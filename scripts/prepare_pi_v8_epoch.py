@@ -310,11 +310,21 @@ def main():
     args = parser.parse_args()
     if args.resume_from:
         check_resume(args.resume_from)
-    check_selection_storage(args.out.parent, args.keep_changes)
+    probe = os.environ.get("PI_V8_REWARD_PROBE") == "1"
+    if probe:
+        require(not args.resume_from and os.environ["TOTAL_TRAINING_STEPS"] in ("1", "2")
+                and os.environ["SAVE_FREQ"] == "-1", "probe must be bounded and checkpoint-free")
+    else:
+        check_selection_storage(args.out.parent, args.keep_changes)
     patch_trainer(args.trainer)
     patch_rollouter(args.trainer.with_name("fully_async_rollouter.py"))
     source = scheduled_source(args.trainer.read_text(encoding="utf-8"))
     source = selection_source(source, args.change_pp, args.keep_changes)
+    if probe:
+        start = source.index("        from llin_verl.pi_v8_checkpoints import after_validation\n")
+        stop = source.index("    async def _trainer_side_validate(self):", start)
+        source = source[:start] + source[stop:]
+        compile(source, "<PI v8 probe>", "exec")
     engine = args.trainer.parents[2] / "workers/engine/megatron/transformer_impl.py"
     writer = selection_engine(engine.read_text(encoding="utf-8"))
     if args.resume_from and os.environ.get("PI_SINGLE_HOST") == "1":
@@ -329,7 +339,11 @@ def main():
     args.trainer.write_text(source, encoding="utf-8")
     engine.write_text(writer, encoding="utf-8")
     base.write_text(aggregation, encoding="utf-8")
-    print("PI v8 guided train=800 validation=200, validate initial, periodic and final policy")
+    if probe:
+        print(f"PI v8 reward probe, {4 * int(os.environ['TOTAL_TRAINING_STEPS'])} training prompts, "
+              "8 validation prompts, no checkpoints")
+    else:
+        print("PI v8 guided train=800 validation=200, validate initial, periodic and final policy")
 
 
 if __name__ == "__main__":

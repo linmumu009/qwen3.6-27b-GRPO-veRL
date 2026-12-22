@@ -206,6 +206,7 @@ class PiAgentLoop(ToolAgentLoop):
         budget = _BUDGET.get()
         if budget is not None:
             budget.annotate(output)
+            output.extra_fields.setdefault("pi_v8_repeated_reads", 0)
         output.extra_fields.pop("pi_raw_finish", None)
         output.extra_fields.pop("pi_interrupted", None)
         # A completed no-tool trajectory is an observed model choice, not a
@@ -361,6 +362,8 @@ class PiAgentLoop(ToolAgentLoop):
 
     async def _handle_processing_tools_state(self, agent_data: AgentData) -> AgentState:
         tool_calls = min(len(agent_data.tool_calls), self.max_parallel_calls)
+        calls = list(agent_data.tool_calls[:tool_calls]) if _BUDGET.get() is not None else []
+        turn = agent_data.assistant_turns
         started = time.monotonic()
         try:
             state = await super()._handle_processing_tools_state(agent_data)
@@ -370,6 +373,11 @@ class PiAgentLoop(ToolAgentLoop):
                 tool_calls,
             )
             self._capture_telemetry(agent_data)
+        if calls:
+            from llin_verl.pi_v8_efficiency import repeated_reads
+            info = agent_data.extra_fields
+            events = [e for e in info.get("pi_tool_events", []) if e.get("assistant_turn_index") == turn]
+            info["pi_v8_repeated_reads"] = info.get("pi_v8_repeated_reads", 0) + repeated_reads(calls, events, turn)
         if state != AgentState.GENERATING or getattr(agent_data, "_llin_force_final_active", False):
             return state
 

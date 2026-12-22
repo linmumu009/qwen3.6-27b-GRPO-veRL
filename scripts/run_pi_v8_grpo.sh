@@ -42,7 +42,11 @@ val_file="${BUNDLE}/validation.parquet"
 validation=(trainer.val_before_train=false trainer.test_freq=-1)
 resume=(trainer.resume_mode=disable)
 if [[ "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
-  [[ "$TOTAL_TRAINING_STEPS" == 200 ]] || { echo "Full v8 run requires 200 batches" >&2; exit 2; }
+  if [[ "${PI_V8_REWARD_PROBE:-0}" == 1 ]]; then
+    [[ "$TOTAL_TRAINING_STEPS" == [12] && "$SAVE_FREQ" == -1 && -z "${PI_V8_RESUME_FROM:-}" ]]
+  else
+    [[ "$TOTAL_TRAINING_STEPS" == 200 ]] || { echo "Full v8 run requires 200 batches" >&2; exit 2; }
+  fi
   resume_check=()
   if [[ -n "${PI_V8_RESUME_FROM:-}" ]]; then
     PI_V8_RESUME_FROM="${PI_V8_RESUME_FROM%/}"
@@ -64,6 +68,9 @@ if [[ "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
     actor_rollout_ref.rollout.val_kwargs.n=1 actor_rollout_ref.rollout.val_kwargs.do_sample=true
     actor_rollout_ref.rollout.val_kwargs.temperature="$temperature"
     actor_rollout_ref.rollout.val_kwargs.top_p=0.95 actor_rollout_ref.rollout.val_kwargs.top_k=-1)
+  if [[ "${PI_V8_REWARD_PROBE:-0}" == 1 ]]; then
+    validation+=(data.val_max_samples=8 data.val_batch_size=8)
+  fi
 fi
 export TOTAL_ROLLOUT_GROUPS="$((TOTAL_TRAINING_STEPS * GROUPS_PER_STEP))"
 export MAX_ASSISTANT_TURNS="${MAX_ASSISTANT_TURNS:-13}" MAX_USER_TURNS="${MAX_USER_TURNS:-12}"

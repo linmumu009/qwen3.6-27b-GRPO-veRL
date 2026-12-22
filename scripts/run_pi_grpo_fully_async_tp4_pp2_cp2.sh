@@ -184,7 +184,8 @@ python3 "${PROJECT_ROOT}/scripts/patch_verl_fully_async_observability.py" \
 if [[ "${PI_SINGLE_HOST:-0}" == 1 && "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
   python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_timeout_trace.py" \
     --root "${VERL_ROOT}/verl" --directory "${OUTPUT_DIR}/validation_diagnostics"
-  python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_generation_budget.py" --root "${VERL_ROOT}/verl"
+  python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_generation_budget.py" --root "${VERL_ROOT}/verl" \
+    --efficiency "${PI_V8_EFFICIENCY:-off}"
 fi
 if (( shared )); then
   python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_shared.py" \

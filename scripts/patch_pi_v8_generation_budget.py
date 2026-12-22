@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+from textwrap import indent
 
 
 SERVER = "workers/rollout/vllm_rollout/vllm_async_server.py"
@@ -53,12 +54,46 @@ def patched(name, source):
     return source
 
 
-def install(root):
+def reward_source(text, mode):
+    """Wrap the stock advantage call, retaining strict scores for the unmodified gate."""
+    begin = "            # PI_V8_EFFICIENCY_BEGIN\n"
+    end = "            # PI_V8_EFFICIENCY_END\n"
+    anchor = "            batch = compute_advantage(\n"
+    if mode not in ("off", "audit", "on"):
+        raise ValueError("invalid PI efficiency mode")
+    if begin in text:
+        if text.count(begin) != 1 or text.count(end) != 1:
+            raise RuntimeError("partial PI efficiency patch")
+        left, rest = text.split(begin)
+        body, right = rest.split(end)
+        original = body[body.index("    " + anchor):]
+        text = left + "".join(line[4:] for line in original.splitlines(True)) + right
+    if mode == "off":
+        return text
+    gate = "            # LLIN_STRICT_CORRECTNESS_GROUP_GATE: the scalar reward"
+    if text.count(anchor) != 1 or text.count(gate) != 1:
+        raise RuntimeError("expected one PI advantage and group gate")
+    start, stop = text.index(anchor), text.index(gate)
+    original = text[start:stop]
+    if not original.endswith("            )\n"):
+        raise RuntimeError("unexpected PI advantage call")
+    header = """            from llin_verl.pi_v8_efficiency import training_scores
+            with training_scores(batch, int(getattr(self, "current_param_version", self.global_steps - 1)),
+                                 metrics, self.reward_extra_infos_dict, apply=APPLY):
+""".replace("APPLY", str(mode == "on"))
+    text = text[:start] + begin + header + indent(original, "    ") + end + text[stop:]
+    compile(text, TRAINER, "exec")
+    return text
+
+
+def install(root, efficiency="off"):
     updates = {}
     for name in (SERVER, CLIENT, TOOL, TRAINER):
         path = root / name
         text = path.read_text(encoding="utf-8")
         new = patched(name, text)
+        if name == TRAINER:
+            new = reward_source(new, efficiency)
         if new != text:
             updates[path] = new
     for path, text in updates.items():
@@ -68,4 +103,6 @@ def install(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    install(parser.parse_args().root)
+    parser.add_argument("--efficiency", choices=("off", "audit", "on"), default="off")
+    args = parser.parse_args()
+    install(args.root, args.efficiency)

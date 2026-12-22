@@ -60,6 +60,7 @@ def check_reference(c):
     ref = "actor_rollout_ref.ref.megatron."
     assert c[ref+"forward_only"] == c[ref+"param_offload"] == "True"
     assert c[ref+"use_dist_checkpointing"] == "False"
+    assert c[ref+"override_transformer_config.use_flash_attn"] == "True"
     for key in ["tensor_model_parallel_size", "pipeline_model_parallel_size", "context_parallel_size", "dtype"]:
         assert c[ref+key] == c["actor_rollout_ref.actor.megatron."+key]
 
