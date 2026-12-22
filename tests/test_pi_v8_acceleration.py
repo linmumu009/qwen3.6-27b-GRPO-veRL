@@ -48,6 +48,22 @@ def plan(*args, ok=True, **extra):
         return dict(arg.lstrip("+").split("=", 1) for arg in lines[i + 1:])
 
 
+def check_reference(c):
+    assert c["actor_rollout_ref.model.path"] == "/model"
+    assert c["actor_rollout_ref.model.lora_rank"] == "0"
+    assert c["actor_rollout_ref.actor.use_kl_loss"] == "True"
+    assert c["actor_rollout_ref.actor.kl_loss_type"] == "low_var_kl"
+    assert c["actor_rollout_ref.actor.kl_loss_coef"] == "0.001"
+    assert c["algorithm.use_kl_in_reward"] == "False"
+    assert c["reward.custom_reward_function.name"] == "compute_score"
+    assert c["actor_rollout_ref.ref.log_prob_micro_batch_size_per_gpu"] == "1"
+    ref = "actor_rollout_ref.ref.megatron."
+    assert c[ref+"forward_only"] == c[ref+"param_offload"] == "True"
+    assert c[ref+"use_dist_checkpointing"] == "False"
+    for key in ["tensor_model_parallel_size", "pipeline_model_parallel_size", "context_parallel_size", "dtype"]:
+        assert c[ref+key] == c["actor_rollout_ref.actor.megatron."+key]
+
+
 @pytest.mark.parametrize("layout,count,train,dp,cp,val", [
     ("auto", 12, 8, 1, 1, 16), ("split12", 12, 8, 1, 1, 16),
     ("auto", 16, 8, 2, 1, 32), ("split16", 16, 8, 2, 1, 32),
@@ -56,6 +72,7 @@ def plan(*args, ok=True, **extra):
 def test_real_launch_overrides(layout, count, train, dp, cp, val):
     c = plan(str(count), "--full", PI_V8_LAYOUT=layout, PREWARM_GROUPS="8",
              STALENESS_THRESHOLD="1", OVERSAMPLE_CANDIDATES="6", ROLLOUT_NNODES="2")
+    check_reference(c)
     shared = layout == "shared16"
     actor = "actor_rollout_ref.actor.megatron."
     roll = "actor_rollout_ref.rollout."
@@ -87,7 +104,9 @@ def test_preserve_control_and_pilot():
     c = plan("16", "--full", PI_V8_VAL_BATCH_SIZE="16", PI_V8_RESUME_FROM="/resume/global_step_130")
     assert c["data.val_batch_size"] == "16"
     assert c["trainer.resume_from_path"] == "/resume/global_step_130"
+    check_reference(c)
     pilot = plan("16")
+    check_reference(pilot)
     assert pilot["trainer.total_training_steps"] == "8"
     assert pilot["async_training.oversample_candidates"] == "12"
     control = plan("16", "--full", PI_V8_CANDIDATES="8")

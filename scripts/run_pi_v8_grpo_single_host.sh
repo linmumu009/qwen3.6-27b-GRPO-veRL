@@ -18,6 +18,8 @@ if [[ "$PI_V8_PLAN_ONLY" == 0 ]]; then
   cd /work
   [[ -s /model/model.safetensors.index.json && -s /bundle/train.parquet && -d /out ]]
   [[ ! -e /out/checkpoints && ! -e /out/rollouts ]]
+  # Both workers initialize from this read-only HF export. Only the actor resumes.
+  python3 scripts/check_pi_v8_step15.py /model
   chips="$(python3 -c 'import torch, torch_npu; print(torch.npu.device_count())')"
 fi
 umask 077
@@ -85,7 +87,13 @@ else
    --resources='{"llin_trainer":1,"llin_rollout":1}' --object-store-memory=34359738368 --include-dashboard=false --disable-usage-stats
   python3 -c 'import ray,sys;ray.init(address="auto"); r=ray.cluster_resources();print(r);assert r.get("NPU")==int(sys.argv[1]) and len([n for n in ray.nodes() if n["Alive"]])==1' "$chips"
 fi
+echo "PI v8 KL reference=SFT-step15 path=/model forward_only=True param_offload=True loss=low_var_kl coef=0.001"
 exec bash "$PROJECT_ROOT/scripts/run_pi_v8_grpo.sh" \
+ actor_rollout_ref.actor.use_kl_loss=True \
+ actor_rollout_ref.actor.kl_loss_coef=0.001 \
+ actor_rollout_ref.actor.kl_loss_type=low_var_kl \
+ actor_rollout_ref.ref.megatron.forward_only=True \
+ actor_rollout_ref.ref.megatron.use_dist_checkpointing=False \
  +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_params=False \
  +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_grads=False \
  actor_rollout_ref.actor.optim.override_optimizer_config.overlap_cpu_optimizer_d2h_h2d=False \
