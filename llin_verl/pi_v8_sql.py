@@ -212,6 +212,140 @@ def output_matches(preview, expected):
     return actual in (expected, expected + "\n\ncan not use command: npu-smi info")
 
 
+# Only literal, quoted one-statement invocations. A separator inside SQL is
+# data. Do not tokenize arbitrary shell, expand substitutions or run commands.
+_SQLITE_PART = re.compile(
+    r"""sqlite3[ \t]+(?P<flags>(?:-(?:readonly|json|header|csv)[ \t]+)*)"""
+    r"""(?:\./|/workspace/)?logistics\.sqlite[ \t]+"""
+    r"""(?P<arg>"[^"\\$\x60]*"|'[^']*')(?:[ \t]+2(?:>/dev/null|>&1))?""")
+_JOIN = re.compile(r"[ \t]*(?:&&|;|\r?\n)\s*")
+_PIPE = re.compile(r"""[ \t]*\|[ \t]*python3[ \t]+-c[ \t]+(?:"([^"\\$\x60]*)"|'([^']*)')""")
+_SORTED_HOURS = re.compile(
+    r"SELECT\s+(?P<cols>\w+(?:\s*,\s*\w+)*)\s+FROM\s+(?P<table>fact_\w+)\s+"
+    r"WHERE\s+duration_hours\s+IS\s+NOT\s+NULL\s+ORDER\s+BY\s+duration_hours(?:\s+ASC)?\s*;?",
+    re.I)
+
+
+def _percentile_print(script, p):
+    """Recognize one fixed JSON -> nearest-rank print. Never evaluate the AST."""
+    import ast
+
+    if len(script) > 1024:
+        return None
+    try:
+        body = ast.parse(script.strip()).body
+        if len(body) != 6 or not isinstance(body[0], ast.Import) or not isinstance(body[-1], ast.Expr):
+            return None
+        modules = body[0].names
+        if (len(modules) != 3 or {m.name for m in modules} != {"math", "sys", "json"}
+                or any(m.asname for m in modules)):
+            return None
+        if not all(isinstance(a, ast.Assign) and len(a.targets) == 1 and isinstance(a.targets[0], ast.Name)
+                   for a in body[1:-1]):
+            return None
+        names = [a.targets[0].id for a in body[1:-1]]
+        if len(set(names)) != 4 or set(names) & {"json", "sys", "math", "len", "print"}:
+            return None
+        data, size, rank, value = names
+        load, count, position, lookup = (ast.unparse(a.value) for a in body[1:-1])
+        if (load != "json.load(sys.stdin)" or count != f"len({data})"
+                or position not in (f"math.ceil({size} * {p / 100})", f"math.ceil({p / 100} * {size})")
+                or lookup != f"{data}[{rank} - 1]['duration_hours']"):
+            return None
+        call = body[-1].value
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "print"
+                and len(call.args) == 1 and not call.keywords and isinstance(call.args[0], ast.JoinedStr)):
+            return None
+        pieces, fields = [], []
+        for part in call.args[0].values:
+            if isinstance(part, ast.Constant) and re.fullmatch(r"[\w :：.,，%()=-]+", part.value):
+                pieces.append(part.value)
+            elif (isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)
+                  and part.conversion == -1 and part.format_spec is None):
+                fields.append(part.value.id)
+                pieces.append(len(fields) - 1)
+            else:
+                return None
+        return pieces if fields == [size, rank, value] else None
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+
+
+def _percentile_query(conn, sql, script, percentiles):
+    source = _SORTED_HOURS.fullmatch(sql)
+    if not source or source["table"].lower() not in percentiles:
+        raise ValueError("unrecognized percentile source")
+    table = source["table"].lower()
+    columns = re.split(r"\s*,\s*", source["cols"])
+    if (columns.count("duration_hours") != 1 or len(set(columns)) != len(columns)
+            or not set(columns) <= set(FIELDS.split(",")) | {"waybill_no", "remark", table[5:] + "_id"}):
+        raise ValueError("unrecognized projection")
+    _, _, p = percentiles[table]
+    pieces = _percentile_print(script, p)
+    if not pieces:
+        raise ValueError("unsupported transformation")
+    # Recompute the model's dynamic offset inside every challenge database.
+    # Materialize only the count and the one selected value, never a raw dump.
+    source_sql = sql.removesuffix(";")
+    count = f"SELECT COUNT(*) FROM ({source_sql})"
+    size = query(conn, count)[1][0][0]
+    rank = math.ceil(size * (p / 100))
+    offset = f"CAST(CEIL(({count}) * {p / 100}) AS INTEGER) - 1"
+    bound = f"SELECT duration_hours FROM ({source_sql} LIMIT 1 OFFSET ({offset}))"
+    _, rows = query(conn, bound)
+    if not rows or not size:
+        raise ValueError("empty percentile")
+    values = (size, rank, rows[0][0])
+    shown = "".join(str(values[x]) if type(x) is int else x for x in pieces)
+    return [(bound, rows)], shown
+
+
+def _batch_output(conn, command, percentiles):
+    """All segments must succeed and their combined stdout must be observed."""
+    text = command.strip()
+    if len(text) > 32000:
+        raise ValueError("oversized command")
+    pos, queries, outputs = 0, [], []
+    while len(queries) < 4:
+        part = _SQLITE_PART.match(text, pos)
+        if not part:
+            break
+        flags = set(part["flags"].split())
+        sql = part["arg"][1:-1].strip()
+        pipe = _PIPE.fullmatch(text, part.end())
+        if pipe and not queries and flags == {"-json"} and percentiles:
+            return _percentile_query(conn, sql, pipe[1] or pipe[2] or "", percentiles)
+        names, rows = query(conn, sql)
+        if not rows or len(rows) + sum(len(r) for _, r in queries) > 201:
+            raise ValueError("not a bounded nonempty summary")
+        queries.append((sql, rows))
+        outputs.append(displayed(names, rows, flags, "," if "-csv" in flags else "|"))
+        if part.end() == len(text):
+            return queries, "\n".join(outputs)
+        join = _JOIN.match(text, part.end())
+        if not join:
+            break
+        pos = join.end()
+    raise ValueError("unsupported command sequence")
+
+
+def _observed_queries(conn, cmd, preview, named, percentiles):
+    call = sqlite_call(cmd)
+    if call is not None:
+        sql, flags, sep = call
+        if not re.match(r"(?i)^(SELECT|WITH)\b", sql):
+            return [], ""
+        names, rows = query(conn, sql)
+        queries, shown = [(sql, rows)], displayed(names, rows, flags, sep)
+    elif not re.search(r"(?i)\bsqlite3\b", cmd):
+        return [], ""
+    elif named:
+        queries, shown = _batch_output(conn, cmd, percentiles)
+    else:
+        return [], "unsupported_sql"
+    return (queries, "") if output_matches(preview, shown) else ([], "unverified_output")
+
+
 def ranking_rule(sql):
     # Check the actual ordering expression, not commas in function arguments, strings or comments.
     source = re.sub(r"'(?:''|[^'])*'|--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S)
@@ -281,6 +415,25 @@ def _ordered_days(sql, days):
             return None
         starts.append(days.index(stamp[1]))
     return tuple(starts) if sorted(starts) == [0, 1] else None
+
+
+def _daily_table_hits(sql, rows, goal, expected, parts):
+    """An exhaustive calendar-ordered table is not a top-1 ranking query."""
+    if (goal["op"] != "top_day" or len(rows) != len(parts) or len(rows) < 2
+            or any(len(row) != 2 for row in rows)
+            or re.search(r"\b(?:LIMIT|OFFSET|UNION|INTERSECT|EXCEPT|ROUND|PRINTF|TRUNC|FORMAT)\b|--|/\*", sql, re.I)
+            or not re.fullmatch(
+                r"SELECT\s+DATE\s*\([^()]+\)\s+(?:AS\s+)?(\w+)\s*,\s*"
+                r"(?:MAX|MIN|SUM|AVG|COUNT)\s*\([^)]+\)(?:\s+(?:AS\s+)?\w+)?\s+FROM\b"
+                r".+?\bGROUP\s+BY\b.+?\bORDER\s+BY\s+\1(?:\s+ASC)?\s*;?\s*", sql, re.I | re.S)):
+        return set()
+    start = date.fromisoformat(goal["days"][0])
+    if not all(day == (start + timedelta(days=i)).isoformat() and equal(value, parts[i], exact=True)
+               for i, (day, value) in enumerate(rows)):
+        return set()
+    # max returns the first occurrence. Check the explicit priority on ties
+    # in each world as well as every date and unrounded metric above.
+    return {("grouped", "chronological", 0)} if max(rows, key=lambda r: r[1])[0] == expected[0] else set()
 
 
 def _matches(rows, goal, expected, parts, *, grouped=False, sql="", named=False):
@@ -594,50 +747,47 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=
                 continue
             cmd = event["arguments"].get("command", "")
             try:
-                call = sqlite_call(cmd)
-                if call is None:
-                    if re.search(r"(?i)\bsqlite3\b", cmd):
-                        error = "unsupported_sql"
+                queries, problem = _observed_queries(conn, cmd, event["response_preview"], named, percentiles)
+                if problem:
+                    error = problem
                     continue
-                sql, flags, sep = call
-                if not re.match(r"(?i)^(SELECT|WITH)\b", sql):
-                    continue
-                names, rows = query(conn, sql)
-                if not output_matches(event["response_preview"], displayed(names, rows, flags, sep)):
-                    error = "unverified_output"
-                    continue
-                turn = event.get("assistant_turn_index", 0)
-                if (not percentiles and turn and len(rows) == 1 and re.search(r"\bCOUNT\s*\(", sql, re.I)
-                        and goal["op"] == "stats"):
-                    for j, cell in enumerate(rows[0]):
-                        if type(cell) is int and cell > 0:
-                            counts.append((turn, sql, j, cell))
-                ordered = re.search(r"\border\s+by\b", sql, re.I)
-                if goal["op"] in RANK:
-                    if ordered or len(rows) == 1 and expected[0] in rows[0]:
-                        problem = ranking_rule(sql)
-                        if problem:
-                            error = problem
+                for sql, rows in queries:
+                    turn = event.get("assistant_turn_index", 0)
+                    if (not percentiles and turn and len(rows) == 1 and re.search(r"\bCOUNT\s*\(", sql, re.I)
+                            and goal["op"] == "stats"):
+                        for j, cell in enumerate(rows[0]):
+                            if type(cell) is int and cell > 0:
+                                counts.append((turn, sql, j, cell))
+                    ordered = re.search(r"\border\s+by\b", sql, re.I)
+                    if goal["op"] in RANK:
+                        if ordered or len(rows) == 1 and expected[0] in rows[0]:
+                            problem = ranking_rule(sql)
+                            if problem:
+                                daily = _daily_table_hits(sql, rows, goal, expected, parts) if named else set()
+                                if daily:
+                                    candidates.append((sql, daily, (), turn))
+                                else:
+                                    error = problem
+                                continue
+                    positions = _positions(sql, percentiles)
+                    if positions:
+                        if _position_sql(sql, positions, real) != sql:
+                            error = "wrong_query_result"
                             continue
-                positions = _positions(sql, percentiles)
-                if positions:
-                    if _position_sql(sql, positions, real) != sql:
+                        hits = _position_hits(positions, rows, expected)
+                    else:
+                        hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta",
+                                        sql=sql, named=named)
+                    if not hits:
                         error = "wrong_query_result"
+                    if percentiles and not positions:
+                        hits.update(_observed_sizes(sql, rows, percentiles, real))
+                    if not hits:
                         continue
-                    hits = _position_hits(positions, rows, expected)
-                else:
-                    hits = _matches(rows, goal, expected, parts, grouped=not ordered or goal["op"] == "delta",
-                                    sql=sql, named=named)
-                if not hits:
-                    error = "wrong_query_result"
-                if percentiles and not positions:
-                    hits.update(_observed_sizes(sql, rows, percentiles, real))
-                if not hits:
-                    continue
-                binding = positions if percentiles else _counted_offset(sql, goal, turn, counts)
-                if not percentiles and binding and _rebind(conn, sql, binding, real) != sql:
-                    continue
-                candidates.append((sql, hits, binding, turn))
+                    binding = positions if percentiles else _counted_offset(sql, goal, turn, counts)
+                    if not percentiles and binding and _rebind(conn, sql, binding, real) != sql:
+                        continue
+                    candidates.append((sql, hits, binding, turn))
             except (ValueError, sqlite3.Error, csv.Error, OverflowError):
                 error = "unsupported_sql"
     # A count alone must not convert an unsupported lookup (UNKNOWN) to a
@@ -653,7 +803,10 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=
             restrict(conn)
             for sql, hits, binding, turn in candidates:
                 try:
-                    if percentiles and binding:
+                    if ("grouped", "chronological", 0) in hits:
+                        _, rows = query(conn, sql)
+                        common = hits & _daily_table_hits(sql, rows, goal, target, operands)
+                    elif percentiles and binding:
                         _, rows = query(conn, _position_sql(sql, binding, records))
                         common = hits & _position_hits(binding, rows, target)
                     else:
