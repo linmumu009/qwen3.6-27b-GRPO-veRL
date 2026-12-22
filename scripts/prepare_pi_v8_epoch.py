@@ -293,6 +293,10 @@ def check_resume(path):
     require(path.is_absolute() and step.isdecimal() and path.name == f"global_step_{int(step)}",
             "use the absolute path of a resumable global_step_N folder")
     verify_checkpoint(path, int(step), full=True)
+    if os.environ.get("PI_SINGLE_HOST") == "1" and os.environ.get("PI_V8_LAYOUT"):
+        manifest = json.loads((path / "actor/ckpt_contents.json").read_text(encoding="utf-8"))
+        require(manifest["world_size"] == int(os.environ["TRAIN_NPUS"]),
+                "PI actor world_size differs from TRAIN_NPUS. Use the original actor topology or a fresh HF start.")
 
 
 def main():

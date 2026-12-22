@@ -1,43 +1,85 @@
 #!/usr/bin/env bash
-# No arguments reproduce the pilot. Use --full for the 800/200 run.
+# No arguments run the pilot. --plan COUNT [--full] only renders the final arguments.
 set -eo pipefail
-: "${RUN_NAME:?Supply a new run name}"
+export PI_V8_PLAN_ONLY=0
+if [[ "${1:-}" == --plan ]]; then
+  [[ $# -ge 2 ]] || { echo "usage: --plan 12|16 [--full]" >&2; exit 2; }
+  export PI_V8_PLAN_ONLY=1 RUN_NAME=pi-v8-plan
+  chips="$2"
+  shift 2
+fi
 case "$#:${1:-}" in
   0:) export PI_V8_FULL_EPOCH=0 TOTAL_TRAINING_STEPS=8 SAVE_FREQ=8 ;;
   1:--full) export PI_V8_FULL_EPOCH=1 TOTAL_TRAINING_STEPS=200 SAVE_FREQ="${SAVE_FREQ:-200}" ;;
-  *) echo "usage: $0 [--full]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--plan 12|16] [--full]" >&2; exit 2 ;;
 esac
-cd /work
-[[ -s /model/model.safetensors.index.json && -s /bundle/train.parquet && -d /out ]]
-[[ ! -e /out/checkpoints && ! -e /out/rollouts ]]
+: "${RUN_NAME:?Supply a new run name}"
+if [[ "$PI_V8_PLAN_ONLY" == 0 ]]; then
+  cd /work
+  [[ -s /model/model.safetensors.index.json && -s /bundle/train.parquet && -d /out ]]
+  [[ ! -e /out/checkpoints && ! -e /out/rollouts ]]
+  chips="$(python3 -c 'import torch, torch_npu; print(torch.npu.device_count())')"
+fi
 umask 077
 export PROJECT_ROOT=/work VERL_ROOT=/source BUNDLE=/bundle MODEL_PATH=/model MEGATRON_BRIDGE_ROOT=/bridge OUTPUT_DIR=/out
 export PYTHONPATH="/source:/work:/work/runtime:/bridge:/vllm:$PYTHONPATH"
 export HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_WORKER_MULTIPROC_METHOD=spawn
 export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 HYDRA_FULL_ERROR=1
 export PI_SINGLE_HOST=1 PI_V8_REWARD_MODE=strict PI_V8_TEMPERATURE=0.6
-export TRAIN_NPUS=8 TRAIN_TP=4 TRAIN_PP=2 TRAIN_CP=1 ROLLOUT_NPUS=4 ROLLOUT_TP=4
+layout="${PI_V8_LAYOUT:-auto}"
+if [[ "$layout" == auto ]]; then layout="split$chips"; fi
+export TRAIN_NPUS=8 TRAIN_TP=4 TRAIN_PP=2 TRAIN_CP=1 ROLLOUT_TP="${PI_V8_ROLLOUT_TP:-4}" ROLLOUT_NNODES=1
+export PI_V8_LAYOUT="$layout" PREWARM_GROUPS=0
+# Let the runner size a full, worst-case group window from the token budget.
+unset MAX_QUEUE_TOKENS
+export ROLLOUT_MAX_SEQS=16 CONCURRENT_SAMPLES_PER_REPLICA=16 ROLLOUT_GPU_MEMORY_UTILIZATION=0.60
+case "$layout/$chips" in
+  split12/12) export ROLLOUT_NPUS=4 ;;
+  split16/16) export ROLLOUT_NPUS=8 ;;
+  shared16/16)
+    # One training pool, zero standalone nodes. veRL reuses the actor workers.
+    export TRAIN_NPUS=16 TRAIN_CP=2 ROLLOUT_NPUS=16 ROLLOUT_NNODES=0
+    export ROLLOUT_GPU_MEMORY_UTILIZATION=0.45
+    ;;
+  *) echo "Invalid PI_V8_LAYOUT=$layout for $chips visible NPUs (expected split12/12, split16/16 or shared16/16)" >&2; exit 2 ;;
+esac
+case "$chips/$ROLLOUT_TP" in
+  12/4|16/4|16/8) ;;
+  *) echo "Unsupported PI_V8_ROLLOUT_TP for $chips NPUs" >&2; exit 2 ;;
+esac
+if [[ -n "${PI_V8_RESUME_FROM:-}" && "$PI_V8_FULL_EPOCH" != 1 ]]; then
+  echo "Resuming a PI v8 checkpoint requires --full" >&2; exit 2
+fi
+export PI_V8_VAL_BATCH_SIZE="${PI_V8_VAL_BATCH_SIZE:-$((chips == 12 ? 16 : 32))}"
+case "$chips/$PI_V8_VAL_BATCH_SIZE" in
+  12/16|16/16|16/32) ;;
+  *) echo "Invalid PI_V8_VAL_BATCH_SIZE for $chips NPUs" >&2; exit 2 ;;
+esac
+echo "PI v8 layout=$layout visible=$chips trainer=$TRAIN_NPUS standalone=$((ROLLOUT_NPUS * ROLLOUT_NNODES)) rollout_tp=$ROLLOUT_TP rollout_dp=$((ROLLOUT_NPUS / ROLLOUT_TP))"
 export LEARNING_RATE=5e-8
 export PI_AGENT_TOKENIZER_PATH=/model PI_AGENT_RUN_TAG="$RUN_NAME" PI_AGENT_SANDBOX_LOWER=/bundle/sandbox
 export ENGINE_OPTIMIZER_OFFLOAD=false
-export WEIGHT_BUCKET_MB=3072 ROLLOUT_GPU_MEMORY_UTILIZATION=0.60
+export WEIGHT_BUCKET_MB=3072
 export HCCL_EXEC_TIMEOUT=1200 HCCL_CONNECT_TIMEOUT=600 HCCL_OP_EXPANSION_MODE=AIV
 export HCCL_IF_IP=127.0.0.1 HCCL_SOCKET_IFNAME=lo GLOO_SOCKET_IFNAME=lo VLLM_HOST_IP=127.0.0.1
 export CUDA_DEVICE_MAX_CONNECTIONS=1 RAY_USAGE_STATS_ENABLED=0 RAY_DEDUP_LOGS=1
 export RAY_ADDRESS=127.0.0.1:26379
-mkdir -p /workspace/grpo_run/pi_workspaces
-export TRANSFORMERS_VERBOSITY=error
-python3 -c 'import torch,torch_npu,socket; print("usable chips",torch.npu.device_count(),socket.gethostbyname(socket.gethostname()));assert torch.npu.device_count()==12'
-python3 scripts/patch_verl_megatron_dist_checkpoint_init.py --pageable-optimizer \
-  --target /source/verl/workers/engine/megatron/transformer_impl.py
-python3 scripts/patch_verl_none_rollout_logprobs.py --agent-loop /source/verl/experimental/agent_loop/agent_loop.py --detach-utils /source/verl/experimental/fully_async_policy/detach_utils.py
-python3 scripts/patch_verl_canary_rollout_audit.py --trainer /source/verl/experimental/separation/ray_trainer.py \
-  --pre-sync-trainer /source/verl/experimental/fully_async_policy/fully_async_trainer.py
-echo "starting isolated Ray"
-env -u RAY_ADDRESS ray start --head --node-ip-address=127.0.0.1 --port=26379 --num-cpus=100 \
- --resources='{"llin_trainer":1,"llin_rollout":1}' --object-store-memory=34359738368 --include-dashboard=false --disable-usage-stats
-python3 -c 'import ray;ray.init(address="auto"); r=ray.cluster_resources();print(r);assert r.get("NPU")==12 and len([n for n in ray.nodes() if n["Alive"]])==1'
-exec bash scripts/run_pi_v8_grpo.sh \
+if [[ "$PI_V8_PLAN_ONLY" == 1 ]]; then
+  export PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+else
+  mkdir -p /workspace/grpo_run/pi_workspaces
+  export TRANSFORMERS_VERBOSITY=error
+  python3 scripts/patch_verl_megatron_dist_checkpoint_init.py --pageable-optimizer \
+    --target /source/verl/workers/engine/megatron/transformer_impl.py
+  python3 scripts/patch_verl_none_rollout_logprobs.py --agent-loop /source/verl/experimental/agent_loop/agent_loop.py --detach-utils /source/verl/experimental/fully_async_policy/detach_utils.py
+  python3 scripts/patch_verl_canary_rollout_audit.py --trainer /source/verl/experimental/separation/ray_trainer.py \
+    --pre-sync-trainer /source/verl/experimental/fully_async_policy/fully_async_trainer.py
+  echo "starting isolated Ray"
+  env -u RAY_ADDRESS ray start --head --node-ip-address=127.0.0.1 --port=26379 --num-cpus=100 \
+   --resources='{"llin_trainer":1,"llin_rollout":1}' --object-store-memory=34359738368 --include-dashboard=false --disable-usage-stats
+  python3 -c 'import ray,sys;ray.init(address="auto"); r=ray.cluster_resources();print(r);assert r.get("NPU")==int(sys.argv[1]) and len([n for n in ray.nodes() if n["Alive"]])==1' "$chips"
+fi
+exec bash "$PROJECT_ROOT/scripts/run_pi_v8_grpo.sh" \
  +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_params=False \
  +actor_rollout_ref.actor.optim.override_optimizer_config.pin_cpu_grads=False \
  actor_rollout_ref.actor.optim.override_optimizer_config.overlap_cpu_optimizer_d2h_h2d=False \

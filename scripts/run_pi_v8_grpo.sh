@@ -16,11 +16,14 @@ case "${PI_V8_REWARD_MODE:-strict}" in
 esac
 export MAX_PARALLEL_TOOL_CALLS=15 STALENESS_THRESHOLD=0
 temperature="${PI_V8_TEMPERATURE:-1.0}"
-python3 -c 'import math, sys
+plan="${PI_V8_PLAN_ONLY:-0}"
+if [[ "$plan" != 1 ]]; then
+  python3 -c 'import math, sys
 t = float(sys.argv[1])
 if not math.isfinite(t) or t <= 0:
     sys.exit("PI_V8_TEMPERATURE must be positive and finite")' "$temperature"
-python3 "${PROJECT_ROOT}/scripts/check_pi_v8_grpo.py" --bundle "${BUNDLE}"
+  python3 "${PROJECT_ROOT}/scripts/check_pi_v8_grpo.py" --bundle "${BUNDLE}"
+fi
 printf 'groups=%s samples=%s fastest_k=%s candidates=%s parallel_calls=%s reward=%s\n' \
   "$GROUPS_PER_STEP" "$RESPONSES_PER_GROUP" "$FASTEST_K" "$OVERSAMPLE_CANDIDATES" \
   "$MAX_PARALLEL_TOOL_CALLS" "$reward_fn"
@@ -28,7 +31,7 @@ if [[ "${1:-}" == "--check" ]]; then exit 0; fi
 : "${MODEL_PATH:?Set MODEL_PATH to the selected HF export}"
 : "${RUN_NAME:?Set an unused RUN_NAME}"
 : "${TOTAL_TRAINING_STEPS:?Specify the nominal step budget}"
-[[ -s "${MODEL_PATH}/model.safetensors.index.json" && -s "${MODEL_PATH}/tokenizer.json" ]]
+[[ "$plan" == 1 || ( -s "${MODEL_PATH}/model.safetensors.index.json" && -s "${MODEL_PATH}/tokenizer.json" ) ]]
 [[ "${TOTAL_TRAINING_STEPS}" =~ ^[1-9][0-9]*$ ]]
 export MODEL_PATH RUN_NAME TOTAL_TRAINING_STEPS
 export OUTPUT_DIR="${OUTPUT_DIR:-${PROJECT_ROOT}/runs/${RUN_NAME}}"
@@ -47,15 +50,17 @@ if [[ "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
     resume=(trainer.resume_mode=resume_path trainer.resume_from_path="$PI_V8_RESUME_FROM"
       trainer.del_local_ckpt_after_load=false)
   fi
-  python3 "${PROJECT_ROOT}/scripts/prepare_pi_v8_epoch.py" \
-    --bundle "$BUNDLE" --out "$OUTPUT_DIR/inputs" \
-    --change-pp "${PI_V8_CHANGE_PP:-8}" --keep-changes "${PI_V8_KEEP_CHANGES:-3}" \
-    "${resume_check[@]}" \
-    --trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
+  if [[ "$plan" != 1 ]]; then
+    python3 "${PROJECT_ROOT}/scripts/prepare_pi_v8_epoch.py" \
+      --bundle "$BUNDLE" --out "$OUTPUT_DIR/inputs" \
+      --change-pp "${PI_V8_CHANGE_PP:-8}" --keep-changes "${PI_V8_KEEP_CHANGES:-3}" \
+      "${resume_check[@]}" \
+      --trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
+  fi
   export DATA_FILE="$OUTPUT_DIR/inputs/train.parquet"
   val_file="$OUTPUT_DIR/inputs/validation.parquet"
   validation=(trainer.val_before_train=true trainer.test_freq=10
-    trainer.validation_data_dir="$OUTPUT_DIR/validation" data.val_batch_size=16 data.val_max_samples=-1
+    trainer.validation_data_dir="$OUTPUT_DIR/validation" data.val_batch_size="${PI_V8_VAL_BATCH_SIZE:-16}" data.val_max_samples=-1
     actor_rollout_ref.rollout.val_kwargs.n=1 actor_rollout_ref.rollout.val_kwargs.do_sample=true
     actor_rollout_ref.rollout.val_kwargs.temperature="$temperature"
     actor_rollout_ref.rollout.val_kwargs.top_p=0.95 actor_rollout_ref.rollout.val_kwargs.top_k=-1)
@@ -63,9 +68,11 @@ fi
 export TOTAL_ROLLOUT_GROUPS="$((TOTAL_TRAINING_STEPS * GROUPS_PER_STEP))"
 export MAX_ASSISTANT_TURNS="${MAX_ASSISTANT_TURNS:-13}" MAX_USER_TURNS="${MAX_USER_TURNS:-12}"
 export ROLLOUT_TP="${ROLLOUT_TP:-4}" SAVE_FREQ="${SAVE_FREQ:-$TOTAL_TRAINING_STEPS}"
-python3 "${PROJECT_ROOT}/scripts/patch_verl_grpo_strict_variance_gate.py" \
-  --trainer "${VERL_ROOT}/verl/experimental/separation/ray_trainer.py" \
-  --fully-async-trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
+if [[ "$plan" != 1 ]]; then
+  python3 "${PROJECT_ROOT}/scripts/patch_verl_grpo_strict_variance_gate.py" \
+    --trainer "${VERL_ROOT}/verl/experimental/separation/ray_trainer.py" \
+    --fully-async-trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
+fi
 bash "${PROJECT_ROOT}/scripts/run_pi_grpo_fully_async_tp4_pp2_cp2.sh" \
   data.val_files="$val_file" data.shuffle=true data.seed=20261214 \
   ++data.apply_chat_template_kwargs.enable_thinking=true \

@@ -18,6 +18,15 @@ ROLLOUT_TP="${ROLLOUT_TP:-8}"
 ROLLOUT_NPUS="${ROLLOUT_NPUS:-16}"
 ROLLOUT_NNODES="${ROLLOUT_NNODES:-1}"
 TOTAL_ROLLOUT_NPUS="$((ROLLOUT_NNODES * ROLLOUT_NPUS))"
+plan="${PI_V8_PLAN_ONLY:-0}"
+shared=0
+if [[ "${PI_SINGLE_HOST:-0}" == 1 && "${PI_V8_LAYOUT:-}" == shared16 ]]; then
+  [[ "$TRAIN_NPUS/$TRAIN_TP/$TRAIN_PP/$TRAIN_CP/$ROLLOUT_NNODES/$ROLLOUT_NPUS/$ROLLOUT_TP" == 16/4/2/2/0/16/[48] ]] || {
+    echo "Invalid PI shared16 topology" >&2; exit 2; }
+  shared=1
+  # The DP degree describes the active rollout pool, including borrowed devices.
+  TOTAL_ROLLOUT_NPUS="$TRAIN_NPUS"
+fi
 TOTAL_TRAINING_STEPS="${TOTAL_TRAINING_STEPS:-20}"
 GROUPS_PER_STEP="${GROUPS_PER_STEP:-4}"
 RESPONSES_PER_GROUP="${RESPONSES_PER_GROUP:-4}"
@@ -65,7 +74,7 @@ if (( TRAIN_TP * TRAIN_PP * TRAIN_CP != TRAIN_NPUS )); then
     "${TRAIN_TP}" "${TRAIN_PP}" "${TRAIN_CP}" "${TRAIN_NPUS}" >&2
   exit 2
 fi
-if (( ROLLOUT_NNODES <= 0 || ROLLOUT_NPUS <= 0 || TOTAL_ROLLOUT_NPUS % ROLLOUT_TP != 0 )); then
+if (( (shared == 0 && ROLLOUT_NNODES <= 0) || ROLLOUT_NPUS <= 0 || ROLLOUT_TP <= 0 || TOTAL_ROLLOUT_NPUS % ROLLOUT_TP != 0 )); then
   printf 'Invalid rollout topology: nodes(%s) * NPUs/node(%s) is not positive and divisible by TP(%s)\n' \
     "${ROLLOUT_NNODES}" "${ROLLOUT_NPUS}" "${ROLLOUT_TP}" >&2
   exit 2
@@ -98,7 +107,7 @@ if ! [[ "${AGENT_TIMEOUT_SECONDS}" =~ ^[0-9]+$ ]] || (( AGENT_TIMEOUT_SECONDS <=
   printf 'Invalid agent timeout seconds: %s\n' "${AGENT_TIMEOUT_SECONDS}" >&2
   exit 2
 fi
-if [[ ! -d "${MEGATRON_BRIDGE_ROOT}/megatron/bridge" ]]; then
+if [[ "$plan" != 1 && ! -d "${MEGATRON_BRIDGE_ROOT}/megatron/bridge" ]]; then
   printf 'Megatron-Bridge source not found: %s\n' "${MEGATRON_BRIDGE_ROOT}" >&2
   exit 2
 fi
@@ -114,6 +123,23 @@ export TOKENIZERS_PARALLELISM=true
 export PI_AGENT_TOKENIZER_PATH="${PI_AGENT_TOKENIZER_PATH:-${MODEL_PATH}}"
 export CUDA_DEVICE_MAX_CONNECTIONS=1
 export PI_DENSE_CORRECTNESS_WEIGHT
+
+if (( shared )); then
+  [[ "$STALENESS_THRESHOLD/$PREWARM_GROUPS" == 0/0 ]] || { echo "shared16 needs a fresh window" >&2; exit 2; }
+  set -- async_training.use_dynamic_resource_scheduling=True \
+    async_training.dynamic_schedule_deactivate_ratio=1.0 \
+    async_training.dynamic_schedule_enable_rebalance=False \
+    actor_rollout_ref.actor.megatron.param_offload=True \
+    actor_rollout_ref.rollout.free_cache_engine=True "$@"
+fi
+if [[ "${PI_SINGLE_HOST:-0}" == 1 && "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
+  set -- +actor_rollout_ref.rollout.multi_turn.pi_v8_generation_budget=4096 "$@"
+fi
+
+if [[ "$plan" == 1 ]]; then
+  # Use the exact same override list. No imports, source patching, Ray or model.
+  run_driver() { printf '%s\n' "$@"; }
+else
 
 python3 "${PROJECT_ROOT}/scripts/patch_verl_megatron_bridge_compat.py" \
   --target "${VERL_ROOT}/verl/models/mcore/bridge.py"
@@ -159,14 +185,19 @@ if [[ "${PI_SINGLE_HOST:-0}" == 1 && "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
   python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_timeout_trace.py" \
     --root "${VERL_ROOT}/verl" --directory "${OUTPUT_DIR}/validation_diagnostics"
   python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_generation_budget.py" --root "${VERL_ROOT}/verl"
-  set -- +actor_rollout_ref.rollout.multi_turn.pi_v8_generation_budget=4096 "$@"
+fi
+if (( shared )); then
+  python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_shared.py" \
+    "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
 fi
 
 cd "${VERL_ROOT}"
 
 # Activate Ray placement when starting the driver, after the source-only patches.
 export LLIN_PIN_RAY_ROLES=1
-python3 -m verl.experimental.fully_async_policy.fully_async_main \
+run_driver() { python3 -m verl.experimental.fully_async_policy.fully_async_main "$@"; }
+fi
+run_driver \
   --config-path=config \
   --config-name=fully_async_ppo_megatron_trainer.yaml \
   algorithm.adv_estimator=grpo \
