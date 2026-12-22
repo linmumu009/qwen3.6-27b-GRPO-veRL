@@ -216,6 +216,12 @@ def patch_llm_client(path: Path) -> str:
             "results": results,
         }
 """
+    # Both veRL layouts are used by PI. Preserve the upstream ID factory so
+    # cancellation and diagnostics refer to the same request as the engine.
+    factory = "self._vllm_request_id(request_id)"
+    if generate_old not in text and "def _vllm_request_id(" in text:
+        generate_old = generate_old.replace("request_id=uuid4().hex", f"request_id={factory}")
+        generate_new = generate_new.replace("physical_request_id = uuid4().hex", f"physical_request_id = {factory}")
     path.write_text(_replace_once(text, generate_old, generate_new, path), encoding="utf-8")
     return "patched"
 

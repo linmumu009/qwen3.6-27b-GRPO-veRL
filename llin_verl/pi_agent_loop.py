@@ -131,6 +131,12 @@ class PiAgentLoop(ToolAgentLoop):
             "trajectory_timeout": False,
             "trajectory_timeout_seconds": 0.0,
             "trajectory_abort_acknowledged_count": 0,
+            "trajectory_abort_aborted_count": 0,
+            "trajectory_abort_completed_before_count": 0,
+            "trajectory_abort_retry_exhausted_count": 0,
+            "trajectory_abort_start_ns": None,
+            "trajectory_abort_end_ns": None,
+            "trajectory_timeout_active_generation_tokens": None,
             "trajectory_abort_physical_request_count": 0,
             "trajectory_abort_error_count": 0,
             "runtime_error": False,
@@ -221,12 +227,14 @@ class PiAgentLoop(ToolAgentLoop):
     ) -> AgentLoopOutput:
         """Physically abort one vLLM request and emit a shape-preserving marker."""
         abort_report: dict[str, Any]
+        abort_start_ns = time.time_ns()
         try:
             abort_report = await self.server_manager.abort_request(
                 request_id, reset_prefix_cache=False
             )
         except Exception as exc:  # preserve the batch even if abort telemetry fails
             abort_report = {"error": f"{type(exc).__name__}: {exc}"}
+        abort_end_ns = time.time_ns()
         telemetry = self._telemetry()
         telemetry.timeout_active_generation_tokens = int(
             abort_report.get("partial_response_tokens", 0) or 0
@@ -243,6 +251,22 @@ class PiAgentLoop(ToolAgentLoop):
             {
                 "trajectory_timeout": True,
                 "trajectory_timeout_seconds": self.agent_timeout_seconds,
+                "trajectory_abort_start_ns": abort_start_ns,
+                "trajectory_abort_end_ns": abort_end_ns,
+                "trajectory_abort_aborted_count": int(abort_report.get("aborted_count") or 0),
+                "trajectory_abort_completed_before_count": int(
+                    abort_report.get("completed_before_abort_count") or 0
+                ),
+                "trajectory_abort_retry_exhausted_count": int(
+                    abort_report.get("retry_exhausted_count") or 0
+                ),
+                # Some vLLM builds also return 0 when the token counter is
+                # unavailable. Use the stream trace to distinguish that case.
+                "trajectory_timeout_active_generation_tokens": (
+                    telemetry.timeout_active_generation_tokens
+                    if abort_report.get("aborted_count") and "partial_response_tokens" in abort_report
+                    else None
+                ),
                 "trajectory_abort_acknowledged_count": int(
                     abort_report.get("acknowledged_count", 0) or 0
                 ),

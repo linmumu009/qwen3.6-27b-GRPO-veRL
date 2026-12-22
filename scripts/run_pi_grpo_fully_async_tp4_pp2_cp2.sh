@@ -155,6 +155,11 @@ python3 "${PROJECT_ROOT}/scripts/patch_verl_fully_async_observability.py" \
   --trainer "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py" \
   --main "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_main.py"
 
+if [[ "${PI_SINGLE_HOST:-0}" == 1 && "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
+  python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_timeout_trace.py" \
+    --root "${VERL_ROOT}/verl" --directory "${OUTPUT_DIR}/validation_diagnostics"
+fi
+
 cd "${VERL_ROOT}"
 
 # Activate Ray placement when starting the driver, after the source-only patches.

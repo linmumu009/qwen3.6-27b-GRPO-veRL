@@ -176,8 +176,19 @@ def validation_rows(fields, truths):
     rows = []
     for i, truth in enumerate(truths):
         row = {}
-        for key in ("trajectory_execution_seconds", "trajectory_generation_seconds",
-                    "trajectory_tool_seconds", "trajectory_timeout"):
+        # Allowlist numeric diagnostics and the join key only. Keep these out of
+        # reward_extra_info so validation metrics and selection remain unchanged.
+        for key in (
+            "request_id", "trajectory_timeout", "trajectory_timeout_seconds",
+            "trajectory_execution_seconds", "trajectory_generation_seconds",
+            "trajectory_tool_seconds", "trajectory_generation_calls",
+            "trajectory_assistant_turns", "trajectory_generated_tokens_observed",
+            "trajectory_timeout_partial_response_tokens", "trajectory_timeout_partial_generation_tokens",
+            "trajectory_timeout_active_generation_tokens", "trajectory_abort_physical_request_count",
+            "trajectory_abort_acknowledged_count", "trajectory_abort_aborted_count",
+            "trajectory_abort_completed_before_count", "trajectory_abort_retry_exhausted_count",
+            "trajectory_abort_error_count", "trajectory_abort_start_ns", "trajectory_abort_end_ns",
+        ):
             if key in fields:
                 row[key] = fields[key][i]
         try:
