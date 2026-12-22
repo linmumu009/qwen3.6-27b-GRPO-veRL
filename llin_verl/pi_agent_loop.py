@@ -19,9 +19,11 @@ from llin_verl.prefix_state_curriculum import (
 )
 from llin_verl.pi_workspace_tools import WORKSPACES
 from llin_verl.pi_workspace_identity import workspace_binding_state
+from llin_verl.pi_v8_budget import GenerationBudget
 from llin_verl.trajectory_telemetry import TrajectoryTelemetry
 
 
+_BUDGET: ContextVar[GenerationBudget | None] = ContextVar("pi_v8_budget", default=None)
 _TRAJECTORY_TELEMETRY: ContextVar[TrajectoryTelemetry | None] = ContextVar(
     "llin_trajectory_telemetry",
     default=None,
@@ -46,6 +48,7 @@ class PiAgentLoop(ToolAgentLoop):
         self.force_final_max_retries = int(getattr(multi_turn, "force_final_max_retries", 0) or 0)
         self.force_final_instruction = str(getattr(multi_turn, "force_final_instruction", "") or "")
         self.agent_timeout_seconds = float(getattr(multi_turn, "agent_timeout_seconds", 0) or 0)
+        self.generation_budget = int(getattr(multi_turn, "pi_v8_generation_budget", 0) or 0)
 
     async def run(self, sampling_params: dict[str, Any], **kwargs: Any):
         request_id = str(kwargs.get("__llin_request_id") or uuid4().hex)
@@ -57,9 +60,15 @@ class PiAgentLoop(ToolAgentLoop):
         # the private loader.  Validate that exact prompt and its clean reset
         # contract before a token is generated; quarantine rows fail closed.
         validate_runtime_prefix(input_extra, kwargs.get("raw_prompt", []))
+        if self.generation_budget and input_extra.get("split") not in ("train", "validation"):
+            raise ValueError("PI generation budget requires an explicit train or validation split")
         environment_id = str(input_extra.get("environment_id") or "")
         telemetry = TrajectoryTelemetry.start(input_extra)
         context_token: Token = _TRAJECTORY_TELEMETRY.set(telemetry)
+        budget = None
+        if self.generation_budget and input_extra.get("split") == "train":
+            budget = GenerationBudget(self.generation_budget)
+        budget_token = _BUDGET.set(budget)
         try:
             return await self._run_with_telemetry(
                 sampling_params,
@@ -69,6 +78,7 @@ class PiAgentLoop(ToolAgentLoop):
                 **kwargs,
             )
         finally:
+            _BUDGET.reset(budget_token)
             _TRAJECTORY_TELEMETRY.reset(context_token)
 
     async def _run_with_telemetry(
@@ -184,6 +194,11 @@ class PiAgentLoop(ToolAgentLoop):
             await WORKSPACES.release(str(workspace_request_id))
             output.extra_fields["pi_workspace_released"] = True
         timed_out = bool(output.extra_fields.get("trajectory_timeout"))
+        budget = _BUDGET.get()
+        if budget is not None:
+            budget.annotate(output)
+        output.extra_fields.pop("pi_raw_finish", None)
+        output.extra_fields.pop("pi_interrupted", None)
         # A completed no-tool trajectory is an observed model choice, not a
         # missing log.  It must be eligible for an explicit no-tool-guess FAIL.
         output.extra_fields["pi_tool_log_present"] = not timed_out
@@ -422,6 +437,16 @@ class PiAgentLoop(ToolAgentLoop):
                 final_limit = min(final_limit, int(configured_limit))
             sampling_params["max_tokens"] = max(1, final_limit)
 
+        budget = _BUDGET.get()
+        if budget is not None:
+            agent_data._pi_budget = budget
+            sampling_params = budget.cap(
+                sampling_params, self.response_length - len(agent_data.response_mask),
+                self.rollout_config.prompt_length + self.response_length - len(agent_data.prompt_ids),
+            )
+            if sampling_params is None:
+                return AgentState.TERMINATED
+
         started = time.monotonic()
         try:
             state = await super()._handle_generating_state(
@@ -432,6 +457,10 @@ class PiAgentLoop(ToolAgentLoop):
         finally:
             self._telemetry().add_generation(time.monotonic() - started)
             self._capture_telemetry(agent_data)
+        if budget is not None and state == AgentState.PROCESSING_TOOLS and budget.generated == budget.limit:
+            # A complete tool action on the last token leaves no room for a final answer.
+            budget.exhausted = True
+            return AgentState.TERMINATED
         if getattr(agent_data, "_llin_force_final_active", False) and state == AgentState.PROCESSING_TOOLS:
             agent_data.extra_fields["force_final_tool_call_rejected"] = True
             agent_data.metrics["force_final_tool_call_rejected"] = 1

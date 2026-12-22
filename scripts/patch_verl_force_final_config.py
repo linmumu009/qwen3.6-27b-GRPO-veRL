@@ -13,6 +13,7 @@ FIELDS = (
     "force_final_max_response_tokens: int = 0",
     "force_final_max_retries: int = 0",
     "agent_timeout_seconds: float = 0.0",
+    "pi_v8_generation_budget: int = 0",
 )
 
 

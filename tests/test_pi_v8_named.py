@@ -58,6 +58,32 @@ def make_row(tmp_path, monkeypatch, *, op="stats", seed=15):
     return row, task
 
 
+def test_timeout_isolation_budget_failure_and_sandbox_drift(tmp_path, monkeypatch):
+    row, _ = make_row(tmp_path, monkeypatch)
+    info = dict(runtime_info(row, "budget"), pi_v8_budget_limit=4096, trajectory_timeout=True,
+                trajectory_abort_error_count=0, trajectory_abort_retry_exhausted_count=0,
+                pi_tool_log_present=False, pi_tool_protocol_complete=False)
+
+    def judge(answer="", **updates):
+        return compute_score(NAMED_CONTRACT, answer, row["reward_model"]["ground_truth"], dict(info, **updates))
+
+    result = judge()
+    assert result["judge_reason"] == "pi_timeout_placeholder" and not result["train_mask"]
+    for update in ({"runtime_error": True}, {"trajectory_abort_error_count": 1},
+                   {"pi_workspace_released": False}, {"request_id": "other"}):
+        assert judge(**update)["judge_reason"] != "pi_timeout_placeholder"
+    assert judge("nonempty")["judge_reason"] != "pi_timeout_placeholder"
+    budget = dict(trajectory_timeout=False, pi_tool_log_present=True, pi_tool_protocol_complete=True,
+                  pi_v8_budget_hit=True, pi_v8_generated=4096, pi_v8_behavior_valid=True)
+    fail = judge("<tool_call>", **budget)
+    assert fail["judge_reason"] == "pi_generation_budget_exhausted"
+    assert fail["score"] == 0 and fail["train_mask"] == 1
+    budget["pi_v8_behavior_valid"] = False
+    assert judge("truncated", **budget)["judge_state"] == "UNKNOWN"
+    (tmp_path / "sft/test/logistics.sqlite").write_bytes(b"drift")
+    assert judge()["judge_reason"] == "sandbox_drift"
+
+
 def test_aliases_still_require_replayed_sql_and_one_to_one_fields(tmp_path, monkeypatch):
     row, task = make_row(tmp_path, monkeypatch)
     n, peak = task["expected"]

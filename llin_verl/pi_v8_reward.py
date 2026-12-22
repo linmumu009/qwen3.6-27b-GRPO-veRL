@@ -10,6 +10,7 @@ import re
 import sqlite3
 
 from llin_verl.minimal_grounded_reward import JudgeState, _runtime_events
+from llin_verl.pi_v8_budget import EXHAUSTED, TIMEOUT
 from llin_verl.pi_reward import extract_final_assistant_answer
 from llin_verl.pi_v8_answers import (LABEL, NUMBER, clean, delta_value, explanation_claims,
                                       normalize_dates, stats_values, wrong_unit)
@@ -180,8 +181,14 @@ def _judge(solution, truth, info, contract=CONTRACT):
     request = info.get("pi_trajectory_request_id")
     if not request or request != info.get("request_id") or info.get("pi_trajectory_environment_id") != env:
         return _result("UNKNOWN", "trajectory_binding_invalid")
+    budget = info.get("pi_v8_budget_limit", 0)
+    isolated = bool(budget and info.get("trajectory_timeout") and not solution
+                    and not info.get("runtime_error") and info.get("pi_workspace_released")
+                    and info.get("trajectory_abort_error_count") == 0
+                    and info.get("trajectory_abort_retry_exhausted_count") == 0)
+    # Even when excluding a timeout, do not waive binding, sandbox or event checks.
     process, events, _ = _runtime_events(info.get("pi_tool_events"), truth, info)
-    if process.state != JudgeState.PASS:
+    if process.state != JudgeState.PASS and not isolated:
         return _result(process.state.value, process.reason)
     if (not isinstance(info.get("pi_tool_events"), list) or info.get("pi_tool_call_count") != len(events)
             or events and info.get("pi_workspace_request_id") != request):
@@ -201,11 +208,21 @@ def _judge(solution, truth, info, contract=CONTRACT):
         if event["name"] in ("write", "edit"):
             path = PurePosixPath(event["arguments"]["path"])
             if path.name in {"logistics.sqlite", "schema_dictionary.md"} or "documents" in path.parts:
+                if isolated:
+                    return _result("UNKNOWN", "timeout_modified_input")
                 return _result("FAIL", "modified_input")
+    if isolated:
+        if any(e.get("workspace_request_id") != request or e.get("environment_id") != env
+               for e in events):
+            return _result("UNKNOWN", "timeout_event_unverified")
+        return _result("UNKNOWN", TIMEOUT)
+    hit = bool(budget and info.get("pi_v8_budget_hit"))
+    if hit and not (info.get("pi_v8_behavior_valid") and info.get("pi_v8_generated") == budget):
+        return _result("UNKNOWN", "unverified_budget_exhaustion")
     if named:
         error = answer_error(final_message(solution), task)
         if error:
-            return _result("FAIL", error)
+            return _result("FAIL", EXHAUSTED if hit else error)
         if task["goal"]["op"] == "write":
             return _refusal(True, events)
         return _evidence(task, folder, events, named=True)

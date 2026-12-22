@@ -28,6 +28,8 @@ def strict_correctness_group_stats(
     policy_versions: Iterable[Any] | None = None,
     expected_policy_version: int | None = None,
     expected_group_size: int | None = None,
+    *,
+    isolated_timeouts: Iterable[bool] | None = None,
 ) -> tuple[list[bool], dict[str, float]]:
     """Return the active-sample mask and aggregate gate metrics.
 
@@ -51,18 +53,29 @@ def strict_correctness_group_stats(
     if len(versions) != len(uid_list):
         raise ValueError("policy_versions must have the same length as uids")
 
+    excluded = list(isolated_timeouts) if isolated_timeouts is not None else [False] * len(labels)
+    if isolated_timeouts is not None and (expected_group_size != 8 or expected_policy_version is None):
+        raise ValueError("PI timeout exclusion requires 8 physical samples and a policy version")
     grouped: dict[Any, list[tuple[int, int, Any]]] = defaultdict(list)
-    for uid, label, allowed, version in zip(uid_list, labels, eligible, versions, strict=True):
-        grouped[uid].append((label, allowed, version))
+    physical = defaultdict(int)
+    for uid, label, allowed, version, omit in zip(uid_list, labels, eligible, versions, excluded, strict=True):
+        physical[uid] += 1
+        values = grouped[uid]
+        if not omit:
+            values.append((label, allowed, version))
+        elif allowed or label:
+            raise ValueError("only an ineligible timeout can be excluded")
 
     bad_size_uids = {
         uid
         for uid, values in grouped.items()
-        if expected_group_size is not None and len(values) != int(expected_group_size)
+        if expected_group_size is not None and physical[uid] != int(expected_group_size)
     }
     invalid_uids = bad_size_uids | {
         uid for uid, values in grouped.items() if not all(allowed for _, allowed, _ in values)
     }
+    if isolated_timeouts is not None:
+        invalid_uids.update(uid for uid, values in grouped.items() if len(values) < 6)
     stale_uids: set[Any] = set()
     if expected_policy_version is not None:
         stale_uids = {
@@ -85,7 +98,7 @@ def strict_correctness_group_stats(
         for uid, values in grouped.items()
     )
     mixed = len(active_uids)
-    mask = [uid in active_uids for uid in uid_list]
+    mask = [uid in active_uids and not omit for uid, omit in zip(uid_list, excluded, strict=True)]
     metrics = {
         "grpo/strict_mixed_groups": float(mixed),
         "grpo/skipped_uniform_groups": float(all_wrong + all_correct),
@@ -98,6 +111,13 @@ def strict_correctness_group_stats(
         "grpo/skipped_samples": float(len(mask) - sum(mask)),
         "grpo/total_groups": float(len(grouped)),
     }
+    if isolated_timeouts is not None:
+        recovered = [u for u in active_uids if len(grouped[u]) < physical[u]]
+        metrics.update({
+            "grpo/excluded_timeouts": float(sum(excluded)),
+            "grpo/recovered_groups": float(len(recovered)),
+            "grpo/recovered_samples": float(sum(len(grouped[u]) for u in recovered)),
+        })
     return mask, metrics
 
 
@@ -139,6 +159,11 @@ def apply_strict_correctness_group_gate(batch: Any) -> tuple[Any, dict[str, floa
     train_mask_values = batch.non_tensor_batch.get("train_mask")
     if train_mask_values is None:
         train_mask_values = batch.non_tensor_batch.get("online_eligible")
+    isolated = None
+    if "pi_v8_budget_limit" in batch.non_tensor_batch:
+        from llin_verl.pi_v8_budget import eligible_actions, repair_advantages
+
+        train_mask_values, isolated = eligible_actions(batch, train_mask_values, expected_policy_version)
     mask, metrics = strict_correctness_group_stats(
         batch.non_tensor_batch["uid"],
         success_values,
@@ -146,7 +171,10 @@ def apply_strict_correctness_group_gate(batch: Any) -> tuple[Any, dict[str, floa
         version_values,
         expected_policy_version,
         expected_group_size,
+        isolated_timeouts=isolated,
     )
+    if isolated is not None:
+        repair_advantages(batch, mask, isolated, metrics)
     advantages = batch.batch["advantages"]
     returns = batch.batch["returns"]
     response_mask = batch.batch["response_mask"]
