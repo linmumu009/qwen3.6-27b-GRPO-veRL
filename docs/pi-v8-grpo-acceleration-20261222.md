@@ -22,7 +22,7 @@
 
 - [早期 20 步和异步队列实验](training_experiment_report_20260731.md)验证了 16 芯片 Megatron TP4、PP2、CP2 训练以及独立推理资源。3 批异步等待分别为 159.41、111.96、177.26 秒。第二批利用积压结果节省等待，第三批又变慢。保留异步引擎、整组队列、按 token 限流、连续 token、分块预填充和前缀缓存。当时前缀命中率为 32.41%，题量很小。
 - [历史 TP 与预热实验](../README.md)中，TP8×DP2 和 TP4×DP4 在每题 4 条全保留时，单步分别为 464.60、482.61 秒。另一次 8 组预热的 20 步试验，第 2–20 步仍有 83.72% 时间在等待。新入口可切换 TP4、TP8。当前每批 4 组、每组 8 条，策略版本差为 0，不能预热 8 组或引入旧策略轨迹。
-- [Fastest-K 对照](fastest_k_oversampling_validation_20260731.md)把 6 条中最快 4 条送入训练，单步从 464.60 降到 364.69 秒，完全答对从 6/16 降到 2/16。单步存在采样波动，尚不能确认质量无损。保持每题 8 条全部进入原验收流程，避免按速度筛样。
+- [Fastest-K 对照](fastest_k_oversampling_validation_20260731.md)把 6 条中最快 4 条送入训练，单步从 464.60 降到 364.69 秒，完全答对从 6/16 降到 2/16。单步存在采样波动，尚不能确认质量无损。当前单机入口沿用当时 3 比 2 的候选与保留比例，实际收益待测。
 - [PI v8 单机试训](pi-v8-grpo-pilot-20261215.md)验证过 8 训 4 推。一批平均等采样 8 分 45 秒。旧容器独占 4–7 号芯片的问题已解除。此次修改前，PyTorch 逐芯片矩阵运算及 Ray 资源登记均已通过 16/16。
 - 历史日志显示 16 芯片训练与多副本推理分别跑通过，尚未找到本版 PI v8 **同一台机器全卡交替**的完整训练记录。这里通过现有 veRL 的动态调度路径接入，保留为实验选项。
 
@@ -41,6 +41,14 @@ shared16  推理 16 → 训练 16 → 推理 16    同一组芯片分时使用
 - 16 芯片全量验证默认每批 32 道，200 题从 13 批降至 7 批。设 `PI_V8_VAL_BATCH_SIZE=16` 可还原旧分批。仍每 10 个策略步验证，每题一次，保留初始和最终验证。改变批次可能改变并发竞争和随机采样，批次数变化不能换算成等比例提速。
 - 维持采样温度 0.6、每批 4 题、每题 8 条、最多 12 轮、每轮最多 15 次工具调用、严格评分、每次更新同步策略。[全量训练的 4096 token 预算及超时处理](pi_v8_training_budget.md)和[检查点策略](pi-v8-validation-checkpoints-20261217.md)继续使用。
 
+## Fastest-K 训练采样
+
+从 v1.13.254 起，以上三种单机布局的试训及全量入口默认每题发起 12 条候选。先完成的 8 条进入原有评分和分组筛选。每批 4 题共发起 48 条，保留 32 条，实际产生梯度的条数仍取决于组内差异与有效性。候选可以排队，48 条不保证同时解码。每轮工具调用上限仍为 15。
+
+- 各题独立选取，组内 UID 必须相同。速度决定入选顺序，不按得分挑选。提前答错和提前结束的轨迹也可能入选。验证每题一次，整批返回。
+- 收齐 8 条后，对尚在生成的候选请求取消并保留前缀缓存。已结束的多余候选可被直接丢弃。取消时等待子任务及在途文件操作结束再回收工作区。检查 `[LLIN_FASTEST_K]` 日志中的 `selected`、`discarded`、`physical_aborts`、`abort_retry_exhausted` 与 `abort_failures`，区分丢弃条数与引擎确认取消条数。
+- `PI_V8_CANDIDATES` 可设为 8–16。设为 8 恢复全保留。建议在同一布局下先比较 12 取 8 和 8 取 8，观察每小时有效组数、留出题通过率和超时率。新增选择与取消逻辑已做本地模拟，真实取消成功率、峰值内存和加速比需在后续运行中核对。
+
 ## 只检查参数
 
 以下命令都走 [单机入口](../scripts/run_pi_v8_grpo_single_host.sh) 的 `--plan` 路径。传入的是模拟的可见芯片数。命令只打印最终覆盖参数，不创建工作区、不改 veRL、不启动 Ray、不读取数据及模型。检查点和真实设备检查只在正式入口执行。
@@ -51,9 +59,10 @@ PI_V8_LAYOUT=split16 bash scripts/run_pi_v8_grpo_single_host.sh --plan 16 --full
 PI_V8_LAYOUT=shared16 bash scripts/run_pi_v8_grpo_single_host.sh --plan 16 --full
 PI_V8_LAYOUT=split16 PI_V8_ROLLOUT_TP=8 bash scripts/run_pi_v8_grpo_single_host.sh --plan 16 --full
 PI_V8_LAYOUT=shared16 PI_V8_ROLLOUT_TP=8 bash scripts/run_pi_v8_grpo_single_host.sh --plan 16 --full
+PI_V8_CANDIDATES=8 bash scripts/run_pi_v8_grpo_single_host.sh --plan 16 --full
 ```
 
-本次在五号机原训练镜像的隔离容器中，用 Hydra 解析以上五组参数，并在内存中检查[全卡调度补丁](../scripts/patch_pi_v8_shared.py)的语法和重复应用。没有挂载设备、模型或题库。另有[启动与调度回归测试](../tests/test_pi_v8_acceleration.py)。这覆盖参数传递、预算、结束信号和跳步，不覆盖真机载入模型后的显存、HCCL、权重一致性或实际速度。
+v1.13.253 在五号机原训练镜像的隔离容器中，用 Hydra 解析了五组布局参数，当时为 8 取 8，并在内存中检查[全卡调度补丁](../scripts/patch_pi_v8_shared.py)的语法和重复应用。v1.13.254 的[启动与调度回归测试](../tests/test_pi_v8_acceleration.py)和[选择及取消测试](../tests/test_pi_v8_fastest_k.py)在本机运行，未启动训练。离线测试不覆盖真机载入模型后的显存、HCCL、权重一致性或实际速度。
 
 ## 下一轮如何决定用哪套
 

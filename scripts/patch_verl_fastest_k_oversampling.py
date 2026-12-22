@@ -61,6 +61,32 @@ def _upgrade_fastest_k_group_scope(text: str, path: Path) -> tuple[str, bool]:
     return text.replace(old, new, 1), True
 
 
+def _training_only(text: str, path: Path) -> tuple[str, bool]:
+    """Only race a whole prompt group, never a validation worker's shard."""
+    tasks = "        tasks = []\n        llin_request_ids = []\n"
+    guard = '''        # LLIN_FASTEST_K_TRAIN_ONLY_V5
+        fastest_k = int(self.config.get("async_training", {}).get("fastest_k", 0))
+        oversample_candidates = 0 if validate else int(
+            self.config.get("async_training", {}).get("oversample_candidates", 0)
+        )
+        if oversample_candidates > fastest_k > 0:
+            uids = batch.non_tensor_batch.get("uid")
+            if (len(batch) != oversample_candidates or uids is None
+                    or len(uids) != len(batch) or len(set(uids)) != 1):
+                raise ValueError("Fastest-K requires one complete training prompt group")
+'''
+    old = '''        fastest_k = int(self.config.get("async_training", {}).get("fastest_k", 0))
+        oversample_candidates = int(
+            self.config.get("async_training", {}).get("oversample_candidates", 0)
+        )
+'''
+    if guard + tasks in text and old not in text:
+        return text, False
+    if text.count(tasks) != 1 or text.count(old) != 1 or "LLIN_FASTEST_K_TRAIN_ONLY_V5" in text:
+        raise RuntimeError(f"unexpected Fastest-K training guard in {path}")
+    return text.replace(old, "", 1).replace(tasks, guard + tasks, 1), True
+
+
 def patch_rollouter(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
     if ROLLOUTER_MARKER in text:
@@ -231,7 +257,8 @@ def patch_agent_loop(path: Path) -> str:
     if AGENT_MARKER in text:
         text, optional_upgraded = _upgrade_optional_async_config(text)
         text, scope_upgraded = _upgrade_fastest_k_group_scope(text, path)
-        if optional_upgraded or scope_upgraded:
+        text, train_upgraded = _training_only(text, path)
+        if optional_upgraded or scope_upgraded or train_upgraded:
             path.write_text(text, encoding="utf-8")
             return "upgraded"
         return "already-patched"
@@ -350,7 +377,8 @@ def patch_agent_loop(path: Path) -> str:
             validate=batch.meta_info.get("validate", False),
         )
 """
-    path.write_text(_replace_once(text, block_old, block_new, path), encoding="utf-8")
+    text, _ = _training_only(_replace_once(text, block_old, block_new, path), path)
+    path.write_text(text, encoding="utf-8")
     return "patched"
 
 

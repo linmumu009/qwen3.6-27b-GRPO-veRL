@@ -30,6 +30,12 @@ layout="${PI_V8_LAYOUT:-auto}"
 if [[ "$layout" == auto ]]; then layout="split$chips"; fi
 export TRAIN_NPUS=8 TRAIN_TP=4 TRAIN_PP=2 TRAIN_CP=1 ROLLOUT_TP="${PI_V8_ROLLOUT_TP:-4}" ROLLOUT_NNODES=1
 export PI_V8_LAYOUT="$layout" PREWARM_GROUPS=0
+# Match the previous 3:2 oversampling ratio. Set 8 for the original control.
+export PI_V8_CANDIDATES="${PI_V8_CANDIDATES:-12}"
+case "$PI_V8_CANDIDATES" in
+  8|9|1[0-6]) ;;
+  *) echo "PI_V8_CANDIDATES must be 8..16 (8 for the control)" >&2; exit 2 ;;
+esac
 # Let the runner size a full, worst-case group window from the token budget.
 unset MAX_QUEUE_TOKENS
 export ROLLOUT_MAX_SEQS=16 CONCURRENT_SAMPLES_PER_REPLICA=16 ROLLOUT_GPU_MEMORY_UTILIZATION=0.60

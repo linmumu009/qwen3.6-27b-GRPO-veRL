@@ -55,7 +55,7 @@ def plan(*args, ok=True, **extra):
 ])
 def test_real_launch_overrides(layout, count, train, dp, cp, val):
     c = plan(str(count), "--full", PI_V8_LAYOUT=layout, PREWARM_GROUPS="8",
-             STALENESS_THRESHOLD="1", OVERSAMPLE_CANDIDATES="12", ROLLOUT_NNODES="2")
+             STALENESS_THRESHOLD="1", OVERSAMPLE_CANDIDATES="6", ROLLOUT_NNODES="2")
     shared = layout == "shared16"
     actor = "actor_rollout_ref.actor.megatron."
     roll = "actor_rollout_ref.rollout."
@@ -71,7 +71,8 @@ def test_real_launch_overrides(layout, count, train, dp, cp, val):
     assert c[roll+"mode"] == "async" and c[roll+"enable_prefix_caching"] == "True"
     assert c[roll+"enable_chunked_prefill"] == "True"
     assert c["actor_rollout_ref.actor.ppo_mini_batch_size"] == "4"
-    assert c[roll+"n"] == c["async_training.fastest_k"] == c["async_training.oversample_candidates"] == "8"
+    assert c[roll+"n"] == c["rollout.n"] == c["async_training.fastest_k"] == "8"
+    assert c["async_training.oversample_candidates"] == "12"
     assert c["async_training.staleness_threshold"] == c["async_training.prewarm_groups"] == "0"
     assert int(c["async_training.max_queue_tokens"]) >= 32 * int(c[roll+"max_model_len"])
     assert c[roll+"multi_turn.pi_v8_generation_budget"] == "4096"
@@ -86,7 +87,11 @@ def test_preserve_control_and_pilot():
     c = plan("16", "--full", PI_V8_VAL_BATCH_SIZE="16", PI_V8_RESUME_FROM="/resume/global_step_130")
     assert c["data.val_batch_size"] == "16"
     assert c["trainer.resume_from_path"] == "/resume/global_step_130"
-    assert plan("16")["trainer.total_training_steps"] == "8"
+    pilot = plan("16")
+    assert pilot["trainer.total_training_steps"] == "8"
+    assert pilot["async_training.oversample_candidates"] == "12"
+    control = plan("16", "--full", PI_V8_CANDIDATES="8")
+    assert control == {**plan("16", "--full"), "async_training.oversample_candidates": "8"}
 
 
 def test_alternate_tp_and_validation_control():
@@ -114,6 +119,8 @@ def test_resume_preserves_actor_size(tmp_path, monkeypatch):
 
 
 def test_reject_ambiguous_launches():
+    for value in ["0", "7", "17", "10.5", "invalid"]:
+        plan("16", "--full", ok=False, PI_V8_CANDIDATES=value)
     for args in [(), ("0",), ("15",), ("16", "--typo")]:
         plan(*args, ok=False)
     plan("12", ok=False, PI_V8_LAYOUT="shared16")

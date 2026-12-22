@@ -77,6 +77,10 @@ class PiAgentLoop(ToolAgentLoop):
                 telemetry=telemetry,
                 **kwargs,
             )
+        except asyncio.CancelledError:
+            # A discarded Fastest-K candidate bypasses the normal reward snapshot.
+            await WORKSPACES.release(request_id)
+            raise
         finally:
             _BUDGET.reset(budget_token)
             _TRAJECTORY_TELEMETRY.reset(context_token)
@@ -95,11 +99,16 @@ class PiAgentLoop(ToolAgentLoop):
             raise RuntimeError("trajectory request identity changed before execution")
         if self.agent_timeout_seconds > 0:
             task = asyncio.create_task(super().run(sampling_params, **kwargs))
-            done, _ = await asyncio.wait({task}, timeout=self.agent_timeout_seconds)
-            if task in done:
-                output = task.result()
-            else:
-                output = await self._abort_timed_out_trajectory(task, request_id, kwargs)
+            try:
+                done, _ = await asyncio.wait({task}, timeout=self.agent_timeout_seconds)
+                if task in done:
+                    output = task.result()
+                else:
+                    output = await self._abort_timed_out_trajectory(task, request_id, kwargs)
+            except asyncio.CancelledError:
+                # asyncio.wait does not propagate caller cancellation to its children.
+                await self._cancel_and_join(task)
+                raise
         else:
             output = await super().run(sampling_params, **kwargs)
         validate_suffix_response_mask(
@@ -254,9 +263,7 @@ class PiAgentLoop(ToolAgentLoop):
         telemetry.timeout_active_generation_tokens = int(
             abort_report.get("partial_response_tokens", 0) or 0
         )
-        task.cancel()
-        with suppress(asyncio.CancelledError, Exception):
-            await task
+        await self._cancel_and_join(task)
 
         workspace_snapshot = WORKSPACES.snapshot(request_id)
         await WORKSPACES.release(request_id)
@@ -298,6 +305,12 @@ class PiAgentLoop(ToolAgentLoop):
             }
         )
         return output
+
+    @staticmethod
+    async def _cancel_and_join(task: asyncio.Task) -> None:
+        task.cancel()
+        with suppress(asyncio.CancelledError, Exception):
+            await task
 
     async def _build_timeout_output(self, kwargs: dict[str, Any]) -> AgentLoopOutput:
         messages = list(kwargs["raw_prompt"])

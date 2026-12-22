@@ -7,8 +7,8 @@ BUNDLE="${BUNDLE:-${PROJECT_ROOT}/outputs/pi-v8-grpo-20261214}"
 export PROJECT_ROOT VERL_ROOT
 export PI_AGENT_SANDBOX_LOWER="${BUNDLE}/sandbox"
 export RESPONSES_PER_GROUP=8 GROUPS_PER_STEP=4
-# Keep the complete group. Dropping slow candidates would implicitly reward speed.
-export FASTEST_K="${RESPONSES_PER_GROUP}" OVERSAMPLE_CANDIDATES="${RESPONSES_PER_GROUP}"
+# Only physical training candidates expand. The GRPO group and validation n stay fixed.
+export FASTEST_K="${RESPONSES_PER_GROUP}" OVERSAMPLE_CANDIDATES="${PI_V8_CANDIDATES:-$RESPONSES_PER_GROUP}"
 case "${PI_V8_REWARD_MODE:-strict}" in
   strict) reward_fn=compute_score ;;
   round_cost) reward_fn=compute_score_with_round_cost ;;

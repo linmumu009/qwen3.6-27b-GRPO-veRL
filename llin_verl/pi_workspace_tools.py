@@ -112,6 +112,16 @@ class WorkspaceState:
     wrapper_events: list[dict[str, Any]] = field(default_factory=list)
 
 
+async def _workspace_io(fn, *args, **kwargs):
+    """A cancelled await cannot stop a running thread. Drain it before teardown."""
+    worker = asyncio.create_task(asyncio.to_thread(fn, *args, **kwargs))
+    try:
+        return await asyncio.shield(worker)
+    except asyncio.CancelledError:
+        await asyncio.gather(worker, return_exceptions=True)
+        raise
+
+
 class WorkspaceRegistry:
     """Per-process registry shared by the four PI tool instances."""
 
@@ -157,13 +167,22 @@ class WorkspaceRegistry:
             destination.relative_to(parent)
             if destination.exists():
                 raise FileExistsError(f"PI rollout workspace already exists: {destination}")
-            await asyncio.to_thread(
-                shutil.copytree,
-                source,
-                destination,
-                copy_function=shutil.copy2,
-                symlinks=True,
-            )
+            # Reserve the destination before the copy, so cleanup owns this directory.
+            destination.mkdir(mode=0o700)
+            try:
+                await _workspace_io(
+                    shutil.copytree,
+                    source,
+                    destination,
+                    copy_function=shutil.copy2,
+                    symlinks=True,
+                    dirs_exist_ok=True,
+                )
+            except (asyncio.CancelledError, Exception):
+                # release() cannot see the copy until it has a registry entry.
+                if destination.is_dir():
+                    await asyncio.to_thread(shutil.rmtree, destination)
+                raise
             state = WorkspaceState(request_id, environment_id, destination)
             self._states[request_id] = state
             return state
@@ -258,7 +277,7 @@ class PiWorkspaceTool(BaseTool):
         state = await self._state(agent_data)
         started = time.monotonic()
         try:
-            response, ok = await asyncio.to_thread(self._execute_sync, state.path, parameters)
+            response, ok = await _workspace_io(self._execute_sync, state.path, parameters)
         except Exception as exc:
             response = f"{type(exc).__name__}: {exc}"
             ok = False
