@@ -131,3 +131,68 @@ def test_offline_call_alignment():
         observations(call)
     with pytest.raises(ValueError):
         observations(result)
+
+
+def test_projected_percentile_bound_to_both_output_lines(sample):
+    _, shell, check = sample
+    pipe = PIPE.split("n = len")[0] + """values = [x['duration_hours'] for x in items]
+n = len(values)
+k = math.ceil(0.85 * n)
+print(f'n={n} rank={k}')
+print(f'P85={values[k - 1]}')
+\""""
+    text = "n=300 rank=255\nP85=85.0"
+    assert not check(shell(pipe, text), metrics=("p85",))
+    for bad in (text.splitlines()[1], text.replace("255", "254"), text.replace("85.0", "84.0")):
+        assert check(shell(pipe, bad), metrics=("p85",)) == "unverified_output"
+    for source, replacement in [("in items]", "in items if x['duration_hours']]"),
+                                ("in items]", "in items[::-1]]"), ("x['duration_hours']", "x['timestamp']"),
+                                ("0.85", "0.84"), ("k - 1", "254"), ("k - 1", "k"),
+                                ("print(f'P85", "print('noise');print(f'P85"),
+                                ("{n}", "{k}"), ("{k}", "{n}"), ("len(values)", "len(items)"),
+                                ("math.ceil", "math.floor"), ("P85=", "P85={eval('1')}"),
+                                ("n = len", "items = len")]:
+        assert source in pipe
+        assert check(shell(pipe.replace(source, replacement), text), metrics=("p85",)) == "unsupported_sql"
+
+
+@pytest.mark.parametrize("p", [60, 85, 95])
+def test_zero_is_a_valid_duration_even_when_absent_from_source(sample, p):
+    cmd, _, check = sample
+    sql = ("SELECT duration_hours FROM fact_pickup WHERE duration_hours IS NOT NULL "
+           "ORDER BY duration_hours LIMIT 1 OFFSET (SELECT CAST(CEIL(COUNT(*) * "
+           f"{p / 100}) AS INTEGER)-1 FROM fact_pickup WHERE duration_hours IS NOT NULL)")
+    correct = cmd(sql)
+    wrong = cmd(sql.replace("IS NOT NULL", "> 0"))
+    assert correct["response_preview"] == wrong["response_preview"]
+    assert not check(correct, metrics=(f"p{p}",))
+    assert check(wrong, metrics=(f"p{p}",)) == "counterexample"
+
+
+def test_effective_tie_key_required_for_top_day(sample):
+    cmd, _, check = sample
+    sql = ("SELECT date(timestamp) d, MAX(duration_hours) v FROM fact_pickup "
+           "WHERE date(timestamp) BETWEEN '2026-05-01' AND '2026-05-03' GROUP BY d "
+           "ORDER BY v DESC, {} LIMIT 1")
+    options = dict(metrics=("peak",), days=("2026-05-01", "2026-05-03"))
+    for key in ("d", "1", "d ASC NULLS LAST", "coalesce(d, 'x,y') /* hi,there */", "[d]"):
+        assert not check(cmd(sql.format(key)), **options)
+    for key in ("v DESC", "0+1", "length(d)", "v /* ,d */", "'d ASC'"):
+        assert check(cmd(sql.format(key)), **options) == "counterexample"
+
+
+def test_union_order_cannot_establish_priority(tmp_path):
+    goal = dict(op="winner", days=["2026-05-01"], status="", clock="00:00",
+                domains=["揽收", "签收"], metrics=["n", "n"])
+    row = ("2026-05-01 00:00:00", 1, "completed", "op", "site")
+    db = tmp_path / "logistics.sqlite"
+    sql = ("SELECT lab FROM (SELECT '揽收' lab,count(*) v,1 p FROM fact_pickup "
+           "WHERE date(timestamp)='2026-05-01' UNION ALL SELECT '签收',count(*),2 FROM fact_pod "
+           "WHERE date(timestamp)='2026-05-01') ORDER BY v DESC, {} LIMIT 1")
+    with closing(sqlite3.connect(db)) as conn:
+        fixture(conn, {"揽收": [row] * 5, "签收": [row] * 2})
+        conn.commit()
+    for key in ("p", "v DESC", "0+1", "length(lab)"):
+        event = dict(name="bash", ok=True, arguments={"command": f'sqlite3 logistics.sqlite "{sql.format(key)}"'},
+                     response_preview="揽收")
+        assert verify_evidence(db, goal, ["揽收"], [event], named=True) == ("" if key == "p" else "counterexample")

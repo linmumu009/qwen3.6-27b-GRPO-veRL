@@ -234,37 +234,61 @@ def _percentile_print(script, p):
         return None
     try:
         body = ast.parse(script.strip()).body
-        if len(body) != 6 or not isinstance(body[0], ast.Import) or not isinstance(body[-1], ast.Expr):
+        if len(body) not in (6, 7) or not isinstance(body[0], ast.Import):
             return None
         modules = body[0].names
         if (len(modules) != 3 or {m.name for m in modules} != {"math", "sys", "json"}
                 or any(m.asname for m in modules)):
             return None
+        assignments = body[1:5]
         if not all(isinstance(a, ast.Assign) and len(a.targets) == 1 and isinstance(a.targets[0], ast.Name)
-                   for a in body[1:-1]):
+                   for a in assignments):
             return None
-        names = [a.targets[0].id for a in body[1:-1]]
+        names = [a.targets[0].id for a in assignments]
         if len(set(names)) != 4 or set(names) & {"json", "sys", "math", "len", "print"}:
             return None
-        data, size, rank, value = names
-        load, count, position, lookup = (ast.unparse(a.value) for a in body[1:-1])
-        if (load != "json.load(sys.stdin)" or count != f"len({data})"
-                or position not in (f"math.ceil({size} * {p / 100})", f"math.ceil({p / 100} * {size})")
-                or lookup != f"{data}[{rank} - 1]['duration_hours']"):
+        load, second, third, fourth = (ast.unparse(a.value) for a in assignments)
+        if load != "json.load(sys.stdin)":
             return None
-        call = body[-1].value
-        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "print"
-                and len(call.args) == 1 and not call.keywords and isinstance(call.args[0], ast.JoinedStr)):
+        projection = assignments[1].value
+        if isinstance(projection, ast.ListComp):
+            # Only a one-to-one projection. Filtering, reordering or mapping a
+            # different column invalidates both the sample size and the rank.
+            raw, data, size, rank = names
+            if len(projection.generators) != 1 or not isinstance(projection.generators[0].target, ast.Name):
+                return None
+            item = projection.generators[0].target.id
+            if second != f"[{item}['duration_hours'] for {item} in {raw}]":
+                return None
+            count, position, value = third, fourth, f"{data}[{rank} - 1]"
+        else:
+            data, size, rank, value = names
+            count, position = second, third
+            if fourth != f"{data}[{rank} - 1]['duration_hours']":
+                return None
+        if (count != f"len({data})"
+                or position not in (f"math.ceil({size} * {p / 100})", f"math.ceil({p / 100} * {size})")):
             return None
         pieces, fields = [], []
-        for part in call.args[0].values:
-            if isinstance(part, ast.Constant) and re.fullmatch(r"[\w :：.,，%()=-]+", part.value):
-                pieces.append(part.value)
-            elif (isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Name)
-                  and part.conversion == -1 and part.format_spec is None):
-                fields.append(part.value.id)
-                pieces.append(len(fields) - 1)
-            else:
+        for stmt in body[5:]:
+            if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Call):
+                return None
+            call = stmt.value
+            if not (isinstance(call.func, ast.Name) and call.func.id == "print"
+                    and len(call.args) == 1 and not call.keywords and isinstance(call.args[0], ast.JoinedStr)):
+                return None
+            if pieces:
+                pieces.append("\n")
+            before = len(fields)
+            for part in call.args[0].values:
+                if isinstance(part, ast.Constant) and re.fullmatch(r"[\w :：.,，%()=-]+", part.value):
+                    pieces.append(part.value)
+                elif isinstance(part, ast.FormattedValue) and part.conversion == -1 and part.format_spec is None:
+                    fields.append(ast.unparse(part.value))
+                    pieces.append(len(fields) - 1)
+                else:
+                    return None
+            if len(fields) == before:
                 return None
         return pieces if fields == [size, rank, value] else None
     except (SyntaxError, ValueError, RecursionError):
@@ -346,21 +370,63 @@ def _observed_queries(conn, cmd, preview, named, percentiles):
     return (queries, "") if output_matches(preview, shown) else ([], "unverified_output")
 
 
+_ORDER_TOKEN = re.compile(
+    r"""--[^\n]*|/\*.*?\*/|'(?:''|[^'])*'|"(?:[^"]|"")*"|\[(?:[^\]])*\]|"""
+    r"\x60[^\x60]*\x60|\w+|[^\s]", re.S)
+
+
+def _reverse_ties(sql):
+    """Reverse only non-primary ORDER BY terms for an in-memory tie probe."""
+    tokens = [m for m in _ORDER_TOKEN.finditer(sql) if not m[0].startswith(("--", "/*"))]
+    words = [m[0].lower() for m in tokens]
+    changes = {}
+    for i, word in enumerate(words):
+        if word != "order" or words[i+1:i+2] != ["by"]:
+            continue
+        depth, start = 0, i + 2
+        for j in range(start, len(words) + 1):
+            token = words[j] if j < len(words) else ";"
+            if not depth and token in {",", "limit", "offset", ")", ";", "union", "rows", "range", "groups"}:
+                if start > i + 2 and j > start:
+                    end = j - 2 if words[j-2:j] in (["nulls", "first"], ["nulls", "last"]) else j
+                    last = tokens[end - 1]
+                    direction = words[end - 1]
+                    if direction in ("desc", "asc"):
+                        changes[last.start()] = (last.end(), "ASC" if direction == "desc" else "DESC")
+                    else:
+                        changes[last.end()] = (last.end(), " DESC")
+                if token != ",":
+                    break
+                start = j + 1
+            depth += int(token == "(") - int(token == ")")
+    for pos in sorted(changes, reverse=True):
+        end, replacement = changes[pos]
+        sql = sql[:pos] + replacement + sql[end:]
+    return sql if changes else None
+
+
 def ranking_rule(sql):
-    # Check the actual ordering expression, not commas in function arguments, strings or comments.
     source = re.sub(r"'(?:''|[^'])*'|--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S)
     source = re.sub(r'["\x60\[\]]', "", source.lower())
     if re.search(r"\b(round|printf|trunc|format)\s*\(", source):
         return "premature_rounding"
-    for match in re.finditer(r"\border\s+by\b", source):
-        depth = 0
-        for token in re.findall(r"\w+|[(),;]", source[match.end():]):
-            if not depth and token in {"limit", "offset", ")", ";", "union", "rows", "range"}:
-                break
-            if not depth and token == ",":
-                return ""
-            depth += int(token == "(") - int(token == ")")
-    return "missing_tie_rule"
+    return "" if _reverse_ties(sql) else "missing_tie_rule"
+
+
+def _tie_hits(conn, sql, hits, goal, parts):
+    # SQLite may happen to emit the earliest day / first UNION branch even
+    # with a constant key. Reversal must pick the last tied label in the
+    # *same* cell. Complete tables and operand evidence need no such test.
+    tied = [i for i, x in enumerate(parts) if x == max(parts)]
+    if len(tied) < 2 or not any(kind == "answer" for kind, _, _ in hits):
+        return hits
+    if goal["op"] == "winner":
+        last = goal["domains"][tied[-1]]
+    else:
+        last = (date.fromisoformat(goal["days"][0]) + timedelta(days=tied[-1])).isoformat()
+    reversed_sql = _reverse_ties(sql)
+    rows = query(conn, reversed_sql)[1] if reversed_sql else []
+    return {hit for hit in hits if hit[0] != "answer" or rows and rows[0][hit[1]] == last}
 
 
 def equal(actual, expected, exact=False):
@@ -508,6 +574,16 @@ def _complete(hits, goal, expected):
 @lru_cache(maxsize=1024)
 def _challenge_data(goal_json, seed):
     goal = json.loads(goal_json)
+    if seed == WORLDS:
+        # A distinct world for nearest-rank queries. The original worlds
+        # contain NULLs but no legitimate zero. Keep all of them, including
+        # their original sample sizes, and add a zero-heavy population.
+        records = {}
+        for k, name in enumerate(dict.fromkeys(goal["domains"])):
+            values = [None] * 3 + [0] * 37 + list(range(1 + 100 * k, 64 + 100 * k))
+            random.Random(9827 + k).shuffle(values)
+            records[name] = [("2026-05-01 12:00:00", x, "completed", "1", "1") for x in values]
+        return records, reference(goal, records)
     for attempt in range(12):
         records = challenge(goal, seed + WORLDS * attempt)
         expected, parts = reference(goal, records)
@@ -706,7 +782,7 @@ def _supported_hits(candidates):
 
 
 def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=False):
-    """Check observed output on the frozen DB plus 16 independent row-calculated worlds."""
+    """Check observed output on the frozen DB plus independent row-calculated worlds."""
     candidates = []
     percentiles = {}
     if named and goal["op"] == "stats" and not goal["days"] and not goal["status"]:
@@ -795,7 +871,9 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=
     if not any(kind not in ("size", "rank") for _, hits, _, _ in candidates for kind, _, _ in hits):
         return error
     goal_json = json.dumps(goal, ensure_ascii=False, sort_keys=True)
-    for seed in range(WORLDS):
+    zero_probe = (goal["op"] == "stats" and not goal["days"] and not goal["status"]
+                  and any(re.fullmatch(r"p\d+", m) for m in goal["metrics"]))
+    for seed in range(WORLDS + int(zero_probe)):
         records, (target, operands) = _challenge_data(goal_json, seed)
         survivors = []
         with closing(sqlite3.connect(":memory:")) as conn:
@@ -814,6 +892,8 @@ def verify_evidence(database: Path, goal, expected, events, *, claims=(), named=
                         checked = _matches(rows, goal, target, operands, grouped=True, sql=sql, named=named)
                         checked.update(_observed_sizes(sql, rows, percentiles, records))
                         common = hits & checked
+                        if seed == 0 and goal["op"] in RANK:
+                            common = _tie_hits(conn, sql, common, goal, operands)
                     if common:
                         survivors.append((sql, common, binding, turn))
                 except (ValueError, sqlite3.Error, OverflowError):
