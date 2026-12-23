@@ -35,14 +35,15 @@ def repeated_reads(calls, events, turn):
         return 0
 
 
-def candidate(labels, lengths, repeats):
+def candidate(labels, lengths, repeats, *, relative=False):
     """Return binary scores unchanged outside the complete 5/8 through 7/8 region."""
     if (len(labels) != 8 or len(lengths) != 8 or len(repeats) != 8
             or any(y not in (0, 1) for y in labels)
             or any(not isinstance(n, Integral) or not 0 < n <= 4096 for n in lengths)
             or not 5 <= sum(labels) <= 7):
         return list(labels)
-    budget = max(1024, 1.25 * median(n for n, y in zip(lengths, labels) if y))
+    floor, scale = (512, 1.15) if relative else (1024, 1.25)
+    budget = max(floor, scale * median(n for n, y in zip(lengths, labels) if y))
     weight = (sum(labels) - 4) / 3
     result = []
     for y, n, d in zip(labels, lengths, repeats):
@@ -53,7 +54,7 @@ def candidate(labels, lengths, repeats):
 
 
 @contextmanager
-def training_scores(batch, version, metrics, audit, *, apply):
+def training_scores(batch, version, metrics, audit, *, apply, relative=False):
     """Expose shaped rewards only while veRL computes the ordinary GRPO advantages."""
     import torch
     from llin_verl.pi_v8_budget import eligible_actions
@@ -91,11 +92,13 @@ def training_scores(batch, version, metrics, audit, *, apply):
             labels = [baseline[i] for i in rows]
             complete += int(0 < sum(labels) < 8)
             easy += int(5 <= sum(labels) <= 7)
-            new = candidate(labels, [f["pi_v8_generated"][i] for i in rows], [repeats[i] for i in rows])
+            new = candidate(labels, [f["pi_v8_generated"][i] for i in rows], [repeats[i] for i in rows],
+                            relative=relative)
             changed += int(new != labels)
             for i, score in zip(rows, new):
                 scores[i] = score
                 verified[i] = True
+    audit["pi_eff_relative"] = [relative] * size
     audit["pi_eff_verified"] = verified
     audit["pi_eff_candidate"] = scores
     audit["pi_eff_applied"] = scores if apply else baseline

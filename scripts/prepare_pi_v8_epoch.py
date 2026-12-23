@@ -341,7 +341,7 @@ def main():
     base.write_text(aggregation, encoding="utf-8")
     if probe:
         print(f"PI v8 reward probe, {4 * int(os.environ['TOTAL_TRAINING_STEPS'])} training prompts, "
-              "8 validation prompts, no checkpoints")
+              f"{os.environ.get('PI_V8_PROBE_VALIDATION', '8')} validation prompts, no checkpoints")
     else:
         print("PI v8 guided train=800 validation=200, validate initial, periodic and final policy")
 

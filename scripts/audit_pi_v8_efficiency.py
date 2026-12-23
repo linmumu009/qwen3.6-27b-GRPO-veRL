@@ -80,7 +80,10 @@ def summary(groups, *, is_live=False):
         n = [r["pi_v8_generated"] for r in rows]
         lengths.extend(size for size, label in zip(n, y) if label)
         counts["easy"] += int(5 <= sum(y) <= 7)
-        proposed = y if fallback else candidate(y, n, d)
+        variants = {r.get("pi_eff_relative", False) for r in rows}
+        if len(variants) != 1:
+            raise ValueError("mixed PI length settings within group")
+        proposed = y if fallback else candidate(y, n, d, relative=variants.pop())
         before, after = normalized(y), normalized(proposed)
         if proposed != y:
             counts["changed_groups"] += 1

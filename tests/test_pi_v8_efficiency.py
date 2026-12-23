@@ -161,3 +161,54 @@ def test_real_advantages_and_loss_support(mode):
         rows[0]["trajectory_advantage_mean"] = 0
         with pytest.raises(ValueError, match="advantage mismatch"):
             summary([(1, rows)], is_live=True)
+
+
+def test_relative_probe_only_and_same_plan():
+    kwargs = dict(PI_V8_PROBE_VALIDATION="32")
+    a = plan("16", "--reward-probe", PI_V8_EFFICIENCY="c-audit", **kwargs)
+    c = plan("16", "--reward-probe", PI_V8_EFFICIENCY="c-on", **kwargs)
+    assert a == c
+    assert a["data.val_max_samples"] == a["data.val_batch_size"] == "32"
+    assert a["trainer.total_training_steps"] == "2"
+    plan("16", "--reward-probe", PI_V8_PROBE_VALIDATION="0", ok=False)
+    plan("16", "--full", PI_V8_EFFICIENCY="c-on", ok=False)
+
+
+@pytest.mark.parametrize("apply", [False, True])
+def test_relative_training_vs_strict_audit(tmp_path, apply):
+    path = tmp_path / "trainer.py"
+    path.write_bytes((ROOT / "experimental/separation/ray_trainer.py").read_bytes())
+    patch_trainer(path)
+    original = path.read_text(encoding="utf-8")
+    mode = "c-on" if apply else "c-audit"
+    code = reward_source(reward_source(original, "on"), mode)
+    assert f"apply={apply}, relative=True" in code
+    assert reward_source(code, mode) == code
+    assert reward_source(code, "off") == original
+    b = batch("PPPPPPPE")
+    f, data = b.non_tensor_batch, b.batch
+    f["acc"] = f["success"].copy()
+    f["pi_v8_generated"][0] = 555
+    data["response_mask"][0, 3:557] = 1
+    data["attention_mask"][0, :557] = 1
+    audit = {}
+    initial = data["token_level_rewards"]
+    with training_scores(b, 10, {}, audit, apply=apply, relative=True):
+        normalize(b)
+    assert data["token_level_rewards"] is initial
+    assert audit["pi_eff_relative"] == [True] * 8
+    assert audit["pi_eff_candidate"][0] == pytest.approx(.996640625)
+    assert audit["pi_eff_applied"][0] == pytest.approx(.996640625 if apply else 1.)
+    b, m = apply_strict_correctness_group_gate(b)
+    assert m["grpo/effective_samples"] == 8
+    assert bool(data["advantages"][0, 0] < data["advantages"][1, 0]) == apply
+    assert data["advantages"][7, -1] < 0
+    rows = [dict(success=f["success"][i], score=f["success"][i], judge_state=f["judge_state"][i],
+                 judge_reason=f["judge_reason"][i], train_mask=1, pi_v8_generated=f["pi_v8_generated"][i],
+                 trajectory_active_response_tokens=int(data["response_mask"][i].sum()),
+                 trajectory_advantage_mean=float(data["advantages"][i, data["response_mask"][i].bool()].mean()),
+                 **{k: v[i] for k, v in audit.items()}) for i in range(8)]
+    assert summary([(1, rows)], is_live=True)["changed_passes"] == 1
+    rows[0]["pi_eff_relative"] = False
+    with pytest.raises(ValueError, match="mixed PI length"):
+        summary([(1, rows)], is_live=True)

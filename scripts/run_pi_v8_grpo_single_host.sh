@@ -15,6 +15,10 @@ case "$#:${1:-}" in
   1:--reward-probe)
     export PI_V8_FULL_EPOCH=1 PI_V8_REWARD_PROBE=1 TOTAL_TRAINING_STEPS="${PI_V8_PROBE_BATCHES:-2}" SAVE_FREQ=-1
     [[ "$TOTAL_TRAINING_STEPS" == [12] ]] || { echo "Probe requires 1 or 2 batches" >&2; exit 2; }
+    case "${PI_V8_PROBE_VALIDATION:-8}" in
+      8|32) ;;
+      *) echo "Probe requires 8 or 32 validation prompts" >&2; exit 2 ;;
+    esac
     export PI_V8_EFFICIENCY="${PI_V8_EFFICIENCY:-on}"
     [[ -z "${PI_V8_RESUME_FROM:-}" ]] || { echo "Probe requires a fresh Step 15 start" >&2; exit 2; }
     ;;
@@ -22,7 +26,8 @@ case "$#:${1:-}" in
 esac
 case "${PI_V8_EFFICIENCY:-off}/$PI_V8_FULL_EPOCH" in
   off/*|audit/1|on/1) ;;
-  *) echo "PI_V8_EFFICIENCY=off|audit|on, requires --full or --reward-probe" >&2; exit 2 ;;
+  c-audit/1|c-on/1) [[ "$PI_V8_REWARD_PROBE" == 1 ]] || { echo "C requires --reward-probe" >&2; exit 2; } ;;
+  *) echo "Invalid PI_V8_EFFICIENCY or incompatible run mode" >&2; exit 2 ;;
 esac
 echo "PI v8 efficiency=${PI_V8_EFFICIENCY:-off} probe=$PI_V8_REWARD_PROBE"
 : "${RUN_NAME:?Supply a new run name}"

@@ -69,7 +69,7 @@ if [[ "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
     actor_rollout_ref.rollout.val_kwargs.temperature="$temperature"
     actor_rollout_ref.rollout.val_kwargs.top_p=0.95 actor_rollout_ref.rollout.val_kwargs.top_k=-1)
   if [[ "${PI_V8_REWARD_PROBE:-0}" == 1 ]]; then
-    validation+=(data.val_max_samples=8 data.val_batch_size=8)
+    validation+=(data.val_max_samples="${PI_V8_PROBE_VALIDATION:-8}" data.val_batch_size="${PI_V8_PROBE_VALIDATION:-8}")
   fi
 fi
 export TOTAL_ROLLOUT_GROUPS="$((TOTAL_TRAINING_STEPS * GROUPS_PER_STEP))"

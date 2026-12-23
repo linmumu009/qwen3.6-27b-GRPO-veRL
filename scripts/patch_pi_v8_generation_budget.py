@@ -59,7 +59,7 @@ def reward_source(text, mode):
     begin = "            # PI_V8_EFFICIENCY_BEGIN\n"
     end = "            # PI_V8_EFFICIENCY_END\n"
     anchor = "            batch = compute_advantage(\n"
-    if mode not in ("off", "audit", "on"):
+    if mode not in ("off", "audit", "on", "c-audit", "c-on"):
         raise ValueError("invalid PI efficiency mode")
     if begin in text:
         if text.count(begin) != 1 or text.count(end) != 1:
@@ -79,8 +79,8 @@ def reward_source(text, mode):
         raise RuntimeError("unexpected PI advantage call")
     header = """            from llin_verl.pi_v8_efficiency import training_scores
             with training_scores(batch, int(getattr(self, "current_param_version", self.global_steps - 1)),
-                                 metrics, self.reward_extra_infos_dict, apply=APPLY):
-""".replace("APPLY", str(mode == "on"))
+                                 metrics, self.reward_extra_infos_dict, apply=APPLY, relative=RELATIVE):
+""".replace("APPLY", str(mode in ("on", "c-on"))).replace("RELATIVE", str(mode.startswith("c-")))
     text = text[:start] + begin + header + indent(original, "    ") + end + text[stop:]
     compile(text, TRAINER, "exec")
     return text
@@ -103,6 +103,6 @@ def install(root, efficiency="off"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--efficiency", choices=("off", "audit", "on"), default="off")
+    parser.add_argument("--efficiency", choices=("off", "audit", "on", "c-audit", "c-on"), default="off")
     args = parser.parse_args()
     install(args.root, args.efficiency)
