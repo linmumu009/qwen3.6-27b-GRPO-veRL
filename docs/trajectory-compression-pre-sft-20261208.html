@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qwen3.6-27B 轨迹压缩能力测试｜SFT 前三题对照</title>
+<meta name="description" content="同一基座模型的三道物流数仓任务。对照原提示和限步执行方案的工具轮数、调用次数、时长与业务输出，逐轮复盘揽收日报。">
+<style>
+:root{--ink:#172e34;--muted:#506971;--paper:#f6f7f3;--line:#d7e0dc;--dark:#102f34;--accent:#006b5c;--mint:#9ae8cb;--fog:#e5f3ec;--orange:#99401f;--mono:Consolas,"SFMono-Regular",monospace;--serif:"Songti SC","STSong","SimSun",serif}
+*{box-sizing:border-box}
+html{scroll-padding-top:78px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.78 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:4px}
+a:focus-visible,summary:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid #cb792d;outline-offset:3px}
+h1,h2,h3,h4,h5,p,ul,figure,blockquote{margin:0}
+p+p{margin-top:12px}
+code,pre{font: .9em/1.65 var(--mono);overflow-wrap:anywhere}
+pre{background:#f3f6f5;padding:16px;white-space:pre-wrap;word-break:break-word;margin:8px 0 4px;color:#203f45;border-radius:6px}
+code{color:#2b5963}
+small,.note,figcaption{font-size:14px;color:var(--muted);line-height:1.75}
+.note,figcaption{display:block;margin-top:12px}
+.wrap{width:min(1120px,90%);margin:auto}
+.hero{background:var(--dark);color:#f7faf6}
+.mast,.brand,.bar,.row,.legend,.measure,.cap,.scope,.pairtitle{display:flex;align-items:center}
+.mast,.bar,.cap,.pairtitle{justify-content:space-between;gap:16px}
+.mast{padding:24px 0;letter-spacing:.05em;font-size:13px;color:#c1d7d6;border-bottom:1px solid #385459}
+.brand{gap:12px;font-weight:700;color:#f4faf7;letter-spacing:.09em}
+.brand svg{width:34px;height:24px}
+.mast time{font-family:var(--mono);color:#e5f4ec}
+.intro{display:grid;grid-template-columns:1.16fr 1fr;gap:6%;padding:54px 0 52px;align-items:center}
+.kicker{font-size:14px;font-weight:bold;letter-spacing:.12em;color:var(--mint)}
+h1{font-size:clamp(34px,3.6vw,51px);letter-spacing:.015em;line-height:1.28;margin:13px 0 17px;font-weight:750}
+.lede{font-size:17px;line-height:1.85;color:#d0dfdf;max-width:32em}
+.lede strong{color:var(--mint)}
+.figure{padding:24px 26px 20px;border:1px solid #416368;border-radius:14px;background:#17393e}
+.figure h2{font-size:17px}
+.legend{gap:18px;font-size:13px;margin:13px 0 16px;color:#e0ebeb}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:#a0b8c3}
+.legend span+span:before{background:var(--mint)}
+.plotrow{display:grid;grid-template-columns:46px 1fr 100px;align-items:center;gap:14px;font-size:15px;padding:10px 0}
+.ticks{display:grid;grid-template-columns:repeat(22,1fr);gap:2px}
+.ticks i{background:#a0b8c3;height:9px;border-radius:1px}
+.ticks.b{margin-top:5px}
+.ticks.b i{background:var(--mint)}
+.measure{justify-content:flex-end;font:600 22px/1 var(--mono);gap:7px}
+.measure i,.measure small{font:14px/1.25 system-ui;color:#cadcdc}
+.measure b{color:var(--mint)}
+.figure figcaption{border-top:1px solid #416368;padding-top:13px;color:#c9dddd;font-size:13px}
+nav{position:sticky;top:0;z-index:10;border-bottom:1px solid var(--line);background:#fff}
+.bar{min-height:60px}
+.links{display:flex;gap:clamp(13px,2.5vw,40px);align-items:center}
+.links a{text-decoration:none;white-space:nowrap;font-size:14px;color:#405861;padding:17px 0 15px;border-bottom:3px solid transparent}
+.links a:hover,.links a[aria-current]{border-color:var(--accent);color:var(--accent)}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:7px;padding:7px 13px;font:inherit;font-size:14px;color:var(--accent);font-weight:bold}
+button:hover{background:var(--fog)}
+section{padding:54px 0;border-bottom:1px solid #ccd9d5}
+.heading{display:flex;align-items:center;gap:16px;margin-bottom:23px}
+.heading span{color:var(--accent);font:600 18px var(--mono);border-right:1px solid #9bb9b3;padding:3px 16px 3px 0}
+h2{font-size:clamp(24px,2.15vw,32px);line-height:1.4;letter-spacing:.01em}
+h3{font-size:21px;line-height:1.55;margin:34px 0 12px}
+h4{font-size:17px;line-height:1.6;margin:0 0 7px}
+h5{font-size:15px;margin:20px 0 6px}
+h5:first-child{margin-top:0}
+.question{font:bold clamp(21px,2vw,27px)/1.75 var(--serif);max-width:40em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px 0}
+.grid>*{min-width:0}
+.paper,.rollup{background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px}
+.subtle{color:var(--muted)}
+.hyp{border-top:2px solid #90aba7;padding:15px 0 0}
+.grid .hyp:last-child{border-color:#c1926f}
+.tag{display:inline-flex;width:24px;height:24px;border-radius:5px;font:700 14px var(--mono);align-items:center;justify-content:center;vertical-align:middle;background:#e2eaf0;color:#355165}
+.tag.B{background:#d6efe5;color:#006150}
+.paper h4 .tag{margin-right:6px;vertical-align:1px}
+.paper p,.hyp p{font-size:15px}
+.paper.bpaper{border-color:#b3d8c8}
+.note strong,.accent{color:var(--accent)}
+.warn{color:var(--orange)}
+aside{margin-top:20px;background:#e8f1ed;border-left:3px solid var(--accent);padding:16px 20px;font-size:15px;line-height:1.85}
+aside.caution{background:#faf0e5;border-color:#c57d4d}
+details{border-top:1px solid var(--line);background:transparent}
+details:last-child{border-bottom:1px solid var(--line)}
+details summary{cursor:pointer;list-style:none;padding:13px 2px;position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;font-weight:600;color:#244951;font-size:15px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:20px var(--mono);color:var(--accent);flex:none}
+details[open]>summary:after{content:"−"}
+summary:hover{color:var(--accent)}
+.inside{padding:3px 1px 18px}
+.inside pre{background:#edf2f0}
+.inset{margin-top:19px}
+.scroll{overflow:auto;max-width:100%;border-radius:8px;border:1px solid var(--line);background:white}
+table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:15px;text-align:right}
+caption{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+th,td{padding:11px 16px;border-bottom:1px solid #e1e9e6;font-weight:400}
+thead th{color:#465e63;background:#edf2f0;font-size:14px;font-weight:600}
+tbody th,thead th:first-child{text-align:left;font-weight:600}
+tbody tr:last-child>*{border-bottom:0}
+.bline{background:#f3f9f6}
+.focus{background:#eaf6ef;font-weight:600}
+.focus td,.metrics td:nth-child(3){font-weight:700;color:var(--accent)}
+tbody tr:hover{background:#eff5f3}
+.cap{margin-bottom:14px;flex-wrap:wrap}
+.cap h3{margin:0}
+.rollup{margin:20px 0 25px}
+.scope{background:#e9f0ed;border-radius:8px;gap:2px;padding:4px}
+.scope button{font-size:14px;border:none;color:#476068;border-radius:5px}
+.scope button[aria-pressed=true]{color:white;background:var(--accent)}
+.summaryline{font-size:17px;margin:0 0 16px;line-height:1.7}
+.summaryline b{color:var(--accent)}
+.series{display:grid;grid-template-columns:76px minmax(0,1fr) 112px;gap:10px;align-items:center;font-size:14px;padding:7px 0}
+.series:nth-child(2n+3){border-top:1px solid var(--line);padding-top:15px;margin-top:8px}
+.series small{text-align:right}
+.numbers{display:flex;gap:4px;flex-wrap:wrap}
+.num{display:inline-grid;place-items:center;width:27px;height:29px;font:600 14px var(--mono);border-radius:4px;background:#e8eef1;color:#284758}
+.g0.v2{background:#d4dfe6}.g0.v3{background:#bacfda}.g0.v4{background:#93b2c2}
+.g1{background:#dff3ea;color:#054f43}.g1.v2{background:#bcead8}.g1.v3{background:#90d7c0}.g1.v4{background:#60c5a9}
+.audit{white-space:normal;text-align:left;table-layout:fixed}
+.audit th:first-child{width:13%}
+.audit th:nth-child(2){width:26%}
+.audit th:nth-child(3){width:29%}
+.audit td,.audit th{vertical-align:top}
+.audit b{color:var(--orange)}
+.takeaway{background:#123c3c;color:#f3fcf9;border-radius:13px;padding:26px 30px}
+.takeaway b{color:#a8ecd1}
+.takeaway p:first-child{font-size:20px;font-weight:bold;line-height:1.7}
+.casequote{font-size:20px;font-weight:bold;line-height:1.8}
+.pairtitle{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.pairtitle strong{font-size:18px}
+.pairtitle small{font-weight:600}
+.casegrid{align-items:start}
+.step summary{display:grid;grid-template-columns:26px minmax(0,1fr) 38px 14px;gap:9px;align-items:baseline;padding:12px 0;font-size:15px}
+.step summary small{display:block;font-weight:400;line-height:1.6;font-size:14px;color:#425e64;margin-top:4px}
+.step .index,.counter{font:600 14px var(--mono);color:var(--accent)}
+.step em{display:inline-block;font:500 12px system-ui;background:#faeadd;color:#963813;padding:0 5px;border-radius:4px;margin-left:6px}
+.step .call{font-size:13px}
+.call+.call{margin-top:12px}
+.step pre{font-size:13px;padding:10px}
+.evidence{margin-top:24px}
+.slot{font-size:14px}
+.slot :is(th,td){padding:9px 10px}
+.slot .bad{color:var(--orange);font-weight:bold;background:#ffefe0}
+.sqlout{font:14px/1.6 var(--mono);color:var(--accent)}
+.sources{padding-left:0;list-style:none}
+.sources li{padding:9px 0;display:grid;grid-template-columns:125px 1fr;column-gap:10px;font-size:14px;border-bottom:1px solid var(--line)}
+.sources small{grid-column:2;font-size:12px}
+footer{padding:30px 0 56px}
+footer p{font-size:14px;color:var(--muted)}
+.foot{display:flex;justify-content:space-between;gap:16px;margin-top:24px;align-items:baseline;font-size:14px}
+.foot a{flex:none}
+[hidden]{display:none!important}
+@media(max-width:950px){
+ .intro{gap:4%;grid-template-columns:1fr 1fr}
+ .figure{padding:20px}
+ .plotrow{grid-template-columns:42px 1fr 84px;gap:9px}
+ .measure{font-size:19px;gap:5px}
+ .paper,.rollup{padding:18px}
+ .casegrid{grid-template-columns:1fr}
+ .links{gap:22px}
+ .wide{min-width:800px}
+}
+@media(max-width:760px){
+ body{font-size:15px}
+ .wrap{width:91%}
+ .intro,.grid{grid-template-columns:1fr;gap:18px}
+ .intro{padding:30px 0}
+ .figure{padding:16px 18px}
+ .mast{font-size:12px;padding:17px 0}
+ .brand{letter-spacing:.03em;gap:7px}
+ .mast .dateword,.navnum{display:none}
+ h1{font-size:clamp(29px,7.4vw,37px)}
+ .lede{font-size:15px}
+ .links{width:100%;justify-content:space-between;gap:7px}
+ .links a{font-size:13px;padding:14px 0 10px}
+ .bar{min-height:0}
+ nav button{display:none}
+ section{padding:34px 0}
+ .heading{margin-bottom:16px;gap:10px}
+ .heading span{padding-right:10px;font-size:15px}
+ h2{font-size:23px}
+ h3{font-size:19px;margin-top:28px}
+ .question{font-size:20px}
+ .paper,.rollup{padding:15px}
+ .series{grid-template-columns:1fr auto;gap:6px}
+ .numbers{grid-row:2;grid-column:1/-1;gap:3px}
+ .num{width:24px;height:26px}
+ .series small{grid-column:2;grid-row:1}
+ .scope{width:100%;justify-content:space-between}
+ .scope button{font-size:13px;padding:7px;flex:1}
+ .metrics{font-size:13px}
+ .metrics :is(td,th){padding:9px 6px}
+ .metrics thead th{font-size:12px}
+ .metrics th{white-space:normal}
+ .metrics thead th{white-space:nowrap;padding:7px 4px}
+ .metrics thead span{display:block}
+ .metrics th:first-child{min-width:5.5em}
+ .scroll:not(.auditbox) :is(thead th:first-child,tbody th){position:sticky;left:0;background:#edf3f1}
+ .audit,.audit tbody,.audit tr,.audit td,.audit th{display:block;width:100%!important}
+ .audit thead{display:none}
+ .audit th{background:#e9f2ef}
+ .audit td:before{display:block;font-size:13px;font-weight:bold;color:var(--accent);content:attr(data-head)}
+ .takeaway{padding:20px}
+ .casequote,.takeaway p:first-child{font-size:18px}
+ .sources li{display:block}
+ .sources code,.sources small{display:block}
+ .pairtitle{flex-wrap:wrap;gap:4px}
+ .step summary{grid-template-columns:23px minmax(0,1fr) 35px 12px;gap:6px}
+ pre{padding:12px;font-size:13px}
+}
+@media(max-width:380px){.links a{font-size:12px}.metrics{font-size:12px}.metrics :is(th,td){padding:8px 4px}.mast{font-size:11px}.figure .legend{font-size:12px;gap:10px}}
+@media print{
+ @page{size:A4;margin:14mm 13mm}
+ body{font-size:10pt;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .wrap{width:100%}
+ nav,.scope,.foot a,footer details,.expanders,.noprint{display:none!important}
+ .hero,.figure,.takeaway{background:#fff;color:var(--ink);border-color:#a3bfb8}
+ .hero :is(.brand,.mast,.kicker,time,.lede,.legend,small,figcaption,.measure i),.hero b,.hero strong,.takeaway b{color:var(--ink)}
+ .mast{padding:5px 0 9px}
+ .intro{padding:18px 0;gap:3%}
+ .lede,body .paper p,.note,figcaption,small,.hyp p,.summaryline,aside{font-size:9.5pt}
+ h1{font-size:23pt}.figure{padding:12px}
+ .plotrow{grid-template-columns:34px 1fr 76px;gap:5px;padding:5px 0}
+ .measure{font-size:13pt}
+ .legend{font-size:9pt;gap:8px}
+ .heading{margin-bottom:12px}
+ h2{font-size:16pt}h3{font-size:13pt;margin:18px 0 8px}h4{font-size:11pt}
+ h2,h3,h4,.heading,.cap{break-after:avoid}
+ section{padding:20px 0}
+ .question,.casequote,.takeaway p:first-child{font-size:13pt}
+ .grid{gap:12px;margin:12px 0}
+ .takeaway,.paper,.rollup{padding:12px}
+ .paper,aside,.rollup,.takeaway,table,.step,.figure,.hyp,.evidence,.series{break-inside:avoid}
+ .scroll{overflow:visible}
+ table,.wide,.slot{font-size:9pt;min-width:0}
+ th,td,.slot :is(th,td),thead th{font-size:9pt;padding:6px 7px}
+ .series{grid-template-columns:68px 1fr 91px;padding:5px 0}
+ .num{width:18px;height:20px;font-size:11px}
+ .summaryline,.note{margin:6px 0}
+ .casegrid{display:block}
+ .casegrid>.paper{break-inside:auto;margin:8px 0}
+ .casegrid .step summary{padding:4px 0;font-size:9.5pt;display:grid;grid-template-columns:23px 1fr 38px}
+ .step summary small{font-size:9pt;display:inline;margin-left:8px}
+ .step summary:after,.step .inside{display:none}
+ .step .counter,.step .index{font-size:9pt}
+ .cap{margin-bottom:8px}
+ .grid .inset,details:not(.step){display:none}
+ .printboth[hidden]{display:block!important}
+ .printboth+.printboth{margin-top:20px}
+ footer{padding:12px 0}
+ body{line-height:1.55}
+ h3{margin:12px 0 6px}
+ .mast{padding:2px 0 7px}
+ .intro{padding:12px 0}
+ .legend{margin:6px 0}
+ .plotrow{padding:4px 0}
+ .figure figcaption{margin-top:6px;padding-top:5px}
+ .heading{margin-bottom:9px}
+ section{padding:13px 0}
+ #design .inset,#results .inset:has(details){display:none}
+ .hyp{padding-top:9px}
+ .grid{margin:9px 0}
+ .paper,.takeaway,.rollup{padding:10px}
+ p+p{margin-top:6px}
+ aside{margin-top:10px;padding:10px 14px;line-height:1.55}
+ .question{line-height:1.5}
+ .rollup{margin:10px 0;border:none;padding:0}
+ .rollup h3{display:none}
+ .rollup .cap{margin:0}
+ .rollup th,.rollup td{padding:5px 9px}
+ #results{break-before:page;padding:0 0 14px}
+ .bytask,.timingtitle,#example,.casegrid>.bpaper{break-before:page}
+ #example{padding-top:0}
+ .num{height:18px}
+ .series{padding:4px 0}
+ .series:nth-child(2n+3){padding-top:7px;margin-top:3px}
+ .paper .inset{margin-top:6px}
+ .wide td,.wide th{padding:5px 7px}
+ .audit td,.audit th{line-height:1.6}
+ #results{padding-bottom:4px}
+ #conclusion{padding-top:10px}
+ .pairtitle{padding-bottom:7px;margin-bottom:6px}
+ .evidence{margin-top:12px}
+ .casegrid .step summary{padding:5px 0}
+ .step summary small:before{content:"　"}
+ #example h3{margin-top:12px}
+ .casegrid .bpaper{break-inside:avoid}
+ footer .foot{margin-top:10px}
+ .tag{width:19px;height:19px;font-size:12px}
+ .subtle{font-size:9pt}
+}
+</style>
+</head>
+<body id="top">
+<header class="hero">
+ <div class="wrap">
+  <div class="mast">
+   <div class="brand"><svg viewBox="0 0 36 24" aria-hidden="true" fill="#9ae8cb"><rect x="0" y="1" width="34" height="5" rx="1"/><rect x="0" y="10" width="23" height="5" rx="1"/><rect x="0" y="19" width="12" height="5" rx="1"/></svg> 轨迹压缩研究　/　SFT 前测</div>
+   <span><span class="dateword">实验日期　</span><time datetime="2026-12-08">2026.12.08</time></span>
+  </div>
+  <div class="intro">
+   <div>
+    <div class="kicker">Qwen3.6-27B　·　原生基座</div>
+    <h1>给出执行步骤后，<br>工具调用能缩到几轮？</h1>
+    <p class="lede">在逐轮提示和运行器限制下，模型用 <strong>4、5、5 轮</strong>交付了三份报告。两边都交付的能耗和揽收题，合计从 <strong>38 轮降至 9 轮</strong>。三份新报告均有统计问题。</p>
+   </div>
+   <figure class="figure" aria-label="三道题工具调用轮数对比">
+    <h2>每格代表一轮工具调用</h2>
+    <div class="legend"><span>A　原提示</span><span>B　步骤提示＋运行约束</span></div>
+    <div class="plotrow"><span>能耗</span><div class="pair" aria-hidden="true"><div class="ticks a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ticks b"><i></i><i></i><i></i><i></i></div></div><div class="measure"><span class="an">22</span><i>→</i><b>4</b><small>轮</small></div></div><div class="plotrow"><span>揽收</span><div class="pair" aria-hidden="true"><div class="ticks a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ticks b"><i></i><i></i><i></i><i></i><i></i></div></div><div class="measure"><span class="an">16</span><i>→</i><b>5</b><small>轮</small></div></div><div class="plotrow"><span>分拣<sup>*</sup></span><div class="pair" aria-hidden="true"><div class="ticks a"><i></i><i></i><i></i><i></i><i></i></div><div class="ticks b"><i></i><i></i><i></i><i></i><i></i></div></div><div class="measure"><span class="an">5</span><i>→</i><b>5</b><small>轮</small></div></div>
+    <figcaption>* 分拣 A 在第 5 轮后提前结束，未交付。B 用同样的轮数完成了诊断。</figcaption>
+   </figure>
+  </div>
+ </div>
+</header>
+<nav aria-label="报告目录">
+ <div class="bar wrap">
+  <div class="links">
+   <a href="#hypothesis"><span class="navnum">01　</span>研究假设</a>
+   <a href="#design"><span class="navnum">02　</span>实验设计</a>
+   <a href="#results"><span class="navnum">03　</span>实验结果</a>
+   <a href="#conclusion"><span class="navnum">04　</span>研究结论</a>
+   <a href="#example"><span class="navnum">05　</span>同题示例</a>
+  </div>
+  <button type="button" id="print">打印报告</button>
+ </div>
+</nav>
+<main class="wrap">
+ <section id="hypothesis">
+  <div class="heading"><span>01</span><h2>研究假设</h2></div>
+  <p class="question">在短轨迹监督微调（SFT）之前，原生模型能否依据给定的查数计划，把彼此独立的操作放在同一轮，减少反复探索，并交付一份经得起核查的报告？</p>
+  <div class="grid">
+   <div class="hyp"><h4>假设一　模型能执行短计划</h4><p>给定关键字段、查询顺序和调用预算，模型能自行编写 SQL，在 4–6 个工具轮内取证、核对并完成交付，且不发起计划外调用。</p></div>
+   <div class="hyp"><h4>假设二　压缩后仍能答对</h4><p>缩短执行流程后，模型仍能选对统计范围、保留所需明细，并让报告中的数字与原库一致。用原库核查这一点，避免把工具返回成功当作答对。</p></div>
+  </div>
+  <p class="subtle">这次前测要区分两项能力。模型能否<strong>照着计划做</strong>，可以直接观察。模型能否<strong>只看原题就自行规划</strong>同样短的路径，还需另外验证。</p>
+ </section>
+ <section id="design">
+  <div class="heading"><span>02</span><h2>实验设计</h2></div>
+  <p>从 Step 100 → 120 续训留存的 320 条轨迹中，按工具调用次数选取 30–35、35–40、40–45 次区间各一条，得到能耗、揽收、分拣三道物流数仓题。这 320 条历史轨迹的调用次数中位数为 34 次，90 分位数为 59 次。随后在五号机用<strong>同一原生 Qwen3.6-27B</strong> 重跑两组，每题每组取一次记录。</p>
+  <div class="grid">
+   <div class="paper">
+    <h4><span class="tag A">A</span> 原提示 · 自行探索</h4>
+    <p>保留原始业务题、沙箱布局及先读字典的要求。模型自行决定查哪些表、何时并行、如何处理报错，以及怎样组织交付。</p>
+    <p class="subtle">开放 read、bash、edit、write。原始输入与三条历史样本逐题相同。</p>
+   </div>
+   <div class="paper bpaper">
+    <h4><span class="tag B">B</span> 追加步骤 · 按计划执行</h4>
+    <p>保留 A 的用户输入，再追加每轮任务、字典行段、字段与关联键、日期口径、调用预算和交付要求。同轮请求一次发出，下轮使用前一轮结果。</p>
+    <p class="subtle">仅开放 read、受限 bash、write。运行器逐步核验路径、表和次数，禁止重试。模型自行写 SQL 和报告，提示不含查询结果。</p>
+   </div>
+  </div>
+  <p><strong>共同条件</strong>　v15 物流数据库、补齐的同一版本数据字典、业务文档、8 张 NPU、TP 8、推理强度 medium。三题同批运行，每题采样一次。两组每轮最多执行 4 次调用。</p>
+  <aside><strong>对照边界</strong>　B 同时改变了用户指令、可用工具和 SQL 执行方式。A 通过原沙箱命令行调用，B 由运行器校验 SQL 后在进程内执行只读查询。两组工具耗时差距包含实现差异，不能把所有提速归因于提示词。</aside>
+  <div class="inset">
+   <details><summary>查看三道题的实际用户输入与逐轮预算</summary><div class="inside">
+    <p class="note">下列为 B 组的用户消息原文。每题从“沙箱布局”到任务句末与 A 组一致，后续内容是追加的执行计划。</p>
+    <details class=""><summary>能耗成本简报 · task_000213　4 轮 / 7 次</summary><div class="inside"><pre>沙箱布局：
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+任务：麻烦基于能耗成本分析宽表最新一期的数据，整理一份业务表现的简要汇报。
+
+本题固定 4 个工具轮，合计最多 7 次。各轮的调用数依次为 2 / 2 / 2 / 1。
+同一轮的全部调用彼此独立，请在同一条 assistant 消息里同时发出该轮所有调用。等本轮结果齐了再发下一轮。不要把一轮拆成多次发，也不要在同一条消息里发两轮。最后一轮之后直接给用户摘要和文件路径，最终回复不调用工具。
+运行器按轮和步骤限制读写路径、SQL 访问表和每步次数。禁止增加调用、列目录、查点命令、用 edit、执行脚本或重试。每个动作即使失败也占用该步，继续其余计划并在结果中如实交代。
+每个 bash 调用传两个参数，step 用下面的固定标识，command 写成 sqlite3 -header -csv /workspace/logistics.sqlite &quot;一条你自己编写的 SELECT 或 WITH&quot;。SQL 中用单引号表示日期和文本。不用 -column、前置注释、多个语句、管道或重定向。没有给定任何查询结果，所有数字以工具返回为准。
+
+第 1 轮（同一条消息发出 2 个调用）
+- 1.1 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 448, &quot;limit&quot;: 55}。确认能耗成本宽表字段、日期和状态口径。
+- 1.2 read，参数 {&quot;path&quot;: &quot;/workspace/documents/doc_042_能耗成本分析宽表操作手册.md&quot;, &quot;offset&quot;: 31, &quot;limit&quot;: 37}。读取汇报规范和业务口径，用于确定简报的结构。
+
+第 2 轮（同一条消息发出 2 个调用）
+- 2.1 bash，step=energy_totals，允许表 dim_dws_energy_cost_analysis。用最大 date(stat_date) 选取最新统计日的整批快照。按 status 给出记录数、总能耗成本、非空节能率数和平均节能率，另返回全量总计。
+- 2.2 bash，step=energy_coverage，允许表 dim_dws_energy_cost_analysis。用相同最新快照口径确定业务日期 time_slot 的范围，以及设备、区域和空值覆盖。厘清快照日期与业务日期。
+
+第 3 轮（同一条消息发出 2 个调用）
+- 3.1 bash，step=energy_cases，允许表 dim_dws_energy_cost_analysis。在最新一期里按总能耗从高到低取最值得关注的少量记录，同时用 CTE/UNION ALL 给出非空节能率最低的少量记录。返回设备、区域、业务日期、两项指标和状态。对文本数值 CAST 后排序。
+- 3.2 bash，step=energy_months，允许表 dim_dws_energy_cost_analysis。只用同一快照的 data_ready 记录，按 time_slot 的业务月份给出样本量、成本和平均节能率，检查分层表现。明确这是快照内业务月比较。
+
+第 4 轮（同一条消息发出 1 个调用）
+- 4.1 write，path=/workspace/reports/energy_brief.md。输出中文简报。标明统计日期、业务覆盖、全量与 data_ready 的口径、非就绪数及比例、高成本和低节能案例、可执行建议。数字以工具输出为准。</pre></div></details><details class=""><summary>揽收运营日报 · task_000030　5 轮 / 9 次</summary><div class="inside"><pre>沙箱布局：
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。
+
+本题固定 5 个工具轮，合计最多 9 次。各轮的调用数依次为 3 / 2 / 2 / 1 / 1。
+同一轮的全部调用彼此独立，请在同一条 assistant 消息里同时发出该轮所有调用。等本轮结果齐了再发下一轮。不要把一轮拆成多次发，也不要在同一条消息里发两轮。最后一轮之后直接给用户摘要和文件路径，最终回复不调用工具。
+运行器按轮和步骤限制读写路径、SQL 访问表和每步次数。禁止增加调用、列目录、查点命令、用 edit、执行脚本或重试。每个动作即使失败也占用该步，继续其余计划并在结果中如实交代。
+每个 bash 调用传两个参数，step 用下面的固定标识，command 写成 sqlite3 -header -csv /workspace/logistics.sqlite &quot;一条你自己编写的 SELECT 或 WITH&quot;。SQL 中用单引号表示日期和文本。不用 -column、前置注释、多个语句、管道或重定向。没有给定任何查询结果，所有数字以工具返回为准。
+
+第 1 轮（同一条消息发出 3 个调用）
+- 1.1 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1098, &quot;limit&quot;: 24}。确认 fact_pickup 的主键、时间、状态和耗时字段。
+- 1.2 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1568, &quot;limit&quot;: 49}。确认 fact_waybill 的主键、货重、体积、产品、服务、状态及线路外键。
+- 1.3 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1373, &quot;limit&quot;: 28}。确认 fact_route 的主键和线路名称。
+
+第 2 轮（同一条消息发出 2 个调用）
+- 2.1 bash，step=pickup_detail，允许表 fact_pickup。用 timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27; 拉出全天全部揽收明细，按 timestamp、pickup_id 排序，含 pickup_id、waybill_no、timestamp、operator_id、location、duration_hours、status、remark。不要抽样。
+- 2.2 bash，step=pickup_kpis，允许表 fact_pickup。用同一日期口径按状态返回票数、非空时长数、平均时长；另用 CTE 或 UNION ALL 返回全天总量、平均时长及缺失位置和时长数。
+
+第 3 轮（同一条消息发出 2 个调用）
+- 3.1 bash，step=pickup_cargo，允许表 fact_pickup、fact_waybill。用已确认的 waybill_no LEFT JOIN。返回当天运单匹配覆盖、总 cargo_weight_kg、总 cargo_volume_m3，并按 product_type 或 service_type 分组给出票量。保留无匹配揽收行。
+- 3.2 bash，step=pickup_routes，允许表 fact_pickup、fact_waybill、fact_route。按同一口径，以 waybill_no 连运单，再用 fact_waybill.fact_route_id 对 fact_route.route_id。按 route_name 计数并保留未匹配组。
+
+第 4 轮（同一条消息发出 1 个调用）
+- 4.1 bash，step=pickup_followup，允许表 fact_pickup、fact_waybill。用第 2 轮查到的状态和时间口径，拉取 exception、failed、pending 及缺失时长或位置的记录，联查原始运单状态。给出有单据证据的优先跟进行，区分揽收状态和运单状态。
+
+第 5 轮（同一条消息发出 1 个调用）
+- 5.1 write，path=/workspace/reports/pickup_2026-05-05.md。写中文日报。报告总量、状态、时长和空值、货量、线路和时段，指出需要跟进的记录。把第 2 轮的每条揽收明细逐条写入附件表，一个 pickup_id 一行，核对其行数与总量一致。</pre></div></details><details class=""><summary>分拣异常诊断 · task_000026　5 轮 / 10 次</summary><div class="inside"><pre>沙箱布局：
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+任务：2026年5月23日这天的分拣记录里，暴露出哪些关键问题？针对这些问题，有什么切实可行的优化思路？
+
+本题固定 5 个工具轮，合计最多 10 次。各轮的调用数依次为 4 / 2 / 2 / 1 / 1。
+同一轮的全部调用彼此独立，请在同一条 assistant 消息里同时发出该轮所有调用。等本轮结果齐了再发下一轮。不要把一轮拆成多次发，也不要在同一条消息里发两轮。最后一轮之后直接给用户摘要和文件路径，最终回复不调用工具。
+运行器按轮和步骤限制读写路径、SQL 访问表和每步次数。禁止增加调用、列目录、查点命令、用 edit、执行脚本或重试。每个动作即使失败也占用该步，继续其余计划并在结果中如实交代。
+每个 bash 调用传两个参数，step 用下面的固定标识，command 写成 sqlite3 -header -csv /workspace/logistics.sqlite &quot;一条你自己编写的 SELECT 或 WITH&quot;。SQL 中用单引号表示日期和文本。不用 -column、前置注释、多个语句、管道或重定向。没有给定任何查询结果，所有数字以工具返回为准。
+
+第 1 轮（同一条消息发出 4 个调用）
+- 1.1 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1401, &quot;limit&quot;: 24}。确认分拣表日期、耗时、状态和运单号。
+- 1.2 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1695, &quot;limit&quot;: 25}。确认运单事件的真实关联键和时间字段。
+- 1.3 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 753, &quot;limit&quot;: 24}。确认货损记录的真实关联键、时间和原因字段。
+- 1.4 read，参数 {&quot;path&quot;: &quot;/workspace/documents/doc_022_冷链分拣中心管理规范.md&quot;, &quot;offset&quot;: 18, &quot;limit&quot;: 43}。读取处理流程和管理要求，找能落地的措施。
+
+第 2 轮（同一条消息发出 2 个调用）
+- 2.1 bash，step=sort_detail，允许表 fact_sorting。用 timestamp &gt;= &#x27;2026-05-23&#x27; AND timestamp &lt; &#x27;2026-05-24&#x27; 拉出全天分拣记录、工位、状态、备注和时长，不抽样。
+- 2.2 bash，step=sort_baseline，允许表 fact_sorting。并行比较 2026-05-20 至 2026-05-26 每天的记录数、异常数及平均耗时。上界 timestamp &lt; &#x27;2026-05-27&#x27;。
+
+第 3 轮（同一条消息发出 2 个调用）
+- 3.1 bash，step=sort_events，允许表 fact_sorting、fact_waybill_event。用第 2 轮日期筛出的运单为队列，按事件表 fact_waybill_id = 分拣运单号关联，输出命中事件、发生时间、节点和类型，区分当天与异日。只返回与该队列有关的有限记录。
+- 3.2 bash，step=sort_damage，允许表 fact_sorting、fact_cargo_damage_record。独立用同一队列按货损表 fact_waybill_id = 分拣运单号关联，输出时间、原因和货损记录标识，区分当天与异日。存在关联不代表分拣造成货损。
+
+第 4 轮（同一条消息发出 1 个调用）
+- 4.1 bash，step=sort_latency，允许表 fact_sorting。核对当天耗时是否集中在异常件。按 status 汇总记录数、超过 24/72 小时的计数、平均及最长时长，用于确定优先排查对象。阈值只作分析分组。
+
+第 5 轮（同一条消息发出 1 个调用）
+- 5.1 write，path=/workspace/reports/sorting_2026-05-23.md。交付中文诊断，至少覆盖当天规模、异常和耗时对比，将异日事件及货损证据与当天问题分开。每条建议写清动作、负责角色和监控指标，对原因证据不足的情况列出待核验项。</pre></div></details>
+   </div></details>
+   <details><summary>区分历史续训轨迹、原提示复测和限步复测</summary><div class="inside">
+    <div class="scroll" role="region" tabindex="0" aria-label="三组轨迹的工具轮数与实际调用次数"><table class="wide"><caption>三组轨迹的工具轮数与实际调用次数</caption><thead><tr><th scope="col">题目</th><th scope="col">历史来源</th><th scope="col">历史续训</th><th scope="col"><span>A</span><wbr> 原提示</th><th scope="col"><span>B</span><wbr> 限步执行</th></tr></thead><tbody><tr class=""><th scope="row">能耗</th><td>111.jsonl · 第 8 行</td><td>14 轮 / 32 次</td><td>22 轮 / 33 次</td><td>4 轮 / 7 次</td></tr><tr class=""><th scope="row">揽收</th><td>104.jsonl · 第 15 行</td><td>16 轮 / 37 次</td><td>16 轮 / 47 次</td><td>5 轮 / 9 次</td></tr><tr class=""><th scope="row">分拣</th><td>109.jsonl · 第 13 行</td><td>24 轮 / 42 次</td><td>5 轮 / 17 次</td><td>5 轮 / 10 次</td></tr></tbody></table></div>
+    <p class="note">历史三条共 54 轮、111 次。它们来自不同训练步，沙箱缺少题面指定的字典，且没有同口径分项耗时。这里只用它们说明选题来源。主对照只比较补齐字典后的两组基座结果。</p>
+    <p class="note">A 首跑三题均触发 900 秒限时，未交付，记录到 34、32、43 次调用。主表采用限时放宽至 2,700 秒后的重跑。B 采用 1,800 秒限时的多调用并行方案。主表六条均未触发超时，分拣 A 仍提前结束。中途停下的单调用方案未纳入比较。</p>
+   </div></details>
+  </div>
+ </section>
+ <section id="results">
+  <div class="heading"><span>03</span><h2>实验结果</h2></div>
+  <p><strong>同一条模型消息发出 3 个工具请求，记为 1 轮、3 次。</strong>最终纯文字答复计入模型生成轮，不占工具轮。调用次数按运行器实际处理的请求统计，包含返回错误的调用。</p>
+  <div class="rollup">
+   <div class="cap">
+    <h3>总体变化</h3>
+    <div class="scope" role="group" aria-label="选择汇总范围">
+     <button aria-pressed="true" aria-controls="both" type="button">双方交付的 2 题</button>
+     <button aria-pressed="false" aria-controls="all" type="button">全部 3 题</button>
+    </div>
+   </div>
+   <div aria-live="polite">
+    <div class="printboth" id="both">
+     <p class="summaryline"><strong>能耗＋揽收</strong>　工具轮数减少 <b>76.3%</b>，调用次数减少 <b>80.0%</b>，单题平均总时长缩短 <b>58.9%</b>。</p>
+     <div class="scroll" role="region" tabindex="0" aria-label="2 题汇总"><table class="metrics"><caption>2 题汇总</caption><thead><tr><th scope="col">指标</th><th scope="col"><span>A</span><wbr> 原提示</th><th scope="col"><span>B</span><wbr> 限步执行</th><th scope="col">变化</th></tr></thead><tbody><tr class="focus"><th scope="row">工具轮数合计</th><td>38</td><td>9</td><td>↓ 76.3%</td></tr><tr class="focus"><th scope="row">实际调用合计</th><td>80</td><td>16</td><td>↓ 80.0%</td></tr><tr class=""><th scope="row">每轮调用数</th><td>2.11</td><td>1.78</td><td>↓ 15.6%</td></tr><tr class=""><th scope="row">模型生成轮数合计</th><td>40</td><td>11</td><td>↓ 72.5%</td></tr><tr class=""><th scope="row">模型生成 token 合计</th><td>22,841</td><td>10,278</td><td>↓ 55.0%</td></tr><tr class=""><th scope="row">平均生成耗时（秒）</th><td>1,392.3</td><td>674.7</td><td>↓ 51.5%</td></tr><tr class=""><th scope="row">平均工具耗时（秒）</th><td>265.49</td><td>0.18</td><td>↓ 99.9%</td></tr><tr class=""><th scope="row">平均执行耗时（秒）</th><td>1,657.9</td><td>675.0</td><td>↓ 59.3%</td></tr><tr class="focus"><th scope="row">平均总时长（秒）</th><td>1,669.5</td><td>686.8</td><td>↓ 58.9%</td></tr><tr class=""><th scope="row">有业务交付的题数</th><td>2 / 2</td><td>2 / 2</td><td>持平</td></tr></tbody></table></div>
+     <p class="note">只比较双方都有报告的两题。单题平均工具轮数从 19.0 降至 4.5，平均总时长从 27.82 分钟降至 11.45 分钟。两组交付内容的完整性与正确性仍有差异。</p>
+    </div>
+    <div class="printboth" id="all">
+     <p class="summaryline"><strong>能耗＋揽收＋分拣</strong>　工具轮数从 <b>43 降至 14</b>，调用次数从 <b>97 降至 26</b>，交付从 <b>2 题增至 3 题</b>。</p>
+     <div class="scroll" role="region" tabindex="0" aria-label="3 题汇总"><table class="metrics"><caption>3 题汇总</caption><thead><tr><th scope="col">指标</th><th scope="col"><span>A</span><wbr> 原提示</th><th scope="col"><span>B</span><wbr> 限步执行</th><th scope="col">变化</th></tr></thead><tbody><tr class="focus"><th scope="row">工具轮数合计</th><td>43</td><td>14</td><td>↓ 67.4%</td></tr><tr class="focus"><th scope="row">实际调用合计</th><td>97</td><td>26</td><td>↓ 73.2%</td></tr><tr class=""><th scope="row">每轮调用数</th><td>2.26</td><td>1.86</td><td>↓ 17.7%</td></tr><tr class=""><th scope="row">模型生成轮数合计</th><td>45</td><td>17</td><td>↓ 62.2%</td></tr><tr class=""><th scope="row">模型生成 token 合计</th><td>24,055</td><td>16,432</td><td>↓ 31.7%</td></tr><tr class=""><th scope="row">平均生成耗时（秒）</th><td>980.4</td><td>721.7</td><td>↓ 26.4%</td></tr><tr class=""><th scope="row">平均工具耗时（秒）</th><td>206.10</td><td>0.20</td><td>↓ 99.9%</td></tr><tr class=""><th scope="row">平均执行耗时（秒）</th><td>1,186.7</td><td>722.0</td><td>↓ 39.2%</td></tr><tr class="focus"><th scope="row">平均总时长（秒）</th><td>1,198.4</td><td>733.9</td><td>↓ 38.8%</td></tr><tr class=""><th scope="row">有业务交付的题数</th><td>2 / 3</td><td>3 / 3</td><td>多 1 题</td></tr></tbody></table></div>
+     <p class="note">三题均值包含分拣 A 的未完成轨迹。单题平均工具轮数从 14.33 降至 4.67，平均总时长从 19.97 分钟降至 12.23 分钟。这组数字描述全部运行记录，不能视为三次等质量完成的提速。</p>
+    </div>
+   </div>
+   <noscript><p>当前同时显示两种统计范围。</p></noscript>
+  </div>
+  <h3 class="bytask">逐题对照</h3>
+  <div class="scroll" role="region" tabindex="0" aria-label="逐题比较模型生成、工具交互和总时长"><table class="wide"><caption>逐题比较模型生成、工具交互和总时长</caption><thead><tr><th scope="col">任务</th><th scope="col">生成轮</th><th scope="col">工具轮</th><th scope="col">调用次数</th><th scope="col">次 / 轮</th><th scope="col">生成 token</th><th scope="col">含排队总时长</th><th scope="col">交付</th></tr></thead><tbody><tr class=""><th scope="row">能耗 <span class="tag A">A</span></th><td>23</td><td>22</td><td>33</td><td>1.50</td><td>13,052</td><td>31 分 28 秒</td><td>已交付</td></tr><tr class="bline"><th scope="row">能耗 <span class="tag B">B</span></th><td>5</td><td>4</td><td>7</td><td>1.75</td><td>2,708</td><td>6 分 10 秒</td><td>已交付</td></tr><tr class=""><th scope="row">揽收 <span class="tag A">A</span></th><td>17</td><td>16</td><td>47</td><td>2.94</td><td>9,789</td><td>24 分 11 秒</td><td>已交付</td></tr><tr class="bline"><th scope="row">揽收 <span class="tag B">B</span></th><td>6</td><td>5</td><td>9</td><td>1.80</td><td>7,570</td><td>16 分 43 秒</td><td>已交付</td></tr><tr class=""><th scope="row">分拣 <span class="tag A">A</span></th><td>5</td><td>5</td><td>17</td><td>3.40</td><td>1,214</td><td>4 分 16 秒</td><td>未交付</td></tr><tr class="bline"><th scope="row">分拣 <span class="tag B">B</span></th><td>6</td><td>5</td><td>10</td><td>2.00</td><td>6,154</td><td>13 分 48 秒</td><td>已交付</td></tr></tbody></table></div>
+  <p class="note">生成轮按模型生成请求计，生成 token 仅统计模型生成的内容，不含工具回传。每轮调用数＝实际调用次数 ÷ 工具轮数，汇总时采用总次数 ÷ 总轮数。交付指给出了业务报告，正文直答或写入文件均计入。</p>
+  <h3>每轮实际调用了几个工具？</h3>
+  <div class="paper">
+   <div class="subtle">从左到右依次是第 1 轮、第 2 轮……每格数字是该轮调用次数。</div>
+   <div class="inset"><div class="series"><strong>能耗 <span class="tag A">A</span></strong><div class="numbers"><span title="第 1 轮 · 1 次" class="num v1 g0">1</span><span title="第 2 轮 · 2 次" class="num v2 g0">2</span><span title="第 3 轮 · 1 次" class="num v1 g0">1</span><span title="第 4 轮 · 1 次" class="num v1 g0">1</span><span title="第 5 轮 · 1 次" class="num v1 g0">1</span><span title="第 6 轮 · 1 次" class="num v1 g0">1</span><span title="第 7 轮 · 1 次" class="num v1 g0">1</span><span title="第 8 轮 · 1 次" class="num v1 g0">1</span><span title="第 9 轮 · 1 次" class="num v1 g0">1</span><span title="第 10 轮 · 1 次" class="num v1 g0">1</span><span title="第 11 轮 · 1 次" class="num v1 g0">1</span><span title="第 12 轮 · 1 次" class="num v1 g0">1</span><span title="第 13 轮 · 1 次" class="num v1 g0">1</span><span title="第 14 轮 · 1 次" class="num v1 g0">1</span><span title="第 15 轮 · 1 次" class="num v1 g0">1</span><span title="第 16 轮 · 1 次" class="num v1 g0">1</span><span title="第 17 轮 · 3 次" class="num v3 g0">3</span><span title="第 18 轮 · 4 次" class="num v4 g0">4</span><span title="第 19 轮 · 4 次" class="num v4 g0">4</span><span title="第 20 轮 · 2 次" class="num v2 g0">2</span><span title="第 21 轮 · 1 次" class="num v1 g0">1</span><span title="第 22 轮 · 2 次" class="num v2 g0">2</span></div><small>22 轮 · 33 次</small></div><div class="series"><strong>能耗 <span class="tag B">B</span></strong><div class="numbers"><span title="第 1 轮 · 2 次" class="num v2 g1">2</span><span title="第 2 轮 · 2 次" class="num v2 g1">2</span><span title="第 3 轮 · 2 次" class="num v2 g1">2</span><span title="第 4 轮 · 1 次" class="num v1 g1">1</span></div><small>4 轮 · 7 次</small></div><div class="series"><strong>揽收 <span class="tag A">A</span></strong><div class="numbers"><span title="第 1 轮 · 2 次" class="num v2 g0">2</span><span title="第 2 轮 · 3 次" class="num v3 g0">3</span><span title="第 3 轮 · 2 次" class="num v2 g0">2</span><span title="第 4 轮 · 3 次" class="num v3 g0">3</span><span title="第 5 轮 · 3 次" class="num v3 g0">3</span><span title="第 6 轮 · 3 次" class="num v3 g0">3</span><span title="第 7 轮 · 3 次" class="num v3 g0">3</span><span title="第 8 轮 · 4 次" class="num v4 g0">4</span><span title="第 9 轮 · 4 次" class="num v4 g0">4</span><span title="第 10 轮 · 4 次" class="num v4 g0">4</span><span title="第 11 轮 · 4 次" class="num v4 g0">4</span><span title="第 12 轮 · 3 次" class="num v3 g0">3</span><span title="第 13 轮 · 4 次" class="num v4 g0">4</span><span title="第 14 轮 · 1 次" class="num v1 g0">1</span><span title="第 15 轮 · 3 次" class="num v3 g0">3</span><span title="第 16 轮 · 1 次" class="num v1 g0">1</span></div><small>16 轮 · 47 次</small></div><div class="series"><strong>揽收 <span class="tag B">B</span></strong><div class="numbers"><span title="第 1 轮 · 3 次" class="num v3 g1">3</span><span title="第 2 轮 · 2 次" class="num v2 g1">2</span><span title="第 3 轮 · 2 次" class="num v2 g1">2</span><span title="第 4 轮 · 1 次" class="num v1 g1">1</span><span title="第 5 轮 · 1 次" class="num v1 g1">1</span></div><small>5 轮 · 9 次</small></div><div class="series"><strong>分拣 <span class="tag A">A</span></strong><div class="numbers"><span title="第 1 轮 · 2 次" class="num v2 g0">2</span><span title="第 2 轮 · 4 次" class="num v4 g0">4</span><span title="第 3 轮 · 4 次" class="num v4 g0">4</span><span title="第 4 轮 · 4 次" class="num v4 g0">4</span><span title="第 5 轮 · 3 次" class="num v3 g0">3</span></div><small>5 轮 · 17 次</small></div><div class="series"><strong>分拣 <span class="tag B">B</span></strong><div class="numbers"><span title="第 1 轮 · 4 次" class="num v4 g1">4</span><span title="第 2 轮 · 2 次" class="num v2 g1">2</span><span title="第 3 轮 · 2 次" class="num v2 g1">2</span><span title="第 4 轮 · 1 次" class="num v1 g1">1</span><span title="第 5 轮 · 1 次" class="num v1 g1">1</span></div><small>5 轮 · 10 次</small></div></div>
+  </div>
+  <p class="note">原运行器每轮最多处理 4 次。能耗 A 第 18、19 轮分别发出 5、6 个请求，揽收 A 第 11 轮发出 6 个，均只执行 4 个。分拣 A 最后一轮 3 次调用已计入遥测，但返回未进入模型上下文。B 三题的 26 次调用全部通过检查并成功返回，计划外调用为 0。</p>
+  <aside><strong>节省来自少走了哪些步骤？</strong>　能耗的每轮调用数从 1.50 增至 1.75，揽收却从 2.94 降至 1.80。揽收原本已经会并行，但会成批猜错字段、再查结构、再重试。提前指定字段和任务范围，减少了这类往返，也省去了部分扩展分析。</aside>
+  <h3 class="timingtitle">推理时间花在哪里？</h3>
+  <p class="note" style="margin:0 0 12px">单位为秒。执行耗时＝模型生成＋工具执行＋其他开销，总时长＝排队＋执行耗时。各列独立四舍五入。</p>
+  <div class="scroll" role="region" tabindex="0" aria-label="每条轨迹的耗时拆分，单位为秒"><table class="wide"><caption>每条轨迹的耗时拆分，单位为秒</caption><thead><tr><th scope="col">任务</th><th scope="col">排队</th><th scope="col">模型生成</th><th scope="col">工具</th><th scope="col">其他开销</th><th scope="col">执行</th><th scope="col">总时长</th></tr></thead><tbody><tr class=""><th scope="row">能耗 <span class="tag A">A</span></th><td>11.92</td><td>1,583.15</td><td>293.01</td><td>0.169</td><td>1,876.32</td><td>1,888.25</td></tr><tr class="bline"><th scope="row">能耗 <span class="tag B">B</span></th><td>11.74</td><td>358.31</td><td>0.14</td><td>0.045</td><td>358.49</td><td>370.23</td></tr><tr class=""><th scope="row">揽收 <span class="tag A">A</span></th><td>11.28</td><td>1,201.37</td><td>237.97</td><td>0.130</td><td>1,439.47</td><td>1,450.75</td></tr><tr class="bline"><th scope="row">揽收 <span class="tag B">B</span></th><td>11.99</td><td>991.16</td><td>0.23</td><td>0.051</td><td>991.44</td><td>1,003.43</td></tr><tr class=""><th scope="row">分拣 <span class="tag A">A</span></th><td>11.99</td><td>156.82</td><td>87.33</td><td>0.067</td><td>244.22</td><td>256.21</td></tr><tr class="bline"><th scope="row">分拣 <span class="tag B">B</span></th><td>11.98</td><td>815.73</td><td>0.24</td><td>0.052</td><td>816.02</td><td>828.00</td></tr></tbody></table></div>
+  <p class="note">能耗、揽收的单题总时长分别减少 80.4% 和 30.8%。揽收少了 11 个工具轮，但模型生成耗时只减少 17.5%。分拣从未交付到交付，总时长增加了约 572 秒。三题并发运行，单条轨迹时长之和不能当作整批耗时。</p>
+  <h3 class="audithead">工具返回成功后，报告写对了吗？</h3>
+  <div class="scroll auditbox">
+   <table class="audit">
+    <caption>三题业务输出与 SQLite 原库核验</caption>
+    <thead><tr><th scope="col">任务</th><th scope="col">A　原提示</th><th scope="col">B　步骤提示＋约束</th><th scope="col">原库核验</th></tr></thead>
+    <tbody>
+     <tr><th scope="row">能耗简报<br><small>000213</small></th>
+      <td data-head="A　原提示">在最终回复中给出 30 条、总成本 56,975.11。非就绪占比一处写 14.7%，另一处写 16.7%。</td>
+      <td data-head="B　步骤提示＋约束">报告只计 <b>1 条、2,032.99</b>。SQL 取了最后一个时间戳，漏掉同日其余记录。</td>
+      <td data-head="原库核验">按本次约定，最新统计日为 2026-03-30。整日共 30 条，总成本 56,975.11，非就绪 5 条，占 16.7%。</td></tr>
+     <tr><th scope="row">揽收日报<br><small>000030</small></th>
+      <td data-head="A　原提示">取到 17 条，状态、平均时长和时段分布正确。明细区只列出 9 条非完成记录。</td>
+      <td data-head="B　步骤提示＋约束">附件列齐 17 条，状态和货重正确。四个时段写成 <b>3、4、5、5</b>，误判了高峰。</td>
+      <td data-head="原库核验">5 月 5 日共 17 票。每 6 小时计数依次为 3、3、5、6，晚间 18 点起最多。</td></tr>
+     <tr><th scope="row">分拣诊断<br><small>000026</small></th>
+      <td data-head="A　原提示">已经查到 9 条、7 条完成、2 条异常。最后一轮未回填工具结果，未交付诊断与建议。</td>
+      <td data-head="B　步骤提示＋约束">正文报 2 条异常，周表只数 failed 和 pending，显示 <b>0 条</b>。正文指出了差异，周表仍缺统一口径。</td>
+      <td data-head="原库核验">5 月 23 日共 9 条，其中 exception 2 条，failed 和 pending 合计 0 条。平均耗时 114.67 小时。</td></tr>
+    </tbody>
+   </table>
+  </div>
+  <div class="inset"><details>
+   <summary>查看原库复核 SQL 和实际返回值</summary>
+   <div class="inside"><p class="note">在项目的 v15 SQLite 上只读复算。旧训练标签中，揽收和分拣对应全表计数，能耗标签也未限定最新统计日。以下按业务题意和复测明确的范围验收。</p><h5>能耗 · 最新统计日、条数、总成本、非就绪数</h5><pre>SELECT date(stat_date), count(*), round(sum(total_energy_cost),2),
+       sum(status &lt;&gt; &#x27;data_ready&#x27;)
+FROM dim_dws_energy_cost_analysis
+GROUP BY 1 ORDER BY 1 DESC LIMIT 1</pre><p class="sqlout">查询结果　[(&#x27;2026-03-30&#x27;, 30, 56975.11, 5)]</p><h5>能耗 · 只取最后时间戳的条数、总成本</h5><pre>SELECT count(*), round(sum(total_energy_cost),2)
+FROM dim_dws_energy_cost_analysis
+WHERE stat_date = (SELECT max(stat_date) FROM dim_dws_energy_cost_analysis)</pre><p class="sqlout">查询结果　[(1, 2032.99)]</p><h5>揽收 · 总量、完成、异常、失败、待处理、非空时长数、平均小时、总重</h5><pre>SELECT count(*), sum(p.status=&#x27;completed&#x27;), sum(p.status=&#x27;exception&#x27;),
+       sum(p.status=&#x27;failed&#x27;), sum(p.status=&#x27;pending&#x27;), count(p.duration_hours),
+       round(avg(p.duration_hours),2), round(sum(w.cargo_weight_kg),2)
+FROM fact_pickup p LEFT JOIN fact_waybill w USING(waybill_no)
+WHERE date(p.timestamp) = &#x27;2026-05-05&#x27;</pre><p class="sqlout">查询结果　[(17, 8, 4, 2, 3, 16, 87.88, 5386.94)]</p><h5>揽收 · 每 6 小时一组，组号 0 至 3 分别对应零点、6 点、12 点、18 点起</h5><pre>SELECT cast(strftime(&#x27;%H&#x27;, timestamp) AS INTEGER) / 6 AS slot, count(*)
+FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY slot ORDER BY slot</pre><p class="sqlout">查询结果　[(0, 3), (1, 3), (2, 5), (3, 6)]</p><h5>分拣 · 总量、exception 数、failed 或 pending 数、平均小时</h5><pre>SELECT count(*), sum(status=&#x27;exception&#x27;), sum(status IN (&#x27;failed&#x27;,&#x27;pending&#x27;)),
+       round(avg(duration_hours),2)
+FROM fact_sorting WHERE date(timestamp) = &#x27;2026-05-23&#x27;</pre><p class="sqlout">查询结果　[(9, 2, 0, 114.67)]</p></div>
+  </details></div>
+ </section>
+ <section id="conclusion">
+  <div class="heading"><span>04</span><h2>研究结论</h2></div>
+  <div class="takeaway">
+   <p>原生基座已表现出<b>按给定短计划执行</b>的能力。三题均在预算内完成交付，但没有一份新报告通过全部关键项核查。</p>
+   <p>工具少调几轮、模型少生成多少内容、答案是否正确，需要分别评价。这次最明显的收益是减少反复探索和重试。能耗题也展示了风险，一旦首个查询选错范围，后续查询可能一路沿用，直到交付。</p>
+  </div>
+  <div class="grid">
+   <div class="hyp"><h4>对轨迹压缩 SFT 的启示</h4>
+    <p>训练样本可以示范先确认字段、同轮查独立证据、写报告前复核关键指标。只有通过原库与附件核查的短轨迹才适合作为正例。三份限步输出均需修正。</p>
+   </div>
+   <div class="hyp"><h4>这次前测仍不能回答什么</h4>
+    <p>三题来自较长的历史样本，每组每题只有一次主记录。无法据此推断全量提速、纯提示词效果或 SFT 收益。下一轮可固定运行器和时限，分别测试原提示、仅加步骤、步骤加限制，再用未见题检验自主规划。</p>
+   </div>
+  </div>
+ </section>
+ <section id="example">
+  <div class="heading"><span>05</span><h2>同题示例 · 5 月 5 日揽收日报</h2></div>
+  <p>选择 <code>task_000030</code> 是因为两组都写出了日报，可以直接比较输入、执行和输出。A 一共执行 47 次，B 执行 9 次。两份报告都答对了总量，差别集中在明细完整性和时段分布。</p>
+  <h3>输入　同一条业务要求</h3>
+  <blockquote class="casequote">“把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。”</blockquote>
+  <div class="grid">
+   <div class="paper">
+    <h4><span class="tag A">A</span> 原提示</h4>
+    <p>给出只读数据库、业务文档和数据字典路径，请模型先读字典，再自行决定如何完成任务。</p>
+    <div class="inset">
+     <details><summary>用户输入原文</summary><div class="inside"><pre>沙箱布局：
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。</pre></div></details>
+     <details><summary>完整输入，含系统消息与工具定义</summary><div class="inside"><pre>system
+# Tools
+
+You have access to the following functions:
+
+&lt;tools&gt;
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;bash&quot;, &quot;description&quot;: &quot;Execute a bash command in the current working directory. Returns stdout and stderr. Output is truncated to last 2000 lines or 50KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.&quot;, &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;command&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Bash command to execute&quot;}, &quot;timeout&quot;: {&quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Timeout in seconds (optional, no default timeout)&quot;}}, &quot;required&quot;: [&quot;command&quot;]}}}
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;read&quot;, &quot;description&quot;: &quot;Read the contents of a file. Supports text files and images (jpg, png, gif, webp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.&quot;, &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;path&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Path to the file to read (relative or absolute)&quot;}, &quot;offset&quot;: {&quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Line number to start reading from (1-indexed)&quot;}, &quot;limit&quot;: {&quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Maximum number of lines to read&quot;}}, &quot;required&quot;: [&quot;path&quot;]}}}
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;edit&quot;, &quot;description&quot;: &quot;Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.&quot;, &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;path&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Path to the file to edit (relative or absolute)&quot;}, &quot;edits&quot;: {&quot;type&quot;: &quot;array&quot;, &quot;description&quot;: &quot;One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead.&quot;}}, &quot;required&quot;: [&quot;path&quot;, &quot;edits&quot;]}}}
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;write&quot;, &quot;description&quot;: &quot;Write content to a file. Creates the file if it doesn&#x27;t exist, overwrites if it does. Automatically creates parent directories.&quot;, &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;path&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Path to the file to write (relative or absolute)&quot;}, &quot;content&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Content to write to the file&quot;}}, &quot;required&quot;: [&quot;path&quot;, &quot;content&quot;]}}}
+&lt;/tools&gt;
+
+If you choose to call a function ONLY reply in the following format with NO suffix:
+
+&lt;tool_call&gt;
+&lt;function=example_function_name&gt;
+&lt;parameter=example_parameter_1&gt;
+value_1
+&lt;/parameter&gt;
+&lt;parameter=example_parameter_2&gt;
+This is the value for the second parameter
+that can span
+multiple lines
+&lt;/parameter&gt;
+&lt;/function&gt;
+&lt;/tool_call&gt;
+
+&lt;IMPORTANT&gt;
+Reminder:
+- Function calls MUST follow the specified format: an inner &lt;function=...&gt;&lt;/function&gt; block must be nested within &lt;tool_call&gt;&lt;/tool_call&gt; XML tags
+- Required parameters MUST be specified
+- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after
+- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls
+&lt;/IMPORTANT&gt;
+
+You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.
+
+Available tools:
+- read: Read file contents
+- bash: Execute bash commands (ls, grep, find, etc.)
+- edit: Make precise file edits with exact text replacement, including multiple disjoint edits in one call
+- write: Create or overwrite files
+
+In addition to the tools above, you may have access to other custom tools depending on the project.
+
+Guidelines:
+- Use bash for file operations like ls, rg, find
+- Use read to examine files instead of cat or sed.
+- Use edit for precise changes (edits[].oldText must match exactly)
+- When changing multiple separate locations in one file, use one edit call with multiple entries in edits[] instead of multiple edit calls
+- Each edits[].oldText is matched against the original file, not after earlier edits are applied. Do not emit overlapping or nested edits. Merge nearby changes into one edit.
+- Keep edits[].oldText as small as possible while still unique in the file. Do not pad with large unchanged regions.
+- Use write only for new files or complete rewrites.
+- Be concise in your responses
+- Show file paths clearly when working with files
+user
+沙箱布局：
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。
+assistant
+&lt;think&gt;</pre></div></details>
+    </div>
+   </div>
+   <div class="paper bpaper">
+    <h4><span class="tag B">B</span> 原提示后追加计划</h4>
+    <p>“本题固定 5 个工具轮，合计最多 9 次。各轮的调用数依次为 3 / 2 / 2 / 1 / 1。”另指明每步查什么、如何关联和交付。</p>
+    <div class="inset">
+     <details><summary>用户输入原文，含逐轮计划</summary><div class="inside"><pre>沙箱布局：
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。
+
+本题固定 5 个工具轮，合计最多 9 次。各轮的调用数依次为 3 / 2 / 2 / 1 / 1。
+同一轮的全部调用彼此独立，请在同一条 assistant 消息里同时发出该轮所有调用。等本轮结果齐了再发下一轮。不要把一轮拆成多次发，也不要在同一条消息里发两轮。最后一轮之后直接给用户摘要和文件路径，最终回复不调用工具。
+运行器按轮和步骤限制读写路径、SQL 访问表和每步次数。禁止增加调用、列目录、查点命令、用 edit、执行脚本或重试。每个动作即使失败也占用该步，继续其余计划并在结果中如实交代。
+每个 bash 调用传两个参数，step 用下面的固定标识，command 写成 sqlite3 -header -csv /workspace/logistics.sqlite &quot;一条你自己编写的 SELECT 或 WITH&quot;。SQL 中用单引号表示日期和文本。不用 -column、前置注释、多个语句、管道或重定向。没有给定任何查询结果，所有数字以工具返回为准。
+
+第 1 轮（同一条消息发出 3 个调用）
+- 1.1 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1098, &quot;limit&quot;: 24}。确认 fact_pickup 的主键、时间、状态和耗时字段。
+- 1.2 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1568, &quot;limit&quot;: 49}。确认 fact_waybill 的主键、货重、体积、产品、服务、状态及线路外键。
+- 1.3 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1373, &quot;limit&quot;: 28}。确认 fact_route 的主键和线路名称。
+
+第 2 轮（同一条消息发出 2 个调用）
+- 2.1 bash，step=pickup_detail，允许表 fact_pickup。用 timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27; 拉出全天全部揽收明细，按 timestamp、pickup_id 排序，含 pickup_id、waybill_no、timestamp、operator_id、location、duration_hours、status、remark。不要抽样。
+- 2.2 bash，step=pickup_kpis，允许表 fact_pickup。用同一日期口径按状态返回票数、非空时长数、平均时长；另用 CTE 或 UNION ALL 返回全天总量、平均时长及缺失位置和时长数。
+
+第 3 轮（同一条消息发出 2 个调用）
+- 3.1 bash，step=pickup_cargo，允许表 fact_pickup、fact_waybill。用已确认的 waybill_no LEFT JOIN。返回当天运单匹配覆盖、总 cargo_weight_kg、总 cargo_volume_m3，并按 product_type 或 service_type 分组给出票量。保留无匹配揽收行。
+- 3.2 bash，step=pickup_routes，允许表 fact_pickup、fact_waybill、fact_route。按同一口径，以 waybill_no 连运单，再用 fact_waybill.fact_route_id 对 fact_route.route_id。按 route_name 计数并保留未匹配组。
+
+第 4 轮（同一条消息发出 1 个调用）
+- 4.1 bash，step=pickup_followup，允许表 fact_pickup、fact_waybill。用第 2 轮查到的状态和时间口径，拉取 exception、failed、pending 及缺失时长或位置的记录，联查原始运单状态。给出有单据证据的优先跟进行，区分揽收状态和运单状态。
+
+第 5 轮（同一条消息发出 1 个调用）
+- 5.1 write，path=/workspace/reports/pickup_2026-05-05.md。写中文日报。报告总量、状态、时长和空值、货量、线路和时段，指出需要跟进的记录。把第 2 轮的每条揽收明细逐条写入附件表，一个 pickup_id 一行，核对其行数与总量一致。</pre></div></details>
+     <details><summary>完整输入，含系统消息与工具定义</summary><div class="inside"><pre>system
+# Tools
+
+You have access to the following functions:
+
+&lt;tools&gt;
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;read&quot;, &quot;description&quot;: &quot;Read the contents of a file. Supports text files and images (jpg, png, gif, webp). Images are sent as attachments. For text files, output is truncated to 2000 lines or 50KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.&quot;, &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;path&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Path to the file to read (relative or absolute)&quot;}, &quot;offset&quot;: {&quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Line number to start reading from (1-indexed)&quot;}, &quot;limit&quot;: {&quot;type&quot;: &quot;number&quot;, &quot;description&quot;: &quot;Maximum number of lines to read&quot;}}, &quot;required&quot;: [&quot;path&quot;]}}}
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;bash&quot;, &quot;description&quot;: &quot;Execute one planned read-only SQLite SELECT or WITH using the exact CLI template in the user plan. Other shell commands are blocked.&quot;, &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;command&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Bash command to execute&quot;}, &quot;step&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Exact step ID listed for this SQL action in the current round of the user plan.&quot;}}, &quot;required&quot;: [&quot;command&quot;, &quot;step&quot;]}}}
+{&quot;type&quot;: &quot;function&quot;, &quot;function&quot;: {&quot;name&quot;: &quot;write&quot;, &quot;description&quot;: &quot;Write content to a file. Creates the file if it doesn&#x27;t exist, overwrites if it does. Automatically creates parent directories.&quot;, &quot;parameters&quot;: {&quot;type&quot;: &quot;object&quot;, &quot;properties&quot;: {&quot;path&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Path to the file to write (relative or absolute)&quot;}, &quot;content&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;Content to write to the file&quot;}}, &quot;required&quot;: [&quot;path&quot;, &quot;content&quot;]}}}
+&lt;/tools&gt;
+
+If you choose to call a function ONLY reply in the following format with NO suffix:
+
+&lt;tool_call&gt;
+&lt;function=example_function_name&gt;
+&lt;parameter=example_parameter_1&gt;
+value_1
+&lt;/parameter&gt;
+&lt;parameter=example_parameter_2&gt;
+This is the value for the second parameter
+that can span
+multiple lines
+&lt;/parameter&gt;
+&lt;/function&gt;
+&lt;/tool_call&gt;
+
+&lt;IMPORTANT&gt;
+Reminder:
+- Function calls MUST follow the specified format: an inner &lt;function=...&gt;&lt;/function&gt; block must be nested within &lt;tool_call&gt;&lt;/tool_call&gt; XML tags
+- Required parameters MUST be specified
+- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after
+- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls
+&lt;/IMPORTANT&gt;
+
+You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.
+
+Available tools:
+- read: Read file contents
+- bash: Execute bash commands (ls, grep, find, etc.)
+- edit: Make precise file edits with exact text replacement, including multiple disjoint edits in one call
+- write: Create or overwrite files
+
+In addition to the tools above, you may have access to other custom tools depending on the project.
+
+Guidelines:
+- Use bash for file operations like ls, rg, find
+- Use read to examine files instead of cat or sed.
+- Use edit for precise changes (edits[].oldText must match exactly)
+- When changing multiple separate locations in one file, use one edit call with multiple entries in edits[] instead of multiple edit calls
+- Each edits[].oldText is matched against the original file, not after earlier edits are applied. Do not emit overlapping or nested edits. Merge nearby changes into one edit.
+- Keep edits[].oldText as small as possible while still unique in the file. Do not pad with large unchanged regions.
+- Use write only for new files or complete rewrites.
+- Be concise in your responses
+- Show file paths clearly when working with files
+user
+沙箱布局：
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。
+
+本题固定 5 个工具轮，合计最多 9 次。各轮的调用数依次为 3 / 2 / 2 / 1 / 1。
+同一轮的全部调用彼此独立，请在同一条 assistant 消息里同时发出该轮所有调用。等本轮结果齐了再发下一轮。不要把一轮拆成多次发，也不要在同一条消息里发两轮。最后一轮之后直接给用户摘要和文件路径，最终回复不调用工具。
+运行器按轮和步骤限制读写路径、SQL 访问表和每步次数。禁止增加调用、列目录、查点命令、用 edit、执行脚本或重试。每个动作即使失败也占用该步，继续其余计划并在结果中如实交代。
+每个 bash 调用传两个参数，step 用下面的固定标识，command 写成 sqlite3 -header -csv /workspace/logistics.sqlite &quot;一条你自己编写的 SELECT 或 WITH&quot;。SQL 中用单引号表示日期和文本。不用 -column、前置注释、多个语句、管道或重定向。没有给定任何查询结果，所有数字以工具返回为准。
+
+第 1 轮（同一条消息发出 3 个调用）
+- 1.1 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1098, &quot;limit&quot;: 24}。确认 fact_pickup 的主键、时间、状态和耗时字段。
+- 1.2 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1568, &quot;limit&quot;: 49}。确认 fact_waybill 的主键、货重、体积、产品、服务、状态及线路外键。
+- 1.3 read，参数 {&quot;path&quot;: &quot;/workspace/schema_dictionary.md&quot;, &quot;offset&quot;: 1373, &quot;limit&quot;: 28}。确认 fact_route 的主键和线路名称。
+
+第 2 轮（同一条消息发出 2 个调用）
+- 2.1 bash，step=pickup_detail，允许表 fact_pickup。用 timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27; 拉出全天全部揽收明细，按 timestamp、pickup_id 排序，含 pickup_id、waybill_no、timestamp、operator_id、location、duration_hours、status、remark。不要抽样。
+- 2.2 bash，step=pickup_kpis，允许表 fact_pickup。用同一日期口径按状态返回票数、非空时长数、平均时长；另用 CTE 或 UNION ALL 返回全天总量、平均时长及缺失位置和时长数。
+
+第 3 轮（同一条消息发出 2 个调用）
+- 3.1 bash，step=pickup_cargo，允许表 fact_pickup、fact_waybill。用已确认的 waybill_no LEFT JOIN。返回当天运单匹配覆盖、总 cargo_weight_kg、总 cargo_volume_m3，并按 product_type 或 service_type 分组给出票量。保留无匹配揽收行。
+- 3.2 bash，step=pickup_routes，允许表 fact_pickup、fact_waybill、fact_route。按同一口径，以 waybill_no 连运单，再用 fact_waybill.fact_route_id 对 fact_route.route_id。按 route_name 计数并保留未匹配组。
+
+第 4 轮（同一条消息发出 1 个调用）
+- 4.1 bash，step=pickup_followup，允许表 fact_pickup、fact_waybill。用第 2 轮查到的状态和时间口径，拉取 exception、failed、pending 及缺失时长或位置的记录，联查原始运单状态。给出有单据证据的优先跟进行，区分揽收状态和运单状态。
+
+第 5 轮（同一条消息发出 1 个调用）
+- 5.1 write，path=/workspace/reports/pickup_2026-05-05.md。写中文日报。报告总量、状态、时长和空值、货量、线路和时段，指出需要跟进的记录。把第 2 轮的每条揽收明细逐条写入附件表，一个 pickup_id 一行，核对其行数与总量一致。
+assistant
+&lt;think&gt;</pre></div></details>
+    </div>
+   </div>
+  </div>
+  <h3>执行　从 16 轮到 5 轮</h3>
+  <p>原提示下，第 3 轮已查到 17 条明细。之后的第 5、8 轮共 7 条扩展查询全部失败，模型又分批查结构并重试。给出计划后，第 1 轮就读到三张表的关键字段，第 2 轮同时取回明细和汇总。</p>
+  <p class="note noprint">展开任意一轮可查看实际命令、读取位置或写入路径。轮次说明按日志归纳。错误计数只包括明确返回字段或命令行错误的请求。</p>
+  <div class="grid casegrid">
+   <div class="paper">
+    <div class="pairtitle"><strong><span class="tag A">A</span>　16 轮 · 47 次</strong><small>24 分 11 秒　/　10 次报错</small></div>
+    <details class="step"><summary><span class="index">01</span><span><b>读字典、列文档</b><small>字典首段没有揽收表的字段定义。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>1.1　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md</pre></div><div class="call"><b>1.2　bash</b> <span class="">已返回</span><pre>ls /workspace/documents/</pre></div></div></details><details class="step"><summary><span class="index">02</span><span><b>尝试查当天记录</b><em>2 错</em><small>取到表结构，另两次因 pickup_time 字段和命令行参数报错。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>2.1　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_pickup&quot;</pre></div><div class="call"><b>2.2　bash</b> <span class="warn">Error: no such column: pickup_time</span><pre>sqlite3 /workspace/logistics.sqlite &quot;SELECT COUNT(*) FROM fact_pickup WHERE date(pickup_time) = &#x27;2026-05-05&#x27;;&quot;</pre></div><div class="call"><b>2.3　bash</b> <span class="warn">usage: pi_sqlite_cli.py [-header] [-csv] [-json] [-readonly]</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.headers on&quot; &quot;.mode csv&quot; &quot;SELECT * FROM fact_pickup WHERE date(pickup_time) = &#x27;2026-05-05&#x27; LIMIT 3;&quot;</pre></div></div></details><details class="step"><summary><span class="index">03</span><span><b>用 timestamp 重查</b><small>总数为 17，已取回全天明细。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>3.1　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;SELECT COUNT(*) FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;;&quot;</pre></div><div class="call"><b>3.2　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;SELECT * FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27; LIMIT 3;&quot;</pre></div></div></details><details class="step"><summary><span class="index">04</span><span><b>再拉明细并统计</b><small>按状态和操作员分组，完成 8、异常 4、待处理 3、失败 2。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>4.1　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;SELECT * FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27; ORDER BY timestamp;&quot;</pre></div><div class="call"><b>4.2　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;SELECT status, COUNT(*) as cnt FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27; GROUP BY status ORDER BY cnt DESC;&quot;</pre></div><div class="call"><b>4.3　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;SELECT operator_id, COUNT(*) as cnt FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27; GROUP BY operator_id ORDER BY cnt DESC;&quot;</pre></div></div></details><details class="step"><summary><span class="index">05</span><span><b>扩查运单、产品、客户</b><em>3 错</em><small>3 次查询都引用了不存在的字段。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>5.1　bash</b> <span class="warn">Error: no such column: fw.product_id</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fw.waybill_no, fw.product_id, fw.customer_id, fw.weight_kg, fw.volume_m3, fw.declare_value,
+       fw.origin, fw.destination, fw.transport_mode, fw.sla_hours,
+       fw.current_status, fw.create_time
+FROM fact_waybill fw
+WHERE fw.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+ORDER BY fw.waybill_no;
+&quot;</pre></div><div class="call"><b>5.2　bash</b> <span class="warn">Error: no such column: fp.product_id</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fp.product_id, fp.product_name, fp.category, fp.temp_zone, fp.unit_price
+FROM fact_product fp
+WHERE fp.product_id IN (
+    SELECT DISTINCT fw.product_id FROM fact_waybill fw
+    JOIN fact_pickup fu ON fw.waybill_no = fu.waybill_no
+    WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div><div class="call"><b>5.3　bash</b> <span class="warn">Error: no such column: fw.customer_id</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fc.customer_id, fc.customer_name, fc.customer_type, fc.region
+FROM fact_customer fc
+WHERE fc.customer_id IN (
+    SELECT DISTINCT fw.customer_id FROM fact_waybill fw
+    JOIN fact_pickup fu ON fw.waybill_no = fu.waybill_no
+    WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">06</span><span><b>补查三张表的结构</b><small>确认外键和产品编码字段。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>6.1　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_waybill&quot;</pre></div><div class="call"><b>6.2　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_product&quot;</pre></div><div class="call"><b>6.3　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_customer&quot;</pre></div></div></details><details class="step"><summary><span class="index">07</span><span><b>修正连接字段后重查</b><small>取到货物、产品和客户相关数据。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>7.1　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fw.waybill_no, fw.fact_product_id, fw.fact_customer_id, fw.cargo_weight_kg, fw.cargo_volume_m3,
+       fw.cargo_desc, fw.target_temp_range, fw.cold_chain_mode, fw.shipping_mode,
+       fw.product_type, fw.service_type, fw.product_category, fw.goods_type,
+       fw.current_node, fw.estimated_arrival, fw.status as waybill_status
+FROM fact_waybill fw
+WHERE fw.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+ORDER BY fw.waybill_no;
+&quot;</pre></div><div class="call"><b>7.2　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fp.product_code, fp.product_name, fp.category, fp.temp_range, fp.damage_sensitivity, fp.value_per_unit
+FROM fact_product fp
+WHERE fp.product_code IN (
+    SELECT DISTINCT fw.fact_product_id FROM fact_waybill fw
+    JOIN fact_pickup fu ON fw.waybill_no = fu.waybill_no
+    WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div><div class="call"><b>7.3　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fc.customer_id, fc.customer_name, fc.customer_type, fc.industry, fc.region, fc.sla_level
+FROM fact_customer fc
+WHERE fc.customer_id IN (
+    SELECT DISTINCT fw.fact_customer_id FROM fact_waybill fw
+    JOIN fact_pickup fu ON fw.waybill_no = fu.waybill_no
+    WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">08</span><span><b>扩查线路及相关事件</b><em>4 错</em><small>线路、质量事件、货损、运单事件 4 次查询全部报错。</small></span><span class="counter">4 次</span></summary><div class="inside"><div class="call"><b>8.1　bash</b> <span class="warn">Error: no such column: fr.origin</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fw.waybill_no, fr.route_id, fr.route_name, fr.origin, fr.destination, fr.distance_km, fr.avg_transit_hours
+FROM fact_waybill fw
+JOIN fact_route fr ON fw.fact_route_id = fr.route_id
+WHERE fw.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+ORDER BY fw.waybill_no;
+&quot;</pre></div><div class="call"><b>8.2　bash</b> <span class="warn">Error: no such column: fqi.waybill_no</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fqi.incident_id, fqi.waybill_no, fqi.incident_type, fqi.severity, fqi.description, fqi.created_at
+FROM fact_quality_incident fqi
+WHERE fqi.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div><div class="call"><b>8.3　bash</b> <span class="warn">Error: no such column: fcd.damage_type</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fcd.waybill_no, fcd.damage_type, fcd.damage_quantity, fcd.damage_amount, fcd.responsibility_party, fcd.created_at
+FROM fact_cargo_damage_record fcd
+WHERE fcd.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div><div class="call"><b>8.4　bash</b> <span class="warn">Error: no such column: fw.waybill_no</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fw.waybill_no, fwe.event_type, fwe.event_time, fwe.location, fwe.operator_id
+FROM fact_waybill_event fwe
+WHERE fwe.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+AND date(fwe.event_time) = &#x27;2026-05-05&#x27;
+ORDER BY fwe.waybill_no, fwe.event_time;
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">09</span><span><b>补查四张表的结构</b><small>重新确认起讫地、事件和货损字段。</small></span><span class="counter">4 次</span></summary><div class="inside"><div class="call"><b>9.1　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_route&quot;</pre></div><div class="call"><b>9.2　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_quality_incident&quot;</pre></div><div class="call"><b>9.3　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_cargo_damage_record&quot;</pre></div><div class="call"><b>9.4　bash</b> <span class="">已返回</span><pre>sqlite3 /workspace/logistics.sqlite &quot;.schema fact_waybill_event&quot;</pre></div></div></details><details class="step"><summary><span class="index">10</span><span><b>重新查询四个维度</b><small>返回线路信息，部分事件查询只返回表头。</small></span><span class="counter">4 次</span></summary><div class="inside"><div class="call"><b>10.1　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fw.waybill_no, fr.route_id, fr.route_name, fr.origin_code, fr.dest_code, fr.distance_km, fr.avg_transit_hours
+FROM fact_waybill fw
+JOIN fact_route fr ON fw.fact_route_id = fr.route_id
+WHERE fw.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+ORDER BY fw.waybill_no;
+&quot;</pre></div><div class="call"><b>10.2　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fqi.incident_id, fqi.incident_type, fqi.severity, fqi.source_entity_type, fqi.source_entity_id, fqi.reported_at, fqi.status, fqi.compensation_amount
+FROM fact_quality_incident fqi
+WHERE fqi.source_entity_id IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+AND fqi.source_entity_type = &#x27;waybill&#x27;;
+&quot;</pre></div><div class="call"><b>10.3　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fcd.waybill_no, fcd.damage_qty, fcd.damage_value, fcd.damage_cause, fcd.responsibility_party, fcd.status
+FROM fact_cargo_damage_record fcd
+WHERE fcd.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div><div class="call"><b>10.4　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT fwe.waybill_no, fwe.event_type, fwe.occurred_at, fwe.node_code, fwe.operator_id, fwe.temp_at_event
+FROM fact_waybill_event fwe
+WHERE fwe.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+AND date(fwe.occurred_at) = &#x27;2026-05-05&#x27;
+ORDER BY fwe.waybill_no, fwe.occurred_at;
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">11</span><span><b>汇总指标与时段</b><small>发出 6 项，执行前 4 项。时段统计正确，为 3、3、5、6。</small></span><span class="counter">4 次</span></summary><div class="inside"><div class="call"><b>11.1　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    COUNT(*) as total_pickups,
+    ROUND(AVG(duration_hours), 2) as avg_duration_hours,
+    ROUND(SUM(cargo_weight), 2) as total_weight_kg,
+    ROUND(SUM(cargo_volume), 2) as total_volume_m3,
+    MIN(timestamp) as earliest_pickup,
+    MAX(timestamp) as latest_pickup
+FROM (
+    SELECT&#32;
+        fu.timestamp,&#32;
+        fu.duration_hours,
+        fw.cargo_weight_kg as cargo_weight,
+        fw.cargo_volume_m3 as cargo_volume
+    FROM fact_pickup fu
+    JOIN fact_waybill fw ON fu.waybill_no = fw.waybill_no
+    WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+);
+&quot;</pre></div><div class="call"><b>11.2　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fr.route_name, COUNT(*) as cnt, ROUND(AVG(fu.duration_hours), 1) as avg_duration
+FROM fact_pickup fu
+JOIN fact_waybill fw ON fu.waybill_no = fw.waybill_no
+JOIN fact_route fr ON fw.fact_route_id = fr.route_id
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fr.route_name
+ORDER BY cnt DESC;
+&quot;</pre></div><div class="call"><b>11.3　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fw.cargo_desc, COUNT(*) as cnt
+FROM fact_pickup fu
+JOIN fact_waybill fw ON fu.waybill_no = fw.waybill_no
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fw.cargo_desc
+ORDER BY cnt DESC;
+&quot;</pre></div><div class="call"><b>11.4　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    CASE&#32;
+        WHEN CAST(substr(fu.timestamp, 12, 2) AS INTEGER) BETWEEN 0 AND 5 THEN &#x27;00:00-05:59&#x27;
+        WHEN CAST(substr(fu.timestamp, 12, 2) AS INTEGER) BETWEEN 6 AND 11 THEN &#x27;06:00-11:59&#x27;
+        WHEN CAST(substr(fu.timestamp, 12, 2) AS INTEGER) BETWEEN 12 AND 17 THEN &#x27;12:00-17:59&#x27;
+        ELSE &#x27;18:00-23:59&#x27;
+    END as time_slot,
+    COUNT(*) as cnt
+FROM fact_pickup fu
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY time_slot
+ORDER BY time_slot;
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">12</span><span><b>补查位置、运输方式和状态</b><small>核对各状态票数及平均处理时长。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>12.1　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fu.location, COUNT(*) as cnt
+FROM fact_pickup fu
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fu.location
+ORDER BY cnt DESC;
+&quot;</pre></div><div class="call"><b>12.2　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fw.shipping_mode, COUNT(*) as cnt
+FROM fact_pickup fu
+JOIN fact_waybill fw ON fu.waybill_no = fw.waybill_no
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fw.shipping_mode;
+&quot;</pre></div><div class="call"><b>12.3　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fu.status, COUNT(*) as cnt,&#32;
+    ROUND(AVG(fu.duration_hours), 1) as avg_duration_hours
+FROM fact_pickup fu
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fu.status;
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">13</span><span><b>扩展业务分组</b><em>1 错</em><small>查服务、运单状态、品类、客户。运单状态字段报错。</small></span><span class="counter">4 次</span></summary><div class="inside"><div class="call"><b>13.1　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fw.service_type, COUNT(*) as cnt
+FROM fact_pickup fu
+JOIN fact_waybill fw ON fu.waybill_no = fw.waybill_no
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fw.service_type
+ORDER BY cnt DESC;
+&quot;</pre></div><div class="call"><b>13.2　bash</b> <span class="warn">Error: no such column: fw.waybill_status</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fw.waybill_status, COUNT(*) as cnt
+FROM (
+    SELECT fw.waybill_no, fw.status as waybill_status
+    FROM fact_waybill fw
+    WHERE fw.waybill_no IN (
+        SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+    )
+)
+GROUP BY waybill_status
+ORDER BY cnt DESC;
+&quot;</pre></div><div class="call"><b>13.3　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fw.goods_type, COUNT(*) as cnt
+FROM fact_pickup fu
+JOIN fact_waybill fw ON fu.waybill_no = fw.waybill_no
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fw.goods_type
+ORDER BY cnt DESC;
+&quot;</pre></div><div class="call"><b>13.4　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fc.customer_name, COUNT(*) as cnt
+FROM fact_pickup fu
+JOIN fact_waybill fw ON fu.waybill_no = fw.waybill_no
+JOIN fact_customer fc ON fw.fact_customer_id = fc.customer_id
+WHERE date(fu.timestamp) = &#x27;2026-05-05&#x27;
+GROUP BY fc.customer_name
+ORDER BY cnt DESC
+LIMIT 5;
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">14</span><span><b>修正运单状态字段</b><small>改用 status，取到运单状态分布。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>14.1　bash</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;
+SELECT&#32;
+    fw.status, COUNT(*) as cnt
+FROM fact_waybill fw
+WHERE fw.waybill_no IN (
+    SELECT waybill_no FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
+)
+GROUP BY fw.status
+ORDER BY cnt DESC;
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">15</span><span><b>查阅三份文档</b><small>阅读冷链运单、状态变更和异常处理规范。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>15.1　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_032_冷链运单操作手册.md</pre></div><div class="call"><b>15.2　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_006_运单状态变更操作手册.md</pre></div><div class="call"><b>15.3　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_005_异常件处理规范.md</pre></div></div></details><details class="step"><summary><span class="index">16</span><span><b>写入运营报告</b><small>写入成功。仅分列 9 条异常、失败或待处理明细。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>16.1　write</b> <span class="">写入成功</span><pre>/workspace/reports/2026-05-05_揽收运营情况汇总报告.md</pre></div></div></details>
+   </div>
+   <div class="paper bpaper">
+    <div class="pairtitle"><strong><span class="tag B">B</span>　5 轮 · 9 次</strong><small>16 分 43 秒　/　0 次报错</small></div>
+    <details class="step"><summary><span class="index">01</span><span><b>一次定位三张表</b><small>按指定行段读取揽收、运单和线路字段。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>1.1　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1098  limit=24</pre></div><div class="call"><b>1.2　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1568  limit=49</pre></div><div class="call"><b>1.3　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1373  limit=28</pre></div></div></details><details class="step"><summary><span class="index">02</span><span><b>同轮取明细和指标</b><small>查询 17 条揽收记录，同时统计状态、时长和缺失值。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>2.1　pickup_detail</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;SELECT pickup_id, waybill_no, timestamp, operator_id, location, duration_hours, status, remark FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27; ORDER BY timestamp, pickup_id&quot;</pre></div><div class="call"><b>2.2　pickup_kpis</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily AS (SELECT * FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), status_agg AS (SELECT status, COUNT(*) AS ticket_count, COUNT(duration_hours) AS non_null_duration_count, AVG(duration_hours) AS avg_duration FROM daily GROUP BY status), summary AS (SELECT COUNT(*) AS total_count, AVG(duration_hours) AS avg_duration_all, SUM(CASE WHEN location IS NULL THEN 1 ELSE 0 END) AS null_location_count, SUM(CASE WHEN duration_hours IS NULL THEN 1 ELSE 0 END) AS null_duration_count FROM daily) SELECT &#x27;status_agg&#x27; AS source, status, ticket_count, non_null_duration_count, printf(&#x27;%.2f&#x27;, avg_duration) AS avg_duration FROM status_agg UNION ALL SELECT &#x27;summary&#x27; AS source, NULL AS status, total_count, NULL AS non_null_duration_count, printf(&#x27;%.2f&#x27;, avg_duration_all) AS avg_duration FROM summary UNION ALL SELECT &#x27;null_counts&#x27; AS source, &#x27;null_location&#x27; AS status, null_location_count, NULL, NULL FROM summary UNION ALL SELECT &#x27;null_counts&#x27; AS source, &#x27;null_duration&#x27; AS status, null_duration_count, NULL, NULL FROM summary&quot;</pre></div></div></details><details class="step"><summary><span class="index">03</span><span><b>并行关联货量与线路</b><small>17 票均匹配运单，总重 5,386.94 kg。另按线路统计，保留未匹配组。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>3.1　pickup_cargo</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily_pickup AS (SELECT pickup_id, waybill_no FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), matched AS (SELECT dp.pickup_id, dp.waybill_no, fw.cargo_weight_kg, fw.cargo_volume_m3, fw.product_type, fw.service_type FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no) SELECT COUNT(*) AS total_pickups, SUM(CASE WHEN fw_cargo_weight_kg IS NOT NULL THEN 1 ELSE 0 END) AS waybill_matched, COALESCE(SUM(fw_cargo_weight_kg), 0) AS total_cargo_weight_kg, COALESCE(SUM(fw_cargo_volume_m3), 0) AS total_cargo_volume_m3 FROM (SELECT dp.pickup_id, dp.waybill_no, fw.cargo_weight_kg AS fw_cargo_weight_kg, fw.cargo_volume_m3 AS fw_cargo_volume_m3 FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no) UNION ALL SELECT &#x27;by_product&#x27; AS filler, NULL, NULL, NULL FROM (SELECT product_type, COUNT(*) AS cnt FROM matched WHERE product_type IS NOT NULL GROUP BY product_type) UNION ALL SELECT &#x27;by_service&#x27; AS filler, NULL, NULL, NULL FROM (SELECT service_type, COUNT(*) AS cnt FROM matched WHERE service_type IS NOT NULL GROUP BY service_type)&quot;</pre></div><div class="call"><b>3.2　pickup_routes</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily_pickup AS (SELECT pickup_id, waybill_no FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;) SELECT COALESCE(fr.route_name, &#x27;(未匹配线路)&#x27;) AS route_name, COUNT(*) AS pickup_count FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no LEFT JOIN fact_route fr ON fw.fact_route_id = fr.route_id GROUP BY fr.route_name ORDER BY pickup_count DESC&quot;</pre></div></div></details><details class="step"><summary><span class="index">04</span><span><b>列出需跟进的记录</b><small>按状态或字段缺失筛出 10 条，关联运单状态。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>4.1　pickup_followup</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily AS (SELECT * FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), needs_followup AS (SELECT * FROM daily WHERE status IN (&#x27;exception&#x27;, &#x27;failed&#x27;, &#x27;pending&#x27;) OR duration_hours IS NULL OR location IS NULL) SELECT nf.pickup_id, nf.waybill_no, nf.timestamp, nf.status AS pickup_status, nf.duration_hours, nf.location, nf.remark, fw.status AS waybill_status, fw.product_type, fw.service_type FROM needs_followup nf LEFT JOIN fact_waybill fw ON nf.waybill_no = fw.waybill_no ORDER BY CASE WHEN nf.status IN (&#x27;exception&#x27;, &#x27;failed&#x27;) THEN 0 WHEN nf.duration_hours IS NULL OR nf.location IS NULL THEN 1 ELSE 2 END, nf.timestamp&quot;</pre></div></div></details><details class="step"><summary><span class="index">05</span><span><b>写入日报和附件</b><small>17 个揽收单号与原库相符。时段分布没有单独执行聚合查询，成稿有两格偏差。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>5.1　write</b> <span class="">写入成功</span><pre>/workspace/reports/pickup_2026-05-05.md</pre></div></div></details>
+    <div class="evidence">
+     <h4>报告里最容易忽略的差异</h4>
+     <p>分组票数相加都是 17，但 B 把上午多算 1 票、晚间少算 1 票。原库高峰在晚间，B 在报告中判断为午后。</p>
+     <div class="scroll inset">
+      <table class="slot">
+       <caption>四个时段的日报票数与原库实值</caption>
+       <thead><tr><th scope="col">时段</th><th scope="col">原库</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+       <tbody>
+        <tr><th scope="row">00–06 时</th><td>3</td><td>3</td><td>3</td></tr>
+        <tr><th scope="row">06–12 时</th><td>3</td><td>3</td><td class="bad">4</td></tr>
+        <tr><th scope="row">12–18 时</th><td>5</td><td>5</td><td>5</td></tr>
+        <tr><th scope="row">18–24 时</th><td>6</td><td>6</td><td class="bad">5</td></tr>
+        <tr class="focus"><th scope="row">全天合计</th><td>17</td><td>17</td><td>17</td></tr>
+       </tbody>
+      </table>
+     </div>
+     <small class="note">按左闭右开统计。A 在第 11 轮用 SQL 统计时段。B 的计划要求写时段，却未指定单独的时段聚合，实际查询也没有返回这一分组。</small>
+    </div>
+    <aside><strong>如何保住 5 轮？</strong>　可把分时统计合并到第 2 轮现有的汇总 SQL，与状态分布一起返回，写报告前再核对各组。这是后续改进建议，尚未重跑。</aside>
+   </div>
+  </div>
+  <h3>输出　同为 17 票，证据覆盖不同</h3>
+  <p>原库中，完成 8 票、异常 4 票、失败 2 票、待处理 3 票。16 票有时长，平均 87.88 小时，总货重 5,386.94 kg。两份日报都给出了这些主要数字。</p>
+  <div class="grid">
+   <div class="paper">
+    <h4><span class="tag A">A</span> 日报的时段结论</h4>
+    <blockquote>“揽收高峰集中在晚间（18:00-23:59），占全天 35.3%。”</blockquote>
+    <p class="note">时段判断与原库相符。报告的异常明细区共 9 条，缺少已完成的 8 条明细。</p>
+    <div class="inset">
+     <details><summary>最终回复原文</summary><div class="inside"><pre>报告已生成。以下是核心结论摘要：
+
+---
+
+## 2026-05-05 揽收运营情况 — 核心摘要
+
+**揽收总量：17 单**，覆盖 17 个站点、17 名操作员
+
+### 关键指标
+| 指标 | 数值 | 评价 |
+|------|------|------|
+| 完成率 | **47.1%** | ⚠️ 偏低（建议 ≥80%） |
+| 异常率 | **35.3%**（6/17） | ❌ 偏高 |
+| 冷链风险运单 | **2 单**（11.8%） | ⚠️ 含制冷故障+断链 |
+
+### 四大紧急事项
+1. 🔴 **制冷故障** — WAY000877（PIC000649），货物处于温度失控风险中
+2. 🔴 **冷链断链** — WAY000433（PIC000531），需评估货损启动理赔预案
+3. 🟡 **3 单 pending 待处理** — 其中 2 单标记&quot;紧急&quot;，需加急跟进
+4. 🟡 **1 单事故** — WAY000337（PIC000305），需跟踪处理进展
+
+### 线路与品类
+- **主力线路**：京津冀干线（35.3%）、成渝快运线（23.5%）
+- **主力品类**：农产品（29.4%），冷链相关品类合计占 52.9%
+- **时段高峰**：晚间 18:00-23:59（35.3%）
+
+### 数据质量问题
+- 1 单无位置记录、1 单无处理时长 — 需补录
+
+完整报告已保存至：`/workspace/reports/2026-05-05_揽收运营情况汇总报告.md`</pre></div></details>
+     <details><summary>写入文件的原文节选</summary><div class="inside"><pre># 2026-05-05 揽收运营情况汇总报告
+| **揽收单量** | **17 单** |
+| 平均揽收处理时长 | 87.88 小时（仅含有值记录） |
+| 总揽收货重 | 5,386.94 kg |
+## 三、时段分布
+| 时段 | 单量 | 占比 |
+| 00:00-05:59（夜班） | 3 | 17.6% |
+| 06:00-11:59（上午） | 3 | 17.6% |
+| 12:00-17:59（下午） | 5 | 29.4% |
+| 18:00-23:59（晚间） | 6 | 35.3% |
+**分析：** 揽收高峰集中在晚间（18:00-23:59），占全天 35.3%。夜班揽收 3 单，反映部分客户/站点需要非标准时段服务。
+## 八、异常揽收明细
+### 8.1 exception（异常）— 4 单
+### 8.2 failed（失败）— 2 单
+### 8.3 pending（待处理）— 3 单</pre></div></details>
+    </div>
+   </div>
+   <div class="paper bpaper">
+    <h4><span class="tag B">B</span> 日报的时段结论</h4>
+    <blockquote>“午后时段（12:00–18:00）揽收量最大（5票），晚间时段异常单集中（exception×2, failed×1），需关注晚班操作质量。”</blockquote>
+    <p class="note">附件覆盖全部 17 个揽收编号。午后 5 票，实际比晚间少 1 票。</p>
+    <div class="inset">
+     <details><summary>最终回复原文</summary><div class="inside"><pre>全部5轮执行完毕。报告已写入 **`/workspace/reports/pickup_2026-05-05.md`**。
+
+---
+
+## 摘要
+
+| 维度 | 核心数据 |
+|------|---------|
+| **揽收总量** | 17票，运单匹配率100% |
+| **状态分布** | completed 8 / exception 4 / pending 3 / failed 2 |
+| **平均时长** | 87.88h（空时长1票，空位置1票） |
+| **货量** | 总重 5,386.94 kg，总体积 14.004 m³ |
+| **线路Top3** | 京津冀干线(6)、成渝快运线(4)、沿海联运线(3) |
+| **需跟进** | 10票（冷链失效1、事故1、状态矛盾3、紧急pending 2、缺数据1、异常4） |
+
+**最高风险**：WAY000877 运单状态 `refrigeration_failure`（冷链温控失效），涉及药品/冷链货物，建议立即核查温控记录。</pre></div></details>
+     <details><summary>写入文件的原文节选</summary><div class="inside"><pre># 冷链揽收运营日报 — 2026-05-05
+| 全天揽收总量 | 17 票 |
+| 总货物重量 | 5,386.94 kg |
+| 平均揽收时长 | 87.88 小时 |
+## 四、时段分布
+| 时段 | 票数 | 状态概览 |
+| 00:00–06:00 | 3 | exception×1, pending×1, failed×1 |
+| 06:00–12:00 | 4 | completed×3, pending×1 |
+| 12:00–18:00 | 5 | completed×3, pending×1, exception×1 |
+| 18:00–24:00 | 5 | completed×1, exception×2, failed×1 |
+**分析**：午后时段（12:00–18:00）揽收量最大（5票），晚间时段异常单集中（exception×2, failed×1），需关注晚班操作质量。
+## 附件：揽收明细全表（17票）
+&gt; 明细行数：17 票，与全天总量一致。</pre></div></details>
+    </div>
+   </div>
+  </div>
+  <details><summary>逐条核对 17 个揽收编号在两份报告明细区的覆盖情况</summary>
+   <div class="inside"><p class="note">下表核对 A 第八节和 B 附件中的揽收编号。A 在其他段落零星提到的单号不计为完整明细行。时刻和状态来自原库。</p><div class="scroll" role="region" tabindex="0" aria-label="按原库时间核对明细区出现的揽收编号"><table class="ids"><caption>按原库时间核对明细区出现的揽收编号</caption><thead><tr><th scope="col">揽收编号</th><th scope="col">原库时刻</th><th scope="col">原库状态</th><th scope="col">A 明细区</th><th scope="col">B 附件</th></tr></thead><tbody><tr class=""><th scope="row">PIC000144</th><td>00:11:53</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000149</th><td>02:53:24</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000649</th><td>05:34:34</td><td>failed</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000467</th><td>07:15:10</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000531</th><td>08:53:44</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000271</th><td>11:18:01</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000283</th><td>12:28:16</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000164</th><td>13:36:29</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000003</th><td>16:42:21</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000574</th><td>17:01:39</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000305</th><td>17:10:44</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000385</th><td>18:47:00</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000063</th><td>19:43:41</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000357</th><td>19:48:04</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000512</th><td>21:09:20</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000855</th><td>22:06:43</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000037</th><td>23:03:35</td><td>failed</td><td>已列</td><td>已列</td></tr></tbody></table></div></div>
+  </details>
+ </section>
+</main>
+<footer class="wrap">
+ <h4>数据来源与复核</h4>
+ <p>实验执行于 2026-12-08，报告复核于 2026-12-23。依据「查找 step120 rollout 轨迹」会话的启动与审计记录、两组基座轨迹和实际写出的报告，在本地 v15 物流库只读复算。没有重新训练或重新采样。</p>
+ <details class="inset"><summary>查看文件名、校验信息与统计字段</summary><div class="inside">
+  <ul class="sources"><li><span>历史抽样</span><code>step120-three-selected-rollouts.jsonl</code> <small>SHA-256 前 14 位　2c04fc0a6d5b2b</small></li><li><span>首跑超时</span><code>qwen36-27b-base-v15-dictionary-three-rollouts.jsonl</code> <small>SHA-256 前 14 位　64748c12441339</small></li><li><span>A 原提示重跑</span><code>qwen36-27b-base-v15-dictionary-three-rollouts-retry.jsonl</code> <small>SHA-256 前 14 位　0600ddb38fad79</small></li><li><span>B 并行步骤复测</span><code>qwen36-27b-guided-parallel-trajectories.jsonl</code> <small>SHA-256 前 14 位　5fe8c7087d6483</small></li></ul>
+  <p class="note">每个三行 JSONL 按能耗、揽收、分拣排序。A 和 B 分别读取 <code>trajectory_generation_calls</code>、<code>trajectory_generated_tokens_observed</code>、<code>trajectory_tool_calls</code>，以及 <code>trajectory_{queue_wait,generation,tool,overhead,execution,total}_seconds</code>。工具轮数逐条解析发出工具请求的消息，再与返回记录、遥测和 B 组的 <code>tool_audit</code> 交叉核对。</p>
+  <p class="note">示例报告文件为 <code>qwen36-base-task_000030-pickup.md</code> 和 <code>qwen36-27b-guided-parallel-task_000030.md</code>，内容与两次 write 调用一致。附录里的命令和模型原文仅用于查证。</p>
+  <p class="note">本地库 <code>sandbox/boss_20260628_v15/logistics.sqlite</code><br>SHA-256　<code>6d9c90cb5869dca751ba4865d4e682578105f984b52837a7f75adfdc8d9ef5f8</code></p>
+ </div></details>
+ <div class="foot"><p>Qwen3.6-27B　/　PI v15　·　轨迹压缩 SFT 前测</p><a href="#top">回到顶部 ↑</a></div>
+</footer>
+<script>
+const scope = document.querySelectorAll('.scope button');
+function selectScope(id) {
+  for (const button of scope) {
+    const active = button.getAttribute('aria-controls') === id;
+    button.setAttribute('aria-pressed', String(active));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+for (const button of scope) {
+  button.addEventListener('click', () => selectScope(button.getAttribute('aria-controls')));
+}
+selectScope('both');
+document.querySelector('#print').addEventListener('click', () => window.print());
+const anchors = Array.from(document.querySelectorAll('.links a'));
+const sections = anchors.map(a => document.querySelector(a.hash));
+function mark() {
+  let current = 0;
+  sections.forEach((s, i) => { if (s.getBoundingClientRect().top <= 115) current = i; });
+  anchors.forEach((a,i) => {
+    if (current === i) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  });
+}
+window.addEventListener('scroll', mark, {passive:true});
+mark();
+</script>
+</body>
+</html>
