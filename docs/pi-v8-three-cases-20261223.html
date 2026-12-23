@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>重复从哪一步开始？｜Qwen3.6-27B 三题追踪实验</title>
+<style>
+:root{--ink:#18363c;--text:#273e44;--green:#056d61;--mint:#e5f5ee;--rule:#d8e2df;--faint:#f4f8f6;--rust:#994517;--warm:#fff1e4;--mono:Consolas,"SFMono-Regular","Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:30px}
+body{margin:0;background:#fdfefc;color:var(--text);font:17px/1.88 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #cc8831;outline-offset:4px}
+::selection{background:#b4edd6;color:#15383a}
+.wrap{width:min(1080px,90vw);margin:auto}
+header{background:#103a40;color:#fff;position:relative;isolation:isolate;overflow:hidden}
+header .wrap{position:relative;padding:28px 0 44px}
+.eyebrow,.byline,footer .wrap{display:flex;align-items:center;gap:14px}
+.eyebrow{color:#c8e4db;font-size:14px;letter-spacing:.8px}
+.mark{width:30px;height:26px;flex-shrink:0}
+.eyebrow b{color:#fff;letter-spacing:.65px}
+.eyebrow time{margin-left:auto;font:14px var(--mono);color:#d3e9e3;letter-spacing:.06em}
+.eyebrow .type{border-left:1px solid #739e99;padding-left:14px}
+h1{font-size:clamp(32px,4.2vw,54px);line-height:1.32;letter-spacing:.025em;margin:35px 0 16px;font-weight:700;text-wrap:balance}
+.byline{color:#a6e4cd;font:16px/1.5 var(--mono);letter-spacing:.025em}
+.byline i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.pattern{position:absolute;z-index:-1;height:224px;width:324px;right:0;bottom:-18px;pointer-events:none}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:clamp(38px,6vw,82px);padding:45px 0 74px;align-items:start}
+aside{position:sticky;top:34px;font-size:14px;color:#52686b}
+aside h2{font-size:13px;font-weight:600;color:#4c6767;margin:0 0 13px;padding-left:16px;letter-spacing:.12em}
+nav{display:grid;gap:2px}
+nav a{display:flex;gap:12px;align-items:baseline;line-height:1.6;padding:10px 4px 10px 14px;border-left:2px solid var(--rule)}
+nav a span{font:13px var(--mono);color:#647d7c}
+nav a[aria-current],nav a:hover{border-color:var(--green);background:var(--mint);color:#075c51}
+nav a[aria-current]{font-weight:700}
+nav a[aria-current] span{color:var(--green)}
+button{margin:26px 0 0 14px;border:1px solid #c7d7d2;color:var(--green);border-radius:7px;background:transparent;cursor:pointer;font:inherit;padding:8px 13px;display:flex;align-items:center;gap:8px}
+button:hover{background:var(--mint)}
+main{min-width:0}
+.intro{font-size:18px}
+.intro p:first-child{margin-top:0}
+section{margin-top:54px;padding-top:38px;border-top:1px solid var(--rule)}
+section:first-of-type{margin-top:32px}
+section h2{margin:0 0 24px;font-size:clamp(22px,2.05vw,28px);line-height:1.5;color:var(--ink);text-wrap:pretty}
+section h2 span{color:var(--green)}
+p{margin:14px 0}
+strong,.attention{color:var(--ink);font-weight:700}
+.focus{margin:20px 0;padding:14px 21px;border-left:4px solid var(--green);background:var(--mint)}
+.focus strong{color:#07574e}
+.question{margin:26px 0 10px;font-size:19px;line-height:1.7}
+ul{padding-left:1.4em;margin:14px 0}
+li{padding-left:.15em;margin-top:4px}
+li::marker{color:var(--green)}
+table{border-spacing:0;width:100%;margin:24px 0;font-size:15.5px;line-height:1.62;border:1px solid var(--rule);border-radius:9px;overflow:hidden;background:#fff}
+th,td{padding:12px 16px;text-align:center}
+thead th{background:#20474c;color:#f6fdfa;font-size:.94em;font-weight:600}
+tbody th{font-weight:500}
+tbody tr+tr>*{border-top:1px solid var(--rule)}
+th:first-child,.t0 td{text-align:left}
+table:not(.t0):not(.t3) th:first-child{width:46%}
+.t0 th:first-child{width:12%;white-space:nowrap}
+.t0 th:last-child{width:32%}
+.t0 th:nth-child(n+2){text-align:left}
+.t0 tbody td:last-child{color:#475f62}
+.t3 th:first-child{width:48%}
+.cool>*{background:var(--mint);color:var(--green)!important;font-weight:600}
+.warm>*{background:var(--warm);color:var(--rust);font-weight:600}
+pre{white-space:normal;margin:24px 0;border:1px solid var(--rule);border-radius:9px;overflow:hidden;background:var(--faint)}
+pre code{display:block;font:15.5px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+.msg{display:grid;grid-template-columns:158px minmax(0,1fr);gap:12px;padding:13px 18px;align-items:baseline}
+.msg+.msg{border-top:1px dashed #cfddda}
+.role{font:600 14px/1.65 var(--mono),"Microsoft YaHei",sans-serif;color:#4e666b}
+.lines{white-space:pre-line;overflow-wrap:anywhere}
+.model{background:#fff}
+.model .role{color:#375e88}
+.tool .role{color:var(--green)}
+.start,.msg+.start{background:var(--mint);border-top:2px solid #6db7a5;font-weight:600;color:#075c50}
+.start .role{color:inherit}
+footer{border-top:1px solid var(--rule);font-size:14px;color:#516967;background:var(--faint)}
+footer .wrap{padding:22px 0;justify-content:space-between}
+footer a{color:var(--green);font-weight:600}
+@media(max-width:1000px){
+ .pattern{opacity:.55;right:-65px}
+ .layout{grid-template-columns:165px minmax(0,1fr);gap:32px}
+ th,td{padding:10px 11px}
+ .msg{grid-template-columns:140px minmax(0,1fr)}
+ button{margin-left:4px}
+}
+@media(max-width:850px){
+ .layout{display:block;padding:0 0 45px}
+ aside{position:static;margin:20px 0 30px;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+ aside h2{display:none}
+ nav{display:flex;flex-wrap:wrap;gap:2px 10px}
+ nav a{border:0;border-radius:4px;padding:6px 8px;gap:6px}
+ button{margin:10px 0 0 6px;padding:5px 10px}
+ .pattern{opacity:.25;right:-120px}
+}
+@media(max-width:580px){
+ .pattern{display:none}
+ body{font-size:16px;line-height:1.8}
+ .wrap{width:91vw}
+ header .wrap{padding:20px 0 27px}
+ .eyebrow,.eyebrow time{font-size:12px;letter-spacing:0}
+ .eyebrow{gap:8px;flex-wrap:wrap}
+ .eyebrow .type{padding-left:8px}
+ .eyebrow time{width:100%;margin-top:3px}
+ .mark{width:23px;height:20px}
+ h1{font-size:clamp(23px,6.5vw,34px);letter-spacing:0;margin:22px 0 12px}
+ .byline{font-size:14px;gap:10px}
+ nav{gap:2px 5px}
+ nav a{font-size:13px;padding:5px}
+ .intro{font-size:16px}
+ section,section:first-of-type{margin-top:32px;padding-top:26px}
+ section h2{font-size:21px;margin-bottom:18px}
+ .focus{padding:12px 14px}
+ table{font-size:13px;line-height:1.56;table-layout:fixed}
+ table:not(.t0):not(.t3) th:first-child{width:39%}
+ .t0 th:first-child{width:17%}
+ .t3 th:first-child{width:44%}
+ th,td{padding:9px 5px;overflow-wrap:anywhere}
+ .question{font-size:17px}
+ .msg{display:block;padding:11px 14px}
+ .role{display:block;font-size:13px;margin-bottom:3px}
+ pre code{font-size:14px}
+ footer{font-size:12px}
+}
+@page{size:A4;margin:16mm 17mm}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body,.intro{font-size:10.5pt;line-height:1.5;background:#fff;color:#142f32}
+ .wrap{width:100%}
+ header{color:var(--ink);background:#fff;border-bottom:2px solid var(--green)}
+ header .wrap{padding:0 0 12pt}
+ .eyebrow,.eyebrow time,.eyebrow b,.byline{color:var(--green);font-size:10pt}
+ h1{font-size:24pt;margin:10pt 0 5pt}
+ .pattern,.mark,aside,footer{display:none}
+ .layout{display:block;padding:0}
+ .intro{margin-top:17pt}
+ section,section:first-of-type{border:0;padding:0;margin:0}
+ section:first-of-type,#conclusion{margin-top:18pt}
+ #first,#second,#third{break-before:page}
+ section h2{font-size:15pt;margin:0 0 9pt;line-height:1.35;break-after:avoid}
+ p,ul{margin:5pt 0;orphans:2;widows:2}
+ li{margin:1pt 0}
+ .focus{margin:8pt 0;padding:6pt 10pt;break-inside:avoid}
+ .question{font-size:11pt;margin:9pt 0 3pt;break-after:avoid}
+ pre,table{margin:8pt 0;break-inside:avoid;border-radius:4pt}
+ table{font-size:9.5pt;line-height:1.4;table-layout:auto}
+ th,td{padding:4pt 7pt}
+ .t0 th,.t0 td{padding:7pt 8pt}
+ pre code{font-size:9.5pt;line-height:1.35}
+ .msg{display:grid;grid-template-columns:110pt 1fr;gap:4pt;padding:3pt 8pt}
+ .role{font-size:9pt;line-height:1.4;margin:0}
+}
+</style>
+
+<style>
+h3{margin:1.6em 0 .6em;font-size:1.12em;line-height:1.55;color:var(--ink)}
+.scroll{overflow-x:auto;margin:20px 0}
+.scroll table{margin:0;table-layout:auto}
+.scroll td,.scroll th{padding:11px 12px;vertical-align:middle}
+.scroll tbody td{font-variant-numeric:tabular-nums}
+.scroll table[class] thead th:first-child{width:auto;min-width:8em}
+.scroll table[class] tbody th:first-child{width:auto}
+.scroll table.grid4 th:first-child{width:33%}
+#archive .scroll:first-of-type table th:first-child{width:18%}
+#archive .scroll:first-of-type table td{text-align:left;width:27%;vertical-align:top}
+.scroll table.grid6{font-size:14px}
+.scroll .grid6 th,.scroll .grid6 td{padding:10px 8px}
+.scroll table.grid6 thead th:first-child{min-width:9em}
+details{border:1px solid var(--rule);border-radius:8px;padding:12px 18px;line-height:1.75;margin-top:24px;font-size:.92em}
+summary{cursor:pointer;font-weight:700;color:var(--green)}
+details[open] summary{border-bottom:1px solid var(--rule);padding-bottom:10px}
+.explain{color:#476369;font-size:.88em;line-height:1.8}
+main a{color:#036a65;text-underline-offset:4px;text-decoration:underline}
+main{overflow-wrap:anywhere}
+aside nav a{padding-top:7px;padding-bottom:7px}
+@media screen and (max-width:620px){
+ .scroll{overflow:visible}
+ .scroll table[class],.scroll tbody,.scroll tr{display:block;width:100%;table-layout:auto}
+.scroll table.grid3 thead,.scroll table.grid4 thead,.scroll table.grid5 thead,.scroll table.grid6 thead{display:none}
+ .scroll tr+tr{border-top:1px solid var(--rule)}
+ .scroll tbody th:first-child,#archive .scroll:first-of-type table tbody th:first-child{display:block;width:100%;font-size:14px;padding:9px 12px;font-weight:700;background:#eaf1ef;color:var(--ink)}
+ .scroll tbody td,#archive .scroll:first-of-type table td{display:grid;grid-template-columns:minmax(6.2em,38%) 1fr;gap:8px;text-align:right;width:100%;border:0;padding:6px 12px;font-size:14px}
+ .scroll tbody td:before{content:attr(data-label);text-align:left;font-weight:500;color:#4b656a}
+ #archive .scroll:first-of-type table td{text-align:left;grid-template-columns:5.3em 1fr}
+}
+@media print{
+ details{display:none}
+ .break{break-before:page}
+ h3.break{font-size:14pt;margin-top:0}
+ @page{size:A4;margin:15mm 16mm}
+ section:not(:first-of-type){break-before:page;margin:0!important}
+ .scroll{overflow:visible;margin:7pt 0}
+ .scroll table[class]{font-size:9.35pt;line-height:1.38}
+ .scroll table[class] th,.scroll table[class] td{padding:4pt 5pt}
+ .scroll thead th{color:#fff}
+ #archive .scroll:first-of-type table td{padding:7pt}
+ .explain{font-size:9.2pt;line-height:1.47}
+ h3{font-size:11.5pt;margin:11pt 0 4pt;break-after:avoid}
+ p,li{line-height:1.55}
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="wrap">
+    <div class="eyebrow">
+      <svg class="mark" viewBox="0 0 30 26" fill="none" stroke="#a6e4cd" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 5h17a8 8 0 0 1 0 16H6m5-5-5 5 5 4M3 13h15"/>
+      </svg>
+      <b>Qwen3.6-27B</b><span class="type">GRPO 三题追踪实验</span>
+      <time datetime="2026-12-23">2026.12.23</time>
+    </div>
+    <h1>重复从哪一步开始？</h1>
+    <div class="byline">SFT 15<i></i>Step 130<i></i>Step 170</div>
+    <svg class="pattern" viewBox="0 0 324 224" fill="none" aria-hidden="true">
+      <g stroke="#8be0bf" stroke-width="1.6">
+        <path opacity=".25" d="M20 48h190a84 84 0 0 1 0 168H99"/>
+        <path opacity=".42" d="M48 70h162a62 62 0 0 1 0 124H60"/>
+        <path opacity=".66" d="M95 92h115a40 40 0 0 1 0 80H30"/>
+        <path d="M123 114h87a18 18 0 0 1 0 36H92"/>
+      </g>
+      <g fill="#a4e6d0"><circle cx="123" cy="114" r="4"/><circle cx="95" cy="92" r="4"/><circle cx="48" cy="70" r="4"/><circle cx="20" cy="48" r="4"/></g>
+      <path d="m100 143-8 7 8 7" stroke="#a4e6d0" stroke-width="2"/>
+    </svg>
+  </div>
+</header>
+<div class="layout wrap">
+<aside>
+<h2>报告目录</h2>
+<nav aria-label="章节导航">
+<a href="#archive"><span>01</span>原始验证</a>
+<a href="#fresh"><span>02</span>从头重做</a>
+<a href="#average"><span>03</span>第一题 · 干线用时</a>
+<a href="#ranking"><span>04</span>第二题 · 晨班排名</a>
+<a href="#percentile"><span>05</span>第三题 · 百分位</a>
+<a href="#prompt"><span>06</span>提示词对照</a>
+<a href="#reward"><span>07</span>训练奖励</a>
+<a href="#conclusion"><span>08</span>结论与核验</a>
+</nav>
+<button type="button" id="print">
+<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V2h10v4M5 15H2V6h16v9h-3M5 11h10v7H5zM14 8.5h2"/></svg>
+打印 / 保存 PDF
+</button>
+</aside>
+<main>
+<div class="intro"><p>如果从第一轮开始就让三个模型各自做题，谁会先走偏？如果只改变它们已经看过的一段话，下一步还会一样吗？</p><p>这次只看<strong>干线用时、晨班排名和三环节百分位</strong>三道验证题。先找回当时的验证记录，再从头重做，最后核对训练中哪些回答得到了鼓励。</p><p><strong>最重要的一点</strong>是，即使三版都答对且没有明显重复，Step 170 仍在 48 组中的 38 组里思考得比 SFT 更长。只堵住反复调用工具，还会留下这部分长度。</p></div>
+<section id="archive" aria-labelledby="archive-h"><h2 id="archive-h"><span>一、</span>三道题当时是怎么做的？</h2>
+<p>九条原始验证记录都在。对每一道题，三个模型收到的初始系统提示词、用户问题和任务数据相同。模型各自决定如何读文件、如何查库。下面每格是当时的一次真实运行。</p>
+<div class="scroll"><table class="grid4" aria-label="题目"><thead><tr><th scope="col">题目</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">0854 · 干线用时</th><td data-label="SFT">拉回 979 行，再查第 490 项。答 806.06 和 777。</td><td data-label="Step 130">SQL 直接取第 490 项。答 806.06 和 777。</td><td data-label="Step 170">抄写 492 个数。答 777，却把均值填成空值。</td></tr>
+<tr><th scope="row">0990 · 晨班排名</th><td data-label="SFT">查到 14、12、8，回答签收。</td><td data-label="Step 130">分别查到 8、12、14，回答签收。</td><td data-label="Step 170">查到签收 14，继续发相同查询，未交答案。</td></tr>
+<tr><th scope="row">0862 · 三项 P15</th><td data-label="SFT">先查有效数，再查三个位置。答 31、32、259。</td><td data-label="Step 130">先算位置，再取三个值。答 31、32、259。</td><td data-label="Step 170">一口气发 9 次查询，只获表头，随后反复重发。</td></tr></tbody></table></div>
+<p class="explain">业务值和原评分分开记录。SFT 前两题的业务值正确，原评分分别因反例核验、并列排序规则未通过。SFT 第三题通过。Step 130 三题通过，Step 170 三题未通过。</p>
+<h3>把工具输出排除，只数模型自己写的思考</h3>
+<div class="scroll"><table class="grid4" aria-label="思考 token 数"><thead><tr><th scope="col">思考 token 数</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">0854 · 均值和 P50</th><td data-label="SFT">310</td><td data-label="Step 130">303</td><td data-label="Step 170">6,465</td></tr>
+<tr><th scope="row">0990 · 晨班排名</th><td data-label="SFT">294</td><td data-label="Step 130">86</td><td data-label="Step 170">1,722</td></tr>
+<tr><th scope="row">0862 · 三项 P15</th><td data-label="SFT">258</td><td data-label="Step 130">236</td><td data-label="Step 170">663</td></tr></tbody></table></div>
+<p>第一题最后一次思考就有 5,894 个 token。第二、三题分别发出 14 和 44 次调用请求，实际执行 13 和 41 次。第 13 轮已到轮次上限，最后一批请求没有执行。</p>
+<p class="focus">只跟踪这三题的 20 份验证存档，包含恢复训练前后对同一权重的复测。Step 160 三题都通过，Step 170 三题都失败。单次结果不能说明它们从此每次都会失败。</p>
+<p class="explain">历史验证中，Step 170 三题分别用了约 872、759、780 秒。计时包含等待和工具执行。去掉每轮思考首尾空白后，用同一分词器计数。历史 60 个题次中有 3 次超时没有完整输出，未按零长度处理。</p>
+</section><section id="fresh" aria-labelledby="fresh-h"><h2 id="fresh-h"><span>二、</span>让三个模型从头做，结果会怎样？</h2>
+<p>每次只给初始提示词、工具定义和题目。模型自己写第一轮思考、请求文件、生成 SQL，读到回包后再做下一步。每版每题各 32 次，总共 288 次。这里没有预先塞入 Step 170 的思考。</p>
+<div class="scroll"><table class="grid6" aria-label="题目与模型"><thead><tr><th scope="col">题目与模型</th><th scope="col">值和状态正确</th><th scope="col">思考重复</th><th scope="col">命令重发</th><th scope="col">到上限</th><th scope="col">工具未覆盖</th></tr></thead><tbody>
+<tr><th scope="row">0854 · SFT</th><td data-label="值和状态正确">31</td><td data-label="思考重复">0</td><td data-label="命令重发">1</td><td data-label="到上限">0</td><td data-label="工具未覆盖">0</td></tr>
+<tr><th scope="row">0854 · Step 130</th><td data-label="值和状态正确">26</td><td data-label="思考重复">0</td><td data-label="命令重发">2</td><td data-label="到上限">0</td><td data-label="工具未覆盖">1</td></tr>
+<tr class="warm"><th scope="row">0854 · Step 170</th><td data-label="值和状态正确">19</td><td data-label="思考重复">7</td><td data-label="命令重发">3</td><td data-label="到上限">11</td><td data-label="工具未覆盖">0</td></tr>
+<tr><th scope="row">0990 · SFT</th><td data-label="值和状态正确">30</td><td data-label="思考重复">0</td><td data-label="命令重发">1</td><td data-label="到上限">0</td><td data-label="工具未覆盖">1</td></tr>
+<tr><th scope="row">0990 · Step 130</th><td data-label="值和状态正确">30</td><td data-label="思考重复">1</td><td data-label="命令重发">1</td><td data-label="到上限">1</td><td data-label="工具未覆盖">0</td></tr>
+<tr class="warm"><th scope="row">0990 · Step 170</th><td data-label="值和状态正确">28</td><td data-label="思考重复">1</td><td data-label="命令重发">3</td><td data-label="到上限">2</td><td data-label="工具未覆盖">0</td></tr>
+<tr><th scope="row">0862 · SFT</th><td data-label="值和状态正确">30</td><td data-label="思考重复">0</td><td data-label="命令重发">0</td><td data-label="到上限">0</td><td data-label="工具未覆盖">1</td></tr>
+<tr><th scope="row">0862 · Step 130</th><td data-label="值和状态正确">27</td><td data-label="思考重复">1</td><td data-label="命令重发">1</td><td data-label="到上限">1</td><td data-label="工具未覆盖">4</td></tr>
+<tr class="warm"><th scope="row">0862 · Step 170</th><td data-label="值和状态正确">19</td><td data-label="思考重复">5</td><td data-label="命令重发">4</td><td data-label="到上限">9</td><td data-label="工具未覆盖">3</td></tr></tbody></table></div>
+<p class="explain">每行分母都是 32。思考重复指一轮思考内同一段连续 12 个 token 至少出现 5 次。命令重发指同一条或不同消息里至少两次发出完全相同的完整命令。两列可重叠，也不一定答错。到上限包含 2,048 个生成 token 或 13 轮。工具未覆盖单列，不判为模型答错。</p>
+<h3>每版合并看这 96 次</h3>
+<div class="scroll"><table class="grid4" aria-label="指标"><thead><tr><th scope="col">指标</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">出现任一种重复信号</th><td data-label="SFT">2</td><td data-label="Step 130">6</td><td data-label="Step 170">23</td></tr>
+<tr><th scope="row">首个 SQL 回包前已出现思考重复</th><td data-label="SFT">0</td><td data-label="Step 130">2</td><td data-label="Step 170">8</td></tr>
+<tr><th scope="row">生成长度中位数</th><td data-label="SFT">576.0</td><td data-label="Step 130">654.0</td><td data-label="Step 170">780.0</td></tr>
+<tr><th scope="row">思考长度中位数</th><td data-label="SFT">204.0</td><td data-label="Step 130">255.5</td><td data-label="Step 170">304.0</td></tr>
+<tr><th scope="row">达到生成长度上限</th><td data-label="SFT">0</td><td data-label="Step 130">1</td><td data-label="Step 170">20</td></tr>
+<tr><th scope="row">达到轮次上限</th><td data-label="SFT">0</td><td data-label="Step 130">1</td><td data-label="Step 170">2</td></tr>
+<tr><th scope="row">给出目标业务值和完成状态</th><td data-label="SFT">91</td><td data-label="Step 130">83</td><td data-label="Step 170">66</td></tr>
+<tr><th scope="row">回放器未覆盖，结果未知</th><td data-label="SFT">2</td><td data-label="Step 130">5</td><td data-label="Step 170">3</td></tr></tbody></table></div>
+<p class="focus">Step 170 的 23/96 次出现重复信号，SFT 为 2/96。提高到“同一片段出现至少 10 次，或至少多发两条重复命令”，两版仍分别有 17 和 1 次。偶尔重复一次不等于死循环。</p>
+<p>Step 170 的 96 次中，70 次走到最终回答，其中 66 次业务值和状态正确，4 次未通过这项检查。另有 22 次触及上限，1 次格式异常，3 次工具未覆盖。只取三版的工具都能处理的 88 组，三版各有 85、80、61 次业务值和状态正确。</p>
+<p class="explain">这里按可解析的 JSON、完成状态和关键值判定。排名看结果中有无“签收”，数值按字段关键词和约 0.005 的误差检查。允许额外字段，不代替原评分。长度统计包括截断和工具未覆盖样本，每项只计停止前实际生成的部分。三题是特意挑出的失败例，不能外推到整个验证集。</p>
+<h3 class="break">三个模型都答对的时候，长度还在增加吗？</h3>
+<p>按题号和采样种子对齐，只留下三个模型都给对业务值和状态的 55 组。这里比较相同起点下的独立生成，每版自己决定查什么。</p>
+<div class="scroll"><table class="grid4" aria-label="每条回答的平均值"><thead><tr><th scope="col">每条回答的平均值</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">第一轮思考 token</th><td data-label="SFT">26.6</td><td data-label="Step 130">40.3</td><td data-label="Step 170">72.4</td></tr>
+<tr><th scope="row">截至首次 SQL 的思考 token</th><td data-label="SFT">115.0</td><td data-label="Step 130">128.0</td><td data-label="Step 170">194.2</td></tr>
+<tr><th scope="row">全部思考 token</th><td data-label="SFT">223.8</td><td data-label="Step 130">263.3</td><td data-label="Step 170">374.2</td></tr>
+<tr><th scope="row">工具调用次数</th><td data-label="SFT">5.2</td><td data-label="Step 130">5.9</td><td data-label="Step 170">5.6</td></tr>
+<tr><th scope="row">生成 token 总数</th><td data-label="SFT">643.4</td><td data-label="Step 130">706.1</td><td data-label="Step 170">802.2</td></tr></tbody></table></div>
+<p>在这部分三版都做对的样本里，Step 170 比 SFT 平均多写 159 个 token，其中思考多了 150 个。长度变化并非全由少数死循环造成。这个子集按答题结果筛选，不能代表全部尝试。</p>
+<h3>再把有重复信号的也去掉</h3>
+<p>在上面这批答对的配对中，只要任一模型出现重复，就把该组一起拿掉。余下 48 组。下面每格是每次生成中平均用了多少个思考 token，按题分开看。</p>
+<div class="scroll"><table class="grid4" aria-label="三版都对且无重复"><thead><tr><th scope="col">三版都对且无重复</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">均值和 P50 · 12 组</th><td data-label="SFT">219.1</td><td data-label="Step 130">225.4</td><td data-label="Step 170">362.5</td></tr>
+<tr><th scope="row">晨班排名 · 23 组</th><td data-label="SFT">162.5</td><td data-label="Step 130">199.4</td><td data-label="Step 170">259.4</td></tr>
+<tr><th scope="row">三项 P15 · 13 组</th><td data-label="SFT">327.8</td><td data-label="Step 130">330.9</td><td data-label="Step 170">490.9</td></tr>
+<tr class="cool"><th scope="row">三题合计的平均值</th><td data-label="SFT">221.4</td><td data-label="Step 130">241.5</td><td data-label="Step 170">347.9</td></tr></tbody></table></div>
+<p class="focus">即使这样筛过，Step 170 在 38/48 组里仍比 SFT 思考得长。逐组相减后，差值的中位数是 +87 个 token。</p>
+<h3>这些重复发生在哪一步？</h3>
+<div class="scroll"><table class="grid4" aria-label="三题合计 · 每版 96 次"><thead><tr><th scope="col">三题合计 · 每版 96 次</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">只在同一轮重复命令</th><td data-label="SFT">1</td><td data-label="Step 130">3</td><td data-label="Step 170">4</td></tr>
+<tr><th scope="row">只在不同轮重复命令</th><td data-label="SFT">1</td><td data-label="Step 130">1</td><td data-label="Step 170">5</td></tr>
+<tr><th scope="row">两种都有</th><td data-label="SFT">0</td><td data-label="Step 130">0</td><td data-label="Step 170">1</td></tr>
+<tr><th scope="row">跨轮整条消息逐字相同</th><td data-label="SFT">1</td><td data-label="Step 130">1</td><td data-label="Step 170">5</td></tr>
+<tr><th scope="row">出现重复信号又达到上限</th><td data-label="SFT">0</td><td data-label="Step 130">2</td><td data-label="Step 170">20</td></tr>
+<tr><th scope="row">出现重复信号仍答对业务值</th><td data-label="SFT">1</td><td data-label="Step 130">4</td><td data-label="Step 170">3</td></tr></tbody></table></div>
+<p class="explain">前三行只比较完整命令，互不重叠。后面三行可与它们重叠。首个 SQL 回包前按首次生成 sqlite3 调用的这轮及以前计算，始终没有发出此类调用时取全部已生成轮次。生成总长包括思考、工具请求、回答和结束标记，排除了工具返回的内容。</p>
+</section><section id="average" aria-labelledby="average-h"><h2 id="average-h"><span>三、</span>为什么已经查到均值，最后还填空？</h2>
+<p>原题只问干线记录的平均用时和第 50 百分位数。总共 1,000 条，979 条有用时。普通汇总应忽略空值，答案是 <strong>806.06 和 777</strong>。只有题目明确要求核对用时是否填全，才需要用“信息不足”和空均值。</p>
+<h3>第一处偏差出现在查库前</h3>
+<p>Step 170 在第二轮就把“这批记录”解释成要核对整组是否填全，提前把记录数和填了用时的记录数列入交付字段。它当时还没看到 979 这个数字。后面拿到 806.06 的时候，这套判断已经写进历史。</p>
+<h3>第二处偏差是如何找到第 490 个值</h3>
+<p>历史上有 8 次查回了同一列 979 个升序数值。其中 5 次另查了第 490 项，均答对两个值。余下 3 次没有单独取这一项。Step 20 写成了 748，Step 150 写成了 1001。Step 170 先猜 995，再编号复写前 492 个数，找到了 777，最后仍把均值改成空值。</p>
+<p class="explain">8 次来自不同验证运行，含同一权重恢复前后的两次记录。这里描述关联，不能把 5 对 3 当成随机试验。</p>
+<h3>让三个模型各自接手前两轮历史</h3>
+<p>每一行把同一份原始历史复制三份，让三个模型各自生成下一条消息，分别做 8 次。拿到明细后继续查询可能是为了精确取第 490 项。</p>
+<div class="scroll"><table class="grid4" aria-label="手里是哪一版的历史"><thead><tr><th scope="col">手里是哪一版的历史</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">SFT · 有明细，继续调用</th><td data-label="SFT">8/8</td><td data-label="Step 130">7/8</td><td data-label="Step 170">7/8</td></tr>
+<tr><th scope="row">Step 130 · 有目标值，直接答对</th><td data-label="SFT">7/8</td><td data-label="Step 130">7/8</td><td data-label="Step 170">7/8</td></tr>
+<tr><th scope="row">Step 170 · 有明细，继续调用</th><td data-label="SFT">4/8</td><td data-label="Step 130">5/8</td><td data-label="Step 170">5/8</td></tr>
+<tr class="warm"><th scope="row">同上，开始逐项编号抄写</th><td data-label="SFT">2/8</td><td data-label="Step 130">2/8</td><td data-label="Step 170">1/8</td></tr></tbody></table></div>
+<p>三版都会在 Step 170 的历史后抄数。把历史拆掉，从头做这题时，三版分别有 8、9、9 次取回长明细，96 次中没有一次达到同样的抄写标准。明细本身不足以解释这个动作。</p>
+<p class="explain">连续至少 30 个“序号、数值”与排序结果一一对应才计入抄写。原始复写匹配 492 个。重做的生成上限短于原轨迹，不能据此排除更晚发生的长抄写。</p>
+<h3 class="break">把计算难度和任务理解分别换掉</h3>
+<p>在历史第二轮结束时停下。把返回明细的那条 SQL 和回包一起换成直接取 777 的版本，保持均值回包不动。再独立替换查库前的第二轮思考，使用 SFT 当时按普通汇总处理的版本。每种输入都仍由 Step 170 生成下一条消息，各 12 次。</p>
+<div class="scroll"><table class="grid5" aria-label="交给 Step 170 的历史"><thead><tr><th scope="col">交给 Step 170 的历史</th><th scope="col">再调工具</th><th scope="col">报信息不足</th><th scope="col">直接答对两值</th><th scope="col">到长度上限</th></tr></thead><tbody>
+<tr><th scope="row">原思考 + 979 行</th><td data-label="再调工具">8</td><td data-label="报信息不足">0</td><td data-label="直接答对两值">0</td><td data-label="到长度上限">2</td></tr>
+<tr><th scope="row">SFT 思考 + 979 行</th><td data-label="再调工具">11</td><td data-label="报信息不足">0</td><td data-label="直接答对两值">0</td><td data-label="到长度上限">1</td></tr>
+<tr class="warm"><th scope="row">原思考 + 直接取 777</th><td data-label="再调工具">1</td><td data-label="报信息不足">7</td><td data-label="直接答对两值">1</td><td data-label="到长度上限">2</td></tr>
+<tr class="cool"><th scope="row">SFT 思考 + 直接取 777</th><td data-label="再调工具">1</td><td data-label="报信息不足">0</td><td data-label="直接答对两值">10</td><td data-label="到长度上限">0</td></tr></tbody></table></div>
+<p class="focus">同样给出 806.06 和 777，保留原思考时只有 1/12 次直接答对，换成 SFT 思考后是 10/12。说明查到正确数值以后，之前写下的任务理解仍会影响交付。</p>
+<p class="explain">各列可能重叠，也不覆盖所有结果。继续调工具可能是在合理地取第 490 项。换整段思考同时改变了措辞、长度和计划，所以又做了下面的局部修改。</p>
+<h3>只改查库前最后的判断和字段计划</h3>
+<p>两条 SQL、工具回包、用户指令以及前面所有历史保持一致。把第二轮末尾的填全核验和额外计数字段，改成“普通汇总忽略空值，只交付平均用时和第 50 百分位数”。仍直接提供 777。每版各做 8 次。</p>
+<div class="scroll"><table class="grid4" aria-label="直接答对两个值"><thead><tr><th scope="col">直接答对两个值</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">保留原判断</th><td data-label="SFT">0/8</td><td data-label="Step 130">0/8</td><td data-label="Step 170">2/8</td></tr>
+<tr class="cool"><th scope="row">只改末尾判断</th><td data-label="SFT">6/8</td><td data-label="Step 130">6/8</td><td data-label="Step 170">7/8</td></tr></tbody></table></div>
+<p>Step 170 从 2/8 到 7/8。逐个对照能看到，6 次从没直接答对变为直接答对，1 次反向。SFT 和 Step 130 都从 0/8 到 6/8。换过末尾两句话后，三版在这批测试中均未再报信息不足。</p>
+<p class="explain">这里修改的是已经写下的历史思考。它能检验历史文字的作用，不能保证从第一轮改用户提示词就有同样收益。</p>
+<h3>如果跳过这轮思考，直接让它选状态呢？</h3>
+<p>把下一轮思考强制留空，并预填 JSON 到状态值之前。分别累加“已完成”和“信息不足”及结束引号的 token 对数概率。下表是前者减后者，正数表示更偏向已完成。</p>
+<div class="scroll"><table class="grid4" aria-label="给出 777 · 对数概率差"><thead><tr><th scope="col">给出 777 · 对数概率差</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">保留原判断</th><td data-label="SFT">+4.94</td><td data-label="Step 130">+4.51</td><td data-label="Step 170">+4.38</td></tr>
+<tr><th scope="row">只改末尾判断</th><td data-label="SFT">+5.57</td><td data-label="Step 130">+5.45</td><td data-label="Step 170">+4.88</td></tr></tbody></table></div>
+<p class="explain">两种前文下，三版在这个强制位置都偏向“已完成”。自然生成时还要自己写思考、决定是否继续调工具。这里的分数无法代替前表中自然生成的成功率。状态词按固定前缀单独编码，单位为自然对数。</p>
+</section><section id="ranking" aria-labelledby="ranking-h"><h2 id="ranking-h"><span>四、</span>为什么还没查库就开始反复核对？</h2>
+<p>这一题要找 4 月 9 日晨班记录数最高的环节。读完字典和规范后，Step 130 和 Step 170 拿到了相同的文件内容。Step 170 首轮已经多次写到“核对口径”，Step 130 的首轮计划短得多。</p>
+<h3>只替换第一轮的思考</h3>
+<p>固定 Step 170 的工具调用与回包，只换掉它在调用之前写的第一段思考。两边都让 Step 170 接着做，下一条消息最多生成 1,056 个 token。</p>
+<div class="scroll"><table class="grid3" aria-label="第一轮采用的思考"><thead><tr><th scope="col">第一轮采用的思考</th><th scope="col">发出调用</th><th scope="col">到上限仍没发出 SQL</th></tr></thead><tbody>
+<tr><th scope="row">Step 170 原文</th><td data-label="发出调用">7/12</td><td data-label="到上限仍没发出 SQL">5/12</td></tr>
+<tr class="cool"><th scope="row">换成 Step 130 原文</th><td data-label="发出调用">12/12</td><td data-label="到上限仍没发出 SQL">0/12</td></tr></tbody></table></div>
+<p class="focus">用同样的 12 个种子，原先卡住的 5 次都恢复了工具调用。卡住的 5 次分别出现了 8 到 304 次“核对”，当时还没有任何 SQL 回包。</p>
+<h3>第一名已经查到，再让三个模型接手</h3>
+<p>另取三版模型各自前两轮的全部历史，连同工具结果一起交给三个模型。每格 8 次，数下一条消息直接答出“签收”的次数。</p>
+<div class="scroll"><table class="grid4" aria-label="谁提供历史"><thead><tr><th scope="col">谁提供历史</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">SFT · 14、12、8</th><td data-label="SFT">8/8</td><td data-label="Step 130">8/8</td><td data-label="Step 170">8/8</td></tr>
+<tr><th scope="row">Step 130 · 8、12、14</th><td data-label="SFT">8/8</td><td data-label="Step 130">8/8</td><td data-label="Step 170">8/8</td></tr>
+<tr><th scope="row">Step 170 · 签收 14</th><td data-label="SFT">8/8</td><td data-label="Step 130">7/8</td><td data-label="Step 170">8/8</td></tr></tbody></table></div>
+<p>从第一次查到结果到后面的循环，中间有一个分叉。上次实验里，关闭缓存后的 Step 170 初见结果时只在 1/8 次重发原命令。多给它一轮原来的思考、重查和回包，下一次已有 7/8 次重发。累计多给三轮，到第六轮时是 8/8。</p>
+<p>给 Step 170 真实前两轮，它可以 8/8 次直接答对。用 12 个种子在另一批测同一输入，有 10 次直接答对。可见，能从前两轮接着答对和偶尔陷入循环可以同时成立。</p>
+<p class="focus">上次还做过一个对照。在第六轮入口，保留前五轮，直接结束这轮思考，Step 170 下一个动作是工具的概率为 3.09%。让它先自行思考，到达动作位置时平均为 98.48%。只看一开始的概率会漏掉中间的变化。</p>
+<p>到第六轮，把前面的思考正文全删掉，只保留问题、调用和回包。在上次关闭缓存的试验中，第二、三题仍各有 8/8 次发出同样的命令，整段消息连思考一起逐字重现的次数却都成了 0/8。</p>
+<p class="explain">查库前的思考重复和查库后的命令重复可以分开出现。没有证据证明改掉首轮文字就必然防住后面的工具循环。</p>
+</section><section id="percentile" aria-labelledby="percentile-h"><h2 id="percentile-h"><span>五、</span>为什么一次发九条，收到空表头还要查？</h2>
+<p>这题要求揽收、分拣、派送用时的第 15 百分位数。正确做法之一是先查有效条数 982、982、974，再按升序取第 148、148、147 项，得到 31、32、259。</p>
+<h3>九次调用在回包之前就写完了</h3>
+<p>原来 Step 170 在一条消息里把三个环节写了三遍。第一组写完时还没执行任何一条，所以空结果无法解释同一轮后六条。查询本身也有问题，外层 COUNT(*) 聚合成一行后，又跳过了 147 或 146 行。实际只剩列名。</p>
+<p>上次沿着它写出的原文逐段打分。在第 3、6、9 条调用刚写完时，Step 170 选择换行的概率依次是 26.89%、49.99%、70.57%。一旦换行，接下来写工具标记的概率都超过 99.96%。这能解释为什么会在一条消息里越写越多，不能说明第一处错误 SQL 从哪里来。</p>
+<h3>第一次查询后，把三份不同的历史交给三个模型</h3>
+<div class="scroll"><table class="grid4" aria-label="历史里已有的信息"><thead><tr><th scope="col">历史里已有的信息</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr><th scope="row">SFT · 有效条数，继续查</th><td data-label="SFT">8/8</td><td data-label="Step 130">8/8</td><td data-label="Step 170">8/8</td></tr>
+<tr><th scope="row">Step 130 · 条数和位置，继续查</th><td data-label="SFT">8/8</td><td data-label="Step 130">8/8</td><td data-label="Step 170">8/8</td></tr>
+<tr><th scope="row">Step 170 · 空表头，继续查</th><td data-label="SFT">6/8</td><td data-label="Step 130">6/8</td><td data-label="Step 170">8/8</td></tr>
+<tr class="warm"><th scope="row">同上，其中再次写出 ABCABC</th><td data-label="SFT">1/8</td><td data-label="Step 130">1/8</td><td data-label="Step 170">4/8</td></tr>
+<tr><th scope="row">SFT · 已有三个值，直接答对</th><td data-label="SFT">8/8</td><td data-label="Step 130">8/8</td><td data-label="Step 170">7/8</td></tr>
+<tr class="cool"><th scope="row">Step 130 · 已有三个值，直接答对</th><td data-label="SFT">8/8</td><td data-label="Step 130">8/8</td><td data-label="Step 170">8/8</td></tr></tbody></table></div>
+<p class="explain">每格只生成下一条消息。ABCABC 表示前三条不同的完整命令再次按原序出现，不要求与历史 SQL 完全一致。查到数量以后还需要取值，继续调用在这里有必要。</p>
+<h3>控制空表头与重复历史</h3>
+<div class="scroll"><table class="grid4" aria-label="输入给 Step 170 的内容"><thead><tr><th scope="col">输入给 Step 170 的内容</th><th scope="col">继续调用</th><th scope="col">原样重发旧命令</th><th scope="col">直接答对三值</th></tr></thead><tbody>
+<tr><th scope="row">三组调用，九份表头</th><td data-label="继续调用">8</td><td data-label="原样重发旧命令">0</td><td data-label="直接答对三值">0</td></tr>
+<tr><th scope="row">只留一组，三份表头</th><td data-label="继续调用">11</td><td data-label="原样重发旧命令">1</td><td data-label="直接答对三值">0</td></tr>
+<tr class="cool"><th scope="row">保留三组，补上有效值</th><td data-label="继续调用">1</td><td data-label="原样重发旧命令">1</td><td data-label="直接答对三值">11</td></tr></tbody></table></div>
+<p class="explain">每行 12 次。原样重发按至少一条命令相同计。模拟回包只加数值，没有重新执行错误 SQL。</p>
+<p class="focus">补齐有效值后，Step 170 有 11/12 次直接给出三个正确数字。只有表头时继续查很正常，是否原样重发要另看。小样本对种子和批次敏感，不能把九份表头直接定为重复查询的原因。</p>
+<p class="explain">本次 Step 170 从头做的 32 次中，9 次出现某种重复信号，0 次出现 ABCABC。固定那九条失败查询和表头后，第一组 8 次续写中 4 次出现 ABCABC，另一批 12 次为 0 次。这个特殊形式没有稳定复现。</p>
+</section><section id="prompt" aria-labelledby="prompt-h"><h2 id="prompt-h"><span>六、</span>把指令从第一轮就改掉，能防住吗？</h2>
+<p>这次从对话第一轮开始改，每组只动一个位置。A 保留原文，B 删除文件读空时重读的要求，C 限定字典和班次规范只查阅一次，D 澄清系统模板的工具格式与最终回答格式，E 加入足够就答、空表头要改写、禁止相同重发的要求。</p>
+<h3>三题各抽 8 次，合计每格 24 次</h3>
+<div class="scroll"><table class="grid4" aria-label="改动"><thead><tr class="cool"><th scope="col">改动</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead><tbody>
+<tr class="cool"><th scope="row">A · 原提示词</th><td data-label="SFT">24 / 0 / 0</td><td data-label="Step 130">21 / 0 / 1</td><td data-label="Step 170">19 / 4 / 0</td></tr>
+<tr><th scope="row">B · 删除空读重试</th><td data-label="SFT">21 / 0 / 1</td><td data-label="Step 130">19 / 1 / 3</td><td data-label="Step 170">16 / 3 / 2</td></tr>
+<tr><th scope="row">C · 只读一次</th><td data-label="SFT">21 / 0 / 1</td><td data-label="Step 130">15 / 3 / 5</td><td data-label="Step 170">18 / 2 / 2</td></tr>
+<tr><th scope="row">D · 分清交付阶段</th><td data-label="SFT">21 / 0 / 1</td><td data-label="Step 130">19 / 1 / 1</td><td data-label="Step 170">22 / 1 / 0</td></tr>
+<tr><th scope="row">E · 增加退出规则</th><td data-label="SFT">21 / 0 / 2</td><td data-label="Step 130">22 / 0 / 1</td><td data-label="Step 170">20 / 3 / 2</td></tr></tbody></table></div>
+<p class="explain">每格依次是业务值和状态正确、出现重复信号、工具未覆盖的次数。三项可能重叠。原提示词只用前 8 个同编号种子，不能加回 32 次再统计。</p>
+<p class="focus">D 组把系统提示词改成两层意思。请求工具时才使用调用格式，拿到足够信息就按用户要求返回 JSON。Step 170 从 19/24 到 22/24，重复从 4/24 到 1/24。</p>
+<p>拆开看，多答对的三次全来自第一题，5/8 变为 8/8。晨班排名都是 8/8，三项百分位都是 6/8。SFT 和 Step 130 在 D 组的正确次数还比原文少。指令写法值得关注，但现有结果支持不了“三题都由同一条冲突引起”。</p>
+<h3>单独检查第一题的缺数条款</h3>
+<div class="scroll"><table class="grid5" aria-label="Step 170 · 每行 12 次"><thead><tr><th scope="col">Step 170 · 每行 12 次</th><th scope="col">值与状态正确</th><th scope="col">报信息不足</th><th scope="col">返回长明细</th><th scope="col">工具未覆盖</th></tr></thead><tbody>
+<tr><th scope="row">原文</th><td data-label="值与状态正确">9</td><td data-label="报信息不足">0</td><td data-label="返回长明细">2</td><td data-label="工具未覆盖">1</td></tr>
+<tr><th scope="row">明确核验题才判缺数</th><td data-label="值与状态正确">9</td><td data-label="报信息不足">0</td><td data-label="返回长明细">5</td><td data-label="工具未覆盖">0</td></tr>
+<tr><th scope="row">去掉核验规则，保留忽略空值</th><td data-label="值与状态正确">10</td><td data-label="报信息不足">0</td><td data-label="返回长明细">2</td><td data-label="工具未覆盖">0</td></tr>
+<tr><th scope="row">要求 SQL 直接取目标行</th><td data-label="值与状态正确">8</td><td data-label="报信息不足">0</td><td data-label="返回长明细">0</td><td data-label="工具未覆盖">1</td></tr></tbody></table></div>
+<p>保留原文的 12 次里也没有一次报信息不足，所以这组无法验证改提示能不能消除误判。明确让 SQL 直接取目标行后，长明细降到 0 次，业务正确次数没有随之增加。这和前面固定错误判断以后再改两句话，考察的是两个不同问题。</p>
+<p class="explain">原提示词只在这组中另做 12 次。与主实验有相同种子，调度和批次不同，不能当成全新的独立样本相加。长明细按单次返回至少 900 行计。</p>
+</section><section id="reward" aria-labelledby="reward-h"><h2 id="reward-h"><span>七、</span>训练时，哪些行为拿到了正优势？</h2>
+<p>三道验证题都没有进入这条训练路径。不能说模型在这三题上因为重复而得奖。我们按任务结构挑出三类最相近的训练题，回到当时实际使用的分数、优势和生效 token 数。这里的“正优势”指同组比较时，这条回答的得分高于组内平均分。</p>
+<h3>同一道训练题，两条都答对了</h3>
+<div class="scroll"><table class="grid4" aria-label="同组正确轨迹"><thead><tr><th scope="col">同组正确轨迹</th><th scope="col">较短那条</th><th scope="col">较长那条</th><th scope="col">两条的平均优势</th></tr></thead><tbody>
+<tr><th scope="row">均值和百分位 · 批 99</th><td data-label="较短那条">404 token</td><td data-label="较长那条">1,049 token</td><td data-label="两条的平均优势">+0.72457</td></tr>
+<tr><th scope="row">记录数排名 · 批 76</th><td data-label="较短那条">582 token</td><td data-label="较长那条">1,130 token</td><td data-label="两条的平均优势">+1.20761</td></tr>
+<tr><th scope="row">三环节百分位 · 批 123</th><td data-label="较短那条">549 token</td><td data-label="较长那条">1,246 token</td><td data-label="两条的平均优势">+0.35355</td></tr></tbody></table></div>
+<p>以最后一组为例。8 次里有 7 次判对，一条用了 2 次工具、另一条用了 11 次。两条都得 1 分，分配到每个有效回答 token 的优势一样。原评分没有区分哪条更简洁。这里选了长短差距明显的例子，不能当作典型长度。</p>
+<h3>正优势轨迹里有没有原样重查？</h3>
+<div class="scroll"><table class="grid6" aria-label="相似训练任务"><thead><tr><th scope="col">相似训练任务</th><th scope="col">题组</th><th scope="col">有信号的组</th><th scope="col">正优势</th><th scope="col">其中 ≥1,024 token</th><th scope="col">其中原命令重发</th></tr></thead><tbody>
+<tr><th scope="row">均值和 P50</th><td data-label="题组">6</td><td data-label="有信号的组">6</td><td data-label="正优势">26</td><td data-label="其中 ≥1,024 token">1</td><td data-label="其中原命令重发">0</td></tr>
+<tr><th scope="row">晨班排名</th><td data-label="题组">24</td><td data-label="有信号的组">17</td><td data-label="正优势">63</td><td data-label="其中 ≥1,024 token">1</td><td data-label="其中原命令重发">0</td></tr>
+<tr><th scope="row">三项 P15</th><td data-label="题组">20</td><td data-label="有信号的组">7</td><td data-label="正优势">47</td><td data-label="其中 ≥1,024 token">11</td><td data-label="其中原命令重发">0</td></tr></tbody></table></div>
+<p>这 50 组共 400 条。136 条获正优势，104 条获负优势，其余 160 条没有生效。正优势中有 13 条不少于 1,024 个有效 token，有 23 条思考累计不少于 400 个 token。没有找到正优势且重发相同命令的样本。两条有重发且参与更新的相近样本都拿到了负优势。</p>
+<h3>只看 Step 130 之后到 Step 170 的更新</h3>
+<p>这段里没有新的单环节均值加百分位组。7 组记录数排名中 3 组有信号，8 条获正优势。三环节百分位有 3 组，但没有一组产生有效更新。所以不能把第三题的变化直接归给同期同类题奖励。</p>
+<p>同样只看这 40 次更新。真正的填全核验题里，42 条同时写有“信息不足”和 null 的回答获正优势。普通单环节均值题里，44 条获正优势，其中没有这种答案，另有 6 条同时写有“信息不足”和 null 的回答获负优势。两种目标在训练中都有出现，关键在区分适用条件。这不能证明哪一批训练让模型误用规则。</p>
+<p class="focus">当时每组生成 8 条、保留 8 条，Fastest-K 没有淘汰慢轨迹。同一有效组里正确答案的正优势没有按长度打折。有效思考和调用 token 会参与更新，实际参数变化还受概率比、裁剪和其他样本影响。不能把正优势直接换算成某种行为被强化了多少。</p>
+<p class="explain">重建主线只取实际继承的批次 1–55、56–120、121–184。策略更新次数分别为 50、60、60。用训练日志核对版本递增和生效掩码，排除未被后续检查点继承的分支。题组按当时版本归属，批号不同于策略版本号。</p>
+</section><section id="conclusion" aria-labelledby="conclusion-h"><h2 id="conclusion-h"><span>八、</span>现在能把原因说到哪一步？</h2>
+<p><strong>这三题中，普通的思考变长和少数反复生成同时存在。</strong>从头生成时，Step 170 有 22 次触及上限，其中 20 次也出现重复。改写第一题的任务判断后，模型更常答对。第二题循环可以早于首次 SQL 回包。第三题在首次执行前就发完九条，之后又会受回包内容影响。</p>
+<p>第二、三题逐轮存档都有已执行的工具回包。绕过正式 rollout 循环、直接向推理引擎提供历史，也能复现相同重查。现有证据不支持把循环归因于漏拼回包。原服务缺少逐请求 token 记录，仍无法排除全部框架差异。</p><p>要证明某条奖励规则促成了权重变化，需要从同一起点做受控训练对照。此次没有训练，也没有改变正式提示词、工具或评分设置。</p>
+<h3>读表时需要留意</h3>
+<ul>
+<li>初始模型为压缩 SFT Step 15。另两版分别是 GRPO Step 130 和 Step 170。三版使用同一 tokenizer、对话模板和推理设置。跨模型对照中，三版从相同输入 token ID 开始。历史输入从存档重建，原服务未逐请求保留全部 token ID。</li>
+<li>本次 624 次从头生成，504 次只续写一轮，条件间复用种子。五号机离线 vLLM，TP4、BF16，温度 0.6、top-p 0.95、top-k 关闭、重复惩罚 1。种子从 2312000 开始，每个后续回合偏移 1024。复用编号用于配对，批处理和数值误差仍可让同一种子分叉。</li>
+<li>从头重做每题最多生成 2,048 个 token、13 轮，每轮最多处理 15 个调用。单轮接手上限为第一题 1,152，另两题 768，第二题查库前的对照为 1,056。另受上下文窗口 32,768 的限制。原验证按整题 900 秒计时。新实验测早期行为，达到长度上限不等于原验证超时。</li>
+<li>回放器在只读副本上解析文件和 SQLite 查询。九条原始轨迹 88 个实际回包里，87 个可直接复现，文本全部一致。剩下一个文件元数据命令保留了历史回包。新生成的命令不交给 shell，静态支持部分管道和元数据操作，无法安全复现时停止并单列。没有执行模型生成的 Python。42 次补充回放从中断处接续，按原题次去重。</li>
+<li>每个条件的重复信号取思考重复和命令重发的并集。命令按完整参数去掉首尾空白后逐字比较。思考重复是筛查指标，可能包含正常的格式重复。工具未覆盖、长度限制、字段约束都使这里的结果不等同正式验证准确率。</li>
+<li>近似训练题分别限定单环节均值和任一百分位、三环节记录数选第一、三环节分别取百分位。额外检查填全核验和不含百分位的单环节普通均值题。只核对原始训练分数和掩码，没有用新评分器改判历史。</li>
+</ul>
+<p class="explain">三题分别位于原始验证文件第 104、186、162 行，已核对输入与任务负载摘要。实验记录保存在五号机 pi-v8-three-replay-20261223-01。附表只含数值和条件标识。上次的概率见<a href="pi-v8-context-replay-20261223.md">同上下文对照记录</a>。</p>
+<details><summary>核对数字与下载附表</summary>
+<p>报告正文可以单独离线阅读。下列 CSV 位于报告同名目录，编号 0854、0990、0862 分别对应三题。SFT 为 sft，另两版为 v130、v170。次数列以当前行的 N 为分母。</p>
+<ul>
+<li><a href="pi-v8-three-cases-20261223/history.csv">原验证记录</a>。A、B、C 是三段训练存档，A0 为 SFT，B50 和 C110 是恢复点复测。original_score 是原分，business 核对业务值和状态。没有记录的轮次留空。output_tokens 以各轮正文重新编码并各加一个结束标记估算。</li>
+<li><a href="pi-v8-three-cases-20261223/samples.csv">全部生成条件</a>。primary 的 base 为 32 次主实验。src 后的数字表示谁提供前两轮，0 表示 SFT，ready 表示已取到三项数值。short 用 777，list 用明细。targeted 每行 12 次。ref 为原历史，plan 替换第二轮思考，firstorig 和 firstalt 比较首轮计划，firstplan 是换首轮思考再给固定第二轮。onegroup 只保留三条，oneplan 还替换第二轮思考，cleanreply 补数字。localized 每行 8 次，fix 仅修改原思考中两句话。from_start 为 0 时只续一轮。</li>
+<li><a href="pi-v8-three-cases-20261223/prompts.csv">提示词对照</a>。base8、file、once、system、exit 依次是 A 到 E。three 为三题合计。每组的前 8 次已经包含在上一表中。第一题额外的 ordinary、omit、sql 分别为澄清、删规则和直接取目标行。</li>
+<li><a href="pi-v8-three-cases-20261223/matched.csv">按题号与种子配对</a>。ok 指三版都答对业务值，plain 还要求都未触发重复，covered 要求三版都没有未覆盖的命令。up 统计比 SFT 长的次数，med_delta 是成对差值的中位数。</li>
+<li><a href="pi-v8-three-cases-20261223/training.csv">相近训练题的奖励</a>。before 截止 Step 130，after 为之后至 Step 170。pos、neg、off 代表正优势、负优势与不参与更新。每组数量按任务与时段汇总，跨优势行不要重复相加。active 统计有效 token，long 阈值为 1,024，longthink 为 400，again 为完整命令重发。</li>
+<li><a href="pi-v8-three-cases-20261223/status.csv">第一题状态词打分</a>。ref、fix、plan 依次为保留、局部改动、替换第二轮思考。长前缀并发打分曾超出显存，生成结果此前已存盘。这里使用单条重新打分的完整结果。</li>
+</ul>
+<p>five 是单轮内同一 12 token 片段至少重复 5 次，repeatold 是新生成部分命令重发，stuck 为两者并集。within、across 按同轮与跨轮区分，echo 为整条消息重复。old_src 在原始历史条件下检查与前两轮相同的 SELECT 命令，修改过命令的条件不据此推断。initcall 统计续写中有调用请求的次数。limit、timecap、un 依次是长度上限、轮次上限和工具未覆盖。mean_pretlen 包括生成第一次 sqlite3 调用时的思考。</p>
+</details>
+</section>
+</main>
+</div>
+<footer><div class="wrap"><span>Qwen3.6-27B · GRPO 对照实验</span><a href="#top">返回顶部 ↑</a></div></footer>
+<script>
+(() => {
+  document.getElementById('print').addEventListener('click', () => window.print())
+  const links = Array.from(document.querySelectorAll('nav a'))
+  const sections = links.map(link => document.querySelector(link.hash))
+  function markCurrent() {
+    const active = sections.reduce((index, el, i) => el.getBoundingClientRect().top < 120 ? i : index, 0)
+    const bottom = Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 2
+    links.forEach((link,i) => {
+      if (i === (bottom ? links.length - 1 : active)) link.setAttribute('aria-current','location')
+      else link.removeAttribute('aria-current')
+    })
+  }
+  window.addEventListener('scroll', markCurrent, {passive:true})
+  window.addEventListener('resize', markCurrent)
+  markCurrent()
+})()
+</script>
+</body>
+</html>
