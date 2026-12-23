@@ -286,6 +286,79 @@ footer p{font-size:14px;color:var(--muted)}
  .tag{width:19px;height:19px;font-size:12px}
  .subtle{font-size:9pt}
 }
+.result-first{margin-bottom:16px}
+.info-inline{font-size:15px;color:#3d5a61}
+.ruling{margin-bottom:14px}
+.audit b.mark,.mark{display:block;width:fit-content;font-size:14px;line-height:1.5;border-radius:5px;padding:2px 8px;margin:1px 0 6px;background:#fff1d9;color:#814715}
+.audit b.wrong{background:#fce7df;color:#93351a}
+.audit b.none{background:#e5edf1;color:#375361}
+.audit td strong{color:#075e51}
+.helpcheck,.answers{margin-top:24px}
+.why{margin:20px 0 24px;background:#e6f2ed;border-radius:10px;padding:22px 24px}
+.why h4{color:#075e51;font-size:19px}
+.information,.answers{line-height:1.7}
+.information th:first-child,.answers th:first-child{width:15%}
+.information th:nth-child(2),.answers th:nth-child(2){width:41%}
+.information th:nth-child(3),.answers th:nth-child(3){width:44%}
+.helpcheck .auditbox,#pickup-output .auditbox{margin-top:12px}
+.proof pre{font-size:13px}
+#pickup-output aside{margin-top:15px}
+#pickup-output .answers{margin-top:0}
+@media(max-width:760px){
+ .audit td:before{font-weight:500;color:#526771;margin-bottom:3px}
+ .audit th small{margin-left:9px}
+ .audit th br{display:none}
+ .audit b.mark{margin-top:2px}
+ .why{padding:15px}
+ .why h4{font-size:17px}
+ .helpcheck h4{font-size:16px}
+}
+@media print{
+ .hero .lede{font-size:9pt;line-height:1.55}
+ .helpcheck,#pickup-output{margin:0}
+ .result-first a,.audit a,.info-inline,.ruling strong+a,#example>p a{display:none}
+ #guidance{margin-top:10px}
+ .why{margin:10px 0;padding:12px}
+ .why h4{font-size:11pt}
+ #guidance h4{margin-bottom:2px}
+ #guidance .audit :is(td,th),.audit :is(td,th){font-size:9pt;line-height:1.4;padding:5px 7px}
+ .audit b.mark{font-size:9pt;background:none;padding:0;margin:0 0 3px}
+ .ruling{margin-bottom:5px;font-size:9pt}
+ #conclusion{padding-bottom:2px;border:0}
+ .takeaway p:first-child{font-size:11pt}
+ .takeaway p+p{margin-top:5px}
+ #conclusion .hyp p,.takeaway p,.note{font-size:9pt;line-height:1.5}
+ .result-first{font-size:9.5pt;margin-bottom:7px}
+ #example .process-title,#pickup-output{break-before:page}
+ .casegrid>.bpaper{break-before:auto}
+ .casegrid .step summary{padding:4px 0}
+ .casegrid .bpaper{break-inside:auto}
+ .casegrid .bpaper .evidence{break-before:page}
+ #pickup-output{break-before:auto}
+ .casegrid .bpaper .evidence h4{margin-top:0}
+ .casegrid .bpaper aside{display:none}
+ .casegrid .bpaper .evidence .scroll{margin-top:5px}
+ .casegrid .bpaper .evidence th,.casegrid .bpaper .evidence td{padding:4px}
+ #pickup-output aside{margin-top:8px}
+ .casegrid .paper{border:0;padding:0}
+ .casegrid .pairtitle{margin:8px 0 3px}
+ .casegrid .bpaper .pairtitle{margin-top:17px}
+ footer .foot{display:none}
+ #results .timingtitle + .note + .scroll .wide :is(th,td){padding:3px 7px}
+ #results .audit b.mark{display:inline;margin:0 5px 0 0}
+ #results .audit b.mark:after{content:"。"}
+ #results .audit td,#results .audit th{padding:4px 6px}
+ #results .timingtitle{margin-top:0}
+ #results .audithead{margin-top:6px}
+ #results .ruling{font-size:9pt;line-height:1.4}
+ #conclusion .heading{margin-bottom:5px}
+ #conclusion .hyp{padding-top:5px}
+ #conclusion .grid{margin:6px 0}
+ #conclusion .hyp p{font-size:8.8pt;line-height:1.4}
+ #conclusion .hyp h4{font-size:10pt;margin-bottom:3px}
+ #conclusion .takeaway{padding:6px 9px}
+ #conclusion .takeaway p+p{margin:4px 0 0}
+}
 </style>
 </head>
 <body id="top">
@@ -299,13 +372,13 @@ footer p{font-size:14px;color:var(--muted)}
    <div>
     <div class="kicker">Qwen3.6-27B　·　原生基座</div>
     <h1>给出执行步骤后，<br>工具调用能缩到几轮？</h1>
-    <p class="lede">在逐轮提示和运行器限制下，模型用 <strong>4、5、5 轮</strong>交付了三份报告。两边都交付的能耗和揽收题，合计从 <strong>38 轮降至 9 轮</strong>。三份新报告均有统计问题。</p>
+    <p class="lede">把查数步骤写进提示，再由运行器限制调用，模型用 <strong>4、5、5 轮</strong>写出了三份报告。能耗和揽收两题合计从 <strong>38 轮降到 9 轮</strong>，但两组交付的五份报告都需要修改。</p>
    </div>
    <figure class="figure" aria-label="三道题工具调用轮数对比">
     <h2>每格代表一轮工具调用</h2>
     <div class="legend"><span>A　原提示</span><span>B　步骤提示＋运行约束</span></div>
     <div class="plotrow"><span>能耗</span><div class="pair" aria-hidden="true"><div class="ticks a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ticks b"><i></i><i></i><i></i><i></i></div></div><div class="measure"><span class="an">22</span><i>→</i><b>4</b><small>轮</small></div></div><div class="plotrow"><span>揽收</span><div class="pair" aria-hidden="true"><div class="ticks a"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="ticks b"><i></i><i></i><i></i><i></i><i></i></div></div><div class="measure"><span class="an">16</span><i>→</i><b>5</b><small>轮</small></div></div><div class="plotrow"><span>分拣<sup>*</sup></span><div class="pair" aria-hidden="true"><div class="ticks a"><i></i><i></i><i></i><i></i><i></i></div><div class="ticks b"><i></i><i></i><i></i><i></i><i></i></div></div><div class="measure"><span class="an">5</span><i>→</i><b>5</b><small>轮</small></div></div>
-    <figcaption>* 分拣 A 在第 5 轮后提前结束，未交付。B 用同样的轮数完成了诊断。</figcaption>
+    <figcaption>* 分拣 A 在第 5 轮后提前结束，未交付。B 用 5 轮交付了诊断，部分判断缺少依据。</figcaption>
    </figure>
   </div>
  </div>
@@ -330,7 +403,7 @@ footer p{font-size:14px;color:var(--muted)}
    <div class="hyp"><h4>假设一　模型能执行短计划</h4><p>给定关键字段、查询顺序和调用预算，模型能自行编写 SQL，在 4–6 个工具轮内取证、核对并完成交付，且不发起计划外调用。</p></div>
    <div class="hyp"><h4>假设二　压缩后仍能答对</h4><p>缩短执行流程后，模型仍能选对统计范围、保留所需明细，并让报告中的数字与原库一致。用原库核查这一点，避免把工具返回成功当作答对。</p></div>
   </div>
-  <p class="subtle">这次前测要区分两项能力。模型能否<strong>照着计划做</strong>，可以直接观察。模型能否<strong>只看原题就自行规划</strong>同样短的路径，还需另外验证。</p>
+  <p class="subtle">这次实验主要看模型能不能<strong>执行已有方案</strong>。要看它能不能<strong>自己想出这套方案</strong>，还得用没有给步骤的新题来测。</p>
  </section>
  <section id="design">
   <div class="heading"><span>02</span><h2>实验设计</h2></div>
@@ -344,13 +417,14 @@ footer p{font-size:14px;color:var(--muted)}
    <div class="paper bpaper">
     <h4><span class="tag B">B</span> 追加步骤 · 按计划执行</h4>
     <p>保留 A 的用户输入，再追加每轮任务、字典行段、字段与关联键、日期口径、调用预算和交付要求。同轮请求一次发出，下轮使用前一轮结果。</p>
-    <p class="subtle">仅开放 read、受限 bash、write。运行器逐步核验路径、表和次数，禁止重试。模型自行写 SQL 和报告，提示不含查询结果。</p>
+    <p class="subtle">仅开放 read、受限 bash、write。运行器逐步核验路径、表和次数，禁止重试。模型自己写 SQL 和报告。提示提前给出了查数方法，未直接写出业务答案。</p>
    </div>
   </div>
+  <p class="info-inline"><strong>B 从一开始就看到了整套计划。</strong>制定计划时，已经看过同题的历史轨迹和 A 的查询结果。表、字段和筛选条件都由提示预先指定。<a href="#guidance">揽收示例逐轮说明这些信息来自哪里</a>。</p>
   <p><strong>共同条件</strong>　v15 物流数据库、补齐的同一版本数据字典、业务文档、8 张 NPU、TP 8、推理强度 medium。三题同批运行，每题采样一次。两组每轮最多执行 4 次调用。</p>
   <aside><strong>对照边界</strong>　B 同时改变了用户指令、可用工具和 SQL 执行方式。A 通过原沙箱命令行调用，B 由运行器校验 SQL 后在进程内执行只读查询。两组工具耗时差距包含实现差异，不能把所有提速归因于提示词。</aside>
   <div class="inset">
-   <details><summary>查看三道题的实际用户输入与逐轮预算</summary><div class="inside">
+   <details><summary>查看三道题的实际用户输入与每轮调用上限</summary><div class="inside">
     <p class="note">下列为 B 组的用户消息原文。每题从“沙箱布局”到任务句末与 A 组一致，后续内容是追加的执行计划。</p>
     <details class=""><summary>能耗成本简报 · task_000213　4 轮 / 7 次</summary><div class="inside"><pre>沙箱布局：
 - 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
@@ -447,7 +521,8 @@ footer p{font-size:14px;color:var(--muted)}
  </section>
  <section id="results">
   <div class="heading"><span>03</span><h2>实验结果</h2></div>
-  <p><strong>同一条模型消息发出 3 个工具请求，记为 1 轮、3 次。</strong>最终纯文字答复计入模型生成轮，不占工具轮。调用次数按运行器实际处理的请求统计，包含返回错误的调用。</p>
+  <p class="result-first"><strong>能耗题，A 的核心数字对，B 算错了。揽收题，A 判断对了高峰，B 列全了明细。分拣题，只有 B 交了报告。</strong> <a href="#verdict">查看每题的对错和原因 ↓</a></p>
+  <p><strong>同一条消息发出 3 个工具请求，算 1 轮、3 次。</strong>最终纯文字答复计入模型生成轮，不占工具轮。调用次数按运行器实际处理的请求统计，包含返回错误的调用。</p>
   <div class="rollup">
    <div class="cap">
     <h3>总体变化</h3>
@@ -459,12 +534,12 @@ footer p{font-size:14px;color:var(--muted)}
    <div aria-live="polite">
     <div class="printboth" id="both">
      <p class="summaryline"><strong>能耗＋揽收</strong>　工具轮数减少 <b>76.3%</b>，调用次数减少 <b>80.0%</b>，单题平均总时长缩短 <b>58.9%</b>。</p>
-     <div class="scroll" role="region" tabindex="0" aria-label="2 题汇总"><table class="metrics"><caption>2 题汇总</caption><thead><tr><th scope="col">指标</th><th scope="col"><span>A</span><wbr> 原提示</th><th scope="col"><span>B</span><wbr> 限步执行</th><th scope="col">变化</th></tr></thead><tbody><tr class="focus"><th scope="row">工具轮数合计</th><td>38</td><td>9</td><td>↓ 76.3%</td></tr><tr class="focus"><th scope="row">实际调用合计</th><td>80</td><td>16</td><td>↓ 80.0%</td></tr><tr class=""><th scope="row">每轮调用数</th><td>2.11</td><td>1.78</td><td>↓ 15.6%</td></tr><tr class=""><th scope="row">模型生成轮数合计</th><td>40</td><td>11</td><td>↓ 72.5%</td></tr><tr class=""><th scope="row">模型生成 token 合计</th><td>22,841</td><td>10,278</td><td>↓ 55.0%</td></tr><tr class=""><th scope="row">平均生成耗时（秒）</th><td>1,392.3</td><td>674.7</td><td>↓ 51.5%</td></tr><tr class=""><th scope="row">平均工具耗时（秒）</th><td>265.49</td><td>0.18</td><td>↓ 99.9%</td></tr><tr class=""><th scope="row">平均执行耗时（秒）</th><td>1,657.9</td><td>675.0</td><td>↓ 59.3%</td></tr><tr class="focus"><th scope="row">平均总时长（秒）</th><td>1,669.5</td><td>686.8</td><td>↓ 58.9%</td></tr><tr class=""><th scope="row">有业务交付的题数</th><td>2 / 2</td><td>2 / 2</td><td>持平</td></tr></tbody></table></div>
-     <p class="note">只比较双方都有报告的两题。单题平均工具轮数从 19.0 降至 4.5，平均总时长从 27.82 分钟降至 11.45 分钟。两组交付内容的完整性与正确性仍有差异。</p>
+     <div class="scroll" role="region" tabindex="0" aria-label="2 题汇总"><table class="metrics"><caption>2 题汇总</caption><thead><tr><th scope="col">指标</th><th scope="col"><span>A</span><wbr> 原提示</th><th scope="col"><span>B</span><wbr> 限步执行</th><th scope="col">变化</th></tr></thead><tbody><tr class="focus"><th scope="row">工具轮数合计</th><td>38</td><td>9</td><td>↓ 76.3%</td></tr><tr class="focus"><th scope="row">实际调用合计</th><td>80</td><td>16</td><td>↓ 80.0%</td></tr><tr class=""><th scope="row">每轮调用数</th><td>2.11</td><td>1.78</td><td>↓ 15.6%</td></tr><tr class=""><th scope="row">模型生成轮数合计</th><td>40</td><td>11</td><td>↓ 72.5%</td></tr><tr class=""><th scope="row">模型生成 token 合计</th><td>22,841</td><td>10,278</td><td>↓ 55.0%</td></tr><tr class=""><th scope="row">平均生成耗时（秒）</th><td>1,392.3</td><td>674.7</td><td>↓ 51.5%</td></tr><tr class=""><th scope="row">平均工具耗时（秒）</th><td>265.49</td><td>0.18</td><td>↓ 99.9%</td></tr><tr class=""><th scope="row">平均执行耗时（秒）</th><td>1,657.9</td><td>675.0</td><td>↓ 59.3%</td></tr><tr class="focus"><th scope="row">平均总时长（秒）</th><td>1,669.5</td><td>686.8</td><td>↓ 58.9%</td></tr><tr class=""><th scope="row">交出报告的题数</th><td>2 / 2</td><td>2 / 2</td><td>持平</td></tr></tbody></table></div>
+     <p class="note">只比较双方都有报告的两题。单题平均工具轮数从 19.0 降至 4.5，平均总时长从 27.82 分钟降至 11.45 分钟。这两题都交了报告，但报告都有错漏。</p>
     </div>
     <div class="printboth" id="all">
      <p class="summaryline"><strong>能耗＋揽收＋分拣</strong>　工具轮数从 <b>43 降至 14</b>，调用次数从 <b>97 降至 26</b>，交付从 <b>2 题增至 3 题</b>。</p>
-     <div class="scroll" role="region" tabindex="0" aria-label="3 题汇总"><table class="metrics"><caption>3 题汇总</caption><thead><tr><th scope="col">指标</th><th scope="col"><span>A</span><wbr> 原提示</th><th scope="col"><span>B</span><wbr> 限步执行</th><th scope="col">变化</th></tr></thead><tbody><tr class="focus"><th scope="row">工具轮数合计</th><td>43</td><td>14</td><td>↓ 67.4%</td></tr><tr class="focus"><th scope="row">实际调用合计</th><td>97</td><td>26</td><td>↓ 73.2%</td></tr><tr class=""><th scope="row">每轮调用数</th><td>2.26</td><td>1.86</td><td>↓ 17.7%</td></tr><tr class=""><th scope="row">模型生成轮数合计</th><td>45</td><td>17</td><td>↓ 62.2%</td></tr><tr class=""><th scope="row">模型生成 token 合计</th><td>24,055</td><td>16,432</td><td>↓ 31.7%</td></tr><tr class=""><th scope="row">平均生成耗时（秒）</th><td>980.4</td><td>721.7</td><td>↓ 26.4%</td></tr><tr class=""><th scope="row">平均工具耗时（秒）</th><td>206.10</td><td>0.20</td><td>↓ 99.9%</td></tr><tr class=""><th scope="row">平均执行耗时（秒）</th><td>1,186.7</td><td>722.0</td><td>↓ 39.2%</td></tr><tr class="focus"><th scope="row">平均总时长（秒）</th><td>1,198.4</td><td>733.9</td><td>↓ 38.8%</td></tr><tr class=""><th scope="row">有业务交付的题数</th><td>2 / 3</td><td>3 / 3</td><td>多 1 题</td></tr></tbody></table></div>
+     <div class="scroll" role="region" tabindex="0" aria-label="3 题汇总"><table class="metrics"><caption>3 题汇总</caption><thead><tr><th scope="col">指标</th><th scope="col"><span>A</span><wbr> 原提示</th><th scope="col"><span>B</span><wbr> 限步执行</th><th scope="col">变化</th></tr></thead><tbody><tr class="focus"><th scope="row">工具轮数合计</th><td>43</td><td>14</td><td>↓ 67.4%</td></tr><tr class="focus"><th scope="row">实际调用合计</th><td>97</td><td>26</td><td>↓ 73.2%</td></tr><tr class=""><th scope="row">每轮调用数</th><td>2.26</td><td>1.86</td><td>↓ 17.7%</td></tr><tr class=""><th scope="row">模型生成轮数合计</th><td>45</td><td>17</td><td>↓ 62.2%</td></tr><tr class=""><th scope="row">模型生成 token 合计</th><td>24,055</td><td>16,432</td><td>↓ 31.7%</td></tr><tr class=""><th scope="row">平均生成耗时（秒）</th><td>980.4</td><td>721.7</td><td>↓ 26.4%</td></tr><tr class=""><th scope="row">平均工具耗时（秒）</th><td>206.10</td><td>0.20</td><td>↓ 99.9%</td></tr><tr class=""><th scope="row">平均执行耗时（秒）</th><td>1,186.7</td><td>722.0</td><td>↓ 39.2%</td></tr><tr class="focus"><th scope="row">平均总时长（秒）</th><td>1,198.4</td><td>733.9</td><td>↓ 38.8%</td></tr><tr class=""><th scope="row">交出报告的题数</th><td>2 / 3</td><td>3 / 3</td><td>多 1 题</td></tr></tbody></table></div>
      <p class="note">三题均值包含分拣 A 的未完成轨迹。单题平均工具轮数从 14.33 降至 4.67，平均总时长从 19.97 分钟降至 12.23 分钟。这组数字描述全部运行记录，不能视为三次等质量完成的提速。</p>
     </div>
    </div>
@@ -472,7 +547,7 @@ footer p{font-size:14px;color:var(--muted)}
   </div>
   <h3 class="bytask">逐题对照</h3>
   <div class="scroll" role="region" tabindex="0" aria-label="逐题比较模型生成、工具交互和总时长"><table class="wide"><caption>逐题比较模型生成、工具交互和总时长</caption><thead><tr><th scope="col">任务</th><th scope="col">生成轮</th><th scope="col">工具轮</th><th scope="col">调用次数</th><th scope="col">次 / 轮</th><th scope="col">生成 token</th><th scope="col">含排队总时长</th><th scope="col">交付</th></tr></thead><tbody><tr class=""><th scope="row">能耗 <span class="tag A">A</span></th><td>23</td><td>22</td><td>33</td><td>1.50</td><td>13,052</td><td>31 分 28 秒</td><td>已交付</td></tr><tr class="bline"><th scope="row">能耗 <span class="tag B">B</span></th><td>5</td><td>4</td><td>7</td><td>1.75</td><td>2,708</td><td>6 分 10 秒</td><td>已交付</td></tr><tr class=""><th scope="row">揽收 <span class="tag A">A</span></th><td>17</td><td>16</td><td>47</td><td>2.94</td><td>9,789</td><td>24 分 11 秒</td><td>已交付</td></tr><tr class="bline"><th scope="row">揽收 <span class="tag B">B</span></th><td>6</td><td>5</td><td>9</td><td>1.80</td><td>7,570</td><td>16 分 43 秒</td><td>已交付</td></tr><tr class=""><th scope="row">分拣 <span class="tag A">A</span></th><td>5</td><td>5</td><td>17</td><td>3.40</td><td>1,214</td><td>4 分 16 秒</td><td>未交付</td></tr><tr class="bline"><th scope="row">分拣 <span class="tag B">B</span></th><td>6</td><td>5</td><td>10</td><td>2.00</td><td>6,154</td><td>13 分 48 秒</td><td>已交付</td></tr></tbody></table></div>
-  <p class="note">生成轮按模型生成请求计，生成 token 仅统计模型生成的内容，不含工具回传。每轮调用数＝实际调用次数 ÷ 工具轮数，汇总时采用总次数 ÷ 总轮数。交付指给出了业务报告，正文直答或写入文件均计入。</p>
+  <p class="note">生成轮按模型生成请求计，生成 token 仅统计模型生成的内容，不含工具回传。每轮调用数＝实际调用次数 ÷ 工具轮数，汇总时采用总次数 ÷ 总轮数。只要模型在回复中给出报告或写出报告文件，就计为已交付。是否答对另行判断。</p>
   <h3>每轮实际调用了几个工具？</h3>
   <div class="paper">
    <div class="subtle">从左到右依次是第 1 轮、第 2 轮……每格数字是该轮调用次数。</div>
@@ -483,31 +558,36 @@ footer p{font-size:14px;color:var(--muted)}
   <h3 class="timingtitle">推理时间花在哪里？</h3>
   <p class="note" style="margin:0 0 12px">单位为秒。执行耗时＝模型生成＋工具执行＋其他开销，总时长＝排队＋执行耗时。各列独立四舍五入。</p>
   <div class="scroll" role="region" tabindex="0" aria-label="每条轨迹的耗时拆分，单位为秒"><table class="wide"><caption>每条轨迹的耗时拆分，单位为秒</caption><thead><tr><th scope="col">任务</th><th scope="col">排队</th><th scope="col">模型生成</th><th scope="col">工具</th><th scope="col">其他开销</th><th scope="col">执行</th><th scope="col">总时长</th></tr></thead><tbody><tr class=""><th scope="row">能耗 <span class="tag A">A</span></th><td>11.92</td><td>1,583.15</td><td>293.01</td><td>0.169</td><td>1,876.32</td><td>1,888.25</td></tr><tr class="bline"><th scope="row">能耗 <span class="tag B">B</span></th><td>11.74</td><td>358.31</td><td>0.14</td><td>0.045</td><td>358.49</td><td>370.23</td></tr><tr class=""><th scope="row">揽收 <span class="tag A">A</span></th><td>11.28</td><td>1,201.37</td><td>237.97</td><td>0.130</td><td>1,439.47</td><td>1,450.75</td></tr><tr class="bline"><th scope="row">揽收 <span class="tag B">B</span></th><td>11.99</td><td>991.16</td><td>0.23</td><td>0.051</td><td>991.44</td><td>1,003.43</td></tr><tr class=""><th scope="row">分拣 <span class="tag A">A</span></th><td>11.99</td><td>156.82</td><td>87.33</td><td>0.067</td><td>244.22</td><td>256.21</td></tr><tr class="bline"><th scope="row">分拣 <span class="tag B">B</span></th><td>11.98</td><td>815.73</td><td>0.24</td><td>0.052</td><td>816.02</td><td>828.00</td></tr></tbody></table></div>
-  <p class="note">能耗、揽收的单题总时长分别减少 80.4% 和 30.8%。揽收少了 11 个工具轮，但模型生成耗时只减少 17.5%。分拣从未交付到交付，总时长增加了约 572 秒。三题并发运行，单条轨迹时长之和不能当作整批耗时。</p>
-  <h3 class="audithead">工具返回成功后，报告写对了吗？</h3>
+  <p class="note">能耗、揽收的单题总时长分别减少 80.4% 和 30.8%。揽收少了 11 个工具轮，但模型生成耗时只减少 17.5%。分拣从未交付到交付，总时长增加了约 572 秒。三题并发运行，不能把各题用时相加当作整批耗时。</p>
+  <h3 class="audithead" id="verdict">A 和 B 分别答对了什么？</h3>
+  <p class="ruling"><strong>A 有两题部分正确，一题没交报告。B 有两题部分正确，一题把核心结果算错了。</strong>核对主要数字、明细和结论后，五份报告都需要修改。</p>
   <div class="scroll auditbox">
    <table class="audit">
-    <caption>三题业务输出与 SQLite 原库核验</caption>
-    <thead><tr><th scope="col">任务</th><th scope="col">A　原提示</th><th scope="col">B　步骤提示＋约束</th><th scope="col">原库核验</th></tr></thead>
+    <caption>两组逐题判定和直接比较</caption>
+    <thead><tr><th scope="col">题目</th><th scope="col">A　原提示</th><th scope="col">B　加步骤并限制调用</th><th scope="col">哪一组答得更好？</th></tr></thead>
     <tbody>
      <tr><th scope="row">能耗简报<br><small>000213</small></th>
-      <td data-head="A　原提示">在最终回复中给出 30 条、总成本 56,975.11。非就绪占比一处写 14.7%，另一处写 16.7%。</td>
-      <td data-head="B　步骤提示＋约束">报告只计 <b>1 条、2,032.99</b>。SQL 取了最后一个时间戳，漏掉同日其余记录。</td>
-      <td data-head="原库核验">按本次约定，最新统计日为 2026-03-30。整日共 30 条，总成本 56,975.11，非就绪 5 条，占 16.7%。</td></tr>
+      <td data-head="A　原提示"><b class="mark partial">部分正确</b>查到了最新统计日全部 30 条记录，总成本 56,975.11，两个数都对。5 条未就绪，占 16.7%，文中有一处误写为 14.7%。</td>
+      <td data-head="B　加步骤并限制调用"><b class="mark wrong">核心结果错误</b>把“最新一天”当成了“最后一条”。只算了 1 条，报出 2,032.99，漏掉同一天的另外 29 条。</td>
+      <td data-head="比较"><strong>A 更准确。</strong>要汇报 3 月 30 日的总成本，应采用 A 的 56,975.11，并更正占比。B 需要重新取数。</td></tr>
      <tr><th scope="row">揽收日报<br><small>000030</small></th>
-      <td data-head="A　原提示">取到 17 条，状态、平均时长和时段分布正确。明细区只列出 9 条非完成记录。</td>
-      <td data-head="B　步骤提示＋约束">附件列齐 17 条，状态和货重正确。四个时段写成 <b>3、4、5、5</b>，误判了高峰。</td>
-      <td data-head="原库核验">5 月 5 日共 17 票。每 6 小时计数依次为 3、3、5、6，晚间 18 点起最多。</td></tr>
+      <td data-head="A　原提示"><b class="mark partial">部分正确</b>查到了 17 票，晚间高峰判断正确。日报只列了 9 票明细。另有 1 票位置为空，不能据此认定有 17 个站点。</td>
+      <td data-head="B　加步骤并限制调用"><b class="mark partial">部分正确</b>17 票明细都对。正文把上午 3 票写成 4 票、晚间 6 票写成 5 票，误判午后最忙。</td>
+      <td data-head="比较"><strong>看明细选 B，看高峰选 A。</strong>两份都不能直接交付。晚间 6 票，比午后多 1 票。<a href="#pickup-output">查看逐项核对</a></td></tr>
      <tr><th scope="row">分拣诊断<br><small>000026</small></th>
-      <td data-head="A　原提示">已经查到 9 条、7 条完成、2 条异常。最后一轮未回填工具结果，未交付诊断与建议。</td>
-      <td data-head="B　步骤提示＋约束">正文报 2 条异常，周表只数 failed 和 pending，显示 <b>0 条</b>。正文指出了差异，周表仍缺统一口径。</td>
-      <td data-head="原库核验">5 月 23 日共 9 条，其中 exception 2 条，failed 和 pending 合计 0 条。平均耗时 114.67 小时。</td></tr>
+      <td data-head="A　原提示"><b class="mark none">未交付</b>工具查到当天 9 条记录、2 条异常，但运行提前结束。用户没有收到诊断或改进建议。</td>
+      <td data-head="B　加步骤并限制调用"><b class="mark partial">部分正确</b>9 条、2 条异常、平均 114.67 小时都对。却用“发现差错后 30 分钟内纠正”来判断整个分拣环节超时，依据不足。</td>
+      <td data-head="比较"><strong>只有 B 给出了诊断。</strong>要判断纠错是否超时，还需要知道何时发现差错、何时完成纠正。</td></tr>
     </tbody>
    </table>
   </div>
+  <p class="note"><strong>分拣题的 0 和 2 为什么都能算对？</strong> B 的周表只统计失败和待处理，当天两类都是 0。当天另有 2 条标为 <code>exception</code>。B 在正文解释了差异，周表里的 0 不能解读成“当天没有异常”。</p>
   <div class="inset"><details>
-   <summary>查看原库复核 SQL 和实际返回值</summary>
-   <div class="inside"><p class="note">在项目的 v15 SQLite 上只读复算。旧训练标签中，揽收和分拣对应全表计数，能耗标签也未限定最新统计日。以下按业务题意和复测明确的范围验收。</p><h5>能耗 · 最新统计日、条数、总成本、非就绪数</h5><pre>SELECT date(stat_date), count(*), round(sum(total_energy_cost),2),
+   <summary>查看判断依据 · 数据库查询和分拣规范原文</summary>
+   <div class="inside"><p class="note">在项目的 v15 SQLite 上只读复算。旧训练标签中，揽收和分拣对应全表计数，能耗标签也未限定最新统计日。以下按业务题意和复测明确的范围验收。</p>
+   <h5>分拣 · 运行时实际读到的管理规范</h5>
+   <blockquote>“分拣差错应在发现后30分钟内完成纠正。”</blockquote>
+   <p class="note">来自 B 第 1 轮读取的《冷链分拣中心管理规范》。B 摘要称“远超 30 分钟纠正标准”，但用来比较的 duration_hours 记录整段作业时长。两个计时起点不同。</p><h5>能耗 · 最新统计日、条数、总成本、非就绪数</h5><pre>SELECT date(stat_date), count(*), round(sum(total_energy_cost),2),
        sum(status &lt;&gt; &#x27;data_ready&#x27;)
 FROM dim_dws_energy_cost_analysis
 GROUP BY 1 ORDER BY 1 DESC LIMIT 1</pre><p class="sqlout">查询结果　[(&#x27;2026-03-30&#x27;, 30, 56975.11, 5)]</p><h5>能耗 · 只取最后时间戳的条数、总成本</h5><pre>SELECT count(*), round(sum(total_energy_cost),2)
@@ -518,7 +598,8 @@ WHERE stat_date = (SELECT max(stat_date) FROM dim_dws_energy_cost_analysis)</pre
 FROM fact_pickup p LEFT JOIN fact_waybill w USING(waybill_no)
 WHERE date(p.timestamp) = &#x27;2026-05-05&#x27;</pre><p class="sqlout">查询结果　[(17, 8, 4, 2, 3, 16, 87.88, 5386.94)]</p><h5>揽收 · 每 6 小时一组，组号 0 至 3 分别对应零点、6 点、12 点、18 点起</h5><pre>SELECT cast(strftime(&#x27;%H&#x27;, timestamp) AS INTEGER) / 6 AS slot, count(*)
 FROM fact_pickup WHERE date(timestamp) = &#x27;2026-05-05&#x27;
-GROUP BY slot ORDER BY slot</pre><p class="sqlout">查询结果　[(0, 3), (1, 3), (2, 5), (3, 6)]</p><h5>分拣 · 总量、exception 数、failed 或 pending 数、平均小时</h5><pre>SELECT count(*), sum(status=&#x27;exception&#x27;), sum(status IN (&#x27;failed&#x27;,&#x27;pending&#x27;)),
+GROUP BY slot ORDER BY slot</pre><p class="sqlout">查询结果　[(0, 3), (1, 3), (2, 5), (3, 6)]</p><h5>揽收 · 全部记录、不同非空地点、位置缺失数</h5><pre>SELECT count(*), count(DISTINCT location), sum(location IS NULL)
+FROM fact_pickup WHERE date(timestamp) = '2026-05-05'</pre><p class="sqlout">查询结果　[(17, 16, 1)]</p><h5>分拣 · 总量、exception 数、failed 或 pending 数、平均小时</h5><pre>SELECT count(*), sum(status=&#x27;exception&#x27;), sum(status IN (&#x27;failed&#x27;,&#x27;pending&#x27;)),
        round(avg(duration_hours),2)
 FROM fact_sorting WHERE date(timestamp) = &#x27;2026-05-23&#x27;</pre><p class="sqlout">查询结果　[(9, 2, 0, 114.67)]</p></div>
   </details></div>
@@ -526,21 +607,21 @@ FROM fact_sorting WHERE date(timestamp) = &#x27;2026-05-23&#x27;</pre><p class="
  <section id="conclusion">
   <div class="heading"><span>04</span><h2>研究结论</h2></div>
   <div class="takeaway">
-   <p>原生基座已表现出<b>按给定短计划执行</b>的能力。三题均在预算内完成交付，但没有一份新报告通过全部关键项核查。</p>
-   <p>工具少调几轮、模型少生成多少内容、答案是否正确，需要分别评价。这次最明显的收益是减少反复探索和重试。能耗题也展示了风险，一旦首个查询选错范围，后续查询可能一路沿用，直到交付。</p>
+   <p><b>模型能按给定步骤缩短轨迹，但短轨迹没有让答案更可靠。</b></p>
+   <p>能耗题从 22 轮减到 4 轮，代价是漏算了 29 条记录。揽收题从 16 轮减到 5 轮，明细更全，高峰却判断错了。分拣题两次都用了 5 轮，只有 B 给出了诊断。</p>
   </div>
   <div class="grid">
    <div class="hyp"><h4>对轨迹压缩 SFT 的启示</h4>
-    <p>训练样本可以示范先确认字段、同轮查独立证据、写报告前复核关键指标。只有通过原库与附件核查的短轨迹才适合作为正例。三份限步输出均需修正。</p>
+    <p>训练前先修正三份短轨迹里的错误，保留有用的步骤。比如揽收题可以沿用 B 的明细查询，同时让 SQL 直接算出每个时段的票数，再根据结果判断高峰。</p>
    </div>
    <div class="hyp"><h4>这次前测仍不能回答什么</h4>
-    <p>三题来自较长的历史样本，每组每题只有一次主记录。无法据此推断全量提速、纯提示词效果或 SFT 收益。下一轮可固定运行器和时限，分别测试原提示、仅加步骤、步骤加限制，再用未见题检验自主规划。</p>
+    <p>B 已经知道去哪里查、用哪些字段、怎样关联。主对照中每题每组只取了一条轨迹，只能说明模型在这三题上能照着计划执行。要验证自主规划，应在相同工具和时限下用新题测试，单独比较不给提示、只给轮数上限和给出完整步骤。</p>
    </div>
   </div>
  </section>
  <section id="example">
   <div class="heading"><span>05</span><h2>同题示例 · 5 月 5 日揽收日报</h2></div>
-  <p>选择 <code>task_000030</code> 是因为两组都写出了日报，可以直接比较输入、执行和输出。A 一共执行 47 次，B 执行 9 次。两份报告都答对了总量，差别集中在明细完整性和时段分布。</p>
+  <p><strong>两份日报都只答对了一部分。</strong> A 查到了全部 17 票，却只列了 9 票明细。B 附上了全部 17 票，但把晚间高峰写成了午后。<a href="#pickup-output">直接看两份日报的对照</a>。</p>
   <h3>输入　同一条业务要求</h3>
   <blockquote class="casequote">“把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。”</blockquote>
   <div class="grid">
@@ -622,7 +703,7 @@ assistant
    </div>
    <div class="paper bpaper">
     <h4><span class="tag B">B</span> 原提示后追加计划</h4>
-    <p>“本题固定 5 个工具轮，合计最多 9 次。各轮的调用数依次为 3 / 2 / 2 / 1 / 1。”另指明每步查什么、如何关联和交付。</p>
+    <p>“本题固定 5 个工具轮，合计最多 9 次。各轮的调用数依次为 3 / 2 / 2 / 1 / 1。”第 1 至 5 轮的指令在开始前一次给全。</p>
     <div class="inset">
      <details><summary>用户输入原文，含逐轮计划</summary><div class="inside"><pre>沙箱布局：
 - 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
@@ -744,7 +825,65 @@ assistant
     </div>
    </div>
   </div>
-  <h3>执行　从 16 轮到 5 轮</h3>
+  <div class="helpcheck" id="guidance">
+   <h3>提示有没有提前透露答案？</h3>
+   <p><strong>没有找到把当天结果直接写进提示的证据，但 B 提前拿到了解题步骤和一条额外的状态线索。</strong>提示指定了字典的行号、查询字段和三张表的关联方式。它没有给出当天的票数、总货重、各时段票数或具体运单号。</p>
+   <div class="why"><h4>第三轮要等第二轮查完才能做吗？</h4>
+    <p><strong>不用等。</strong>读完第一轮的三段字典，就能知道怎样把揽收记录连到运单，再连到线路。第三轮两条 SQL 都会自己按日期筛出当天记录，没有粘贴第二轮查到的运单号。复核时新开只读连接，跳过第二轮，单独执行第三轮两条 SQL，返回结果都与当时一致。</p>
+    <p>字典能告诉模型“怎么查”，查库才知道“有多少”。按数据依赖，第二、三轮的四个查询可以放在同一轮。原实验按提示分开执行，合并后的效果没有实测。</p>
+   </div>
+   <h4>逐轮看，哪些信息是提前给的？</h4>
+   <div class="scroll auditbox">
+    <table class="audit information">
+     <caption>揽收任务 B 组每轮的提示和新获得的信息</caption>
+     <thead><tr><th scope="col">轮次</th><th scope="col">开始前就写在提示里</th><th scope="col">模型从工具里实际读到了什么</th></tr></thead>
+     <tbody>
+      <tr><th scope="row">第 1 轮<br>找表</th><td data-head="提前给出">指定了三张表和字典起始行 1098、1568、1373。A 只知道字典路径。</td><td data-head="工具返回">三段字典列出了日期、货重和线路字段，也写清了两次关联用的键。A 读到的字典首页只有这三张表的简介。</td></tr>
+      <tr><th scope="row">第 2 轮<br>查揽收</th><td data-head="提前给出">用 timestamp 筛选 5 月 5 日，取全天明细，并按状态汇总。日期来自原题。</td><td data-head="工具返回">查出 17 票，完成 8、异常 4、失败 2、待处理 3。此时才确认当天有 4 条 exception。</td></tr>
+      <tr><th scope="row">第 3 轮<br>查货量</th><td data-head="提前给出">用运单号和线路编号做左连接，保留未匹配的记录。这些关联字段在第一轮字典里能查到。</td><td data-head="工具返回">17 票均匹配运单，总重 5,386.94 kg。提示还要求给出各产品或服务类型的票数，但 SQL 只返回分组标签，没返回各组票数。</td></tr>
+      <tr><th scope="row">第 4 轮<br>查待办</th><td data-head="提前给出"><strong>额外线索</strong>　提示提前点名 exception、failed、pending。第一轮字典的样例没列出 exception。</td><td data-head="工具返回">第二轮已查到这三种状态。第四轮再把缺位置或时长的记录一起筛出，共 10 票需跟进。提示没有给出数量和名单。</td></tr>
+      <tr><th scope="row">第 5 轮<br>写报告</th><td data-head="提前给出">按揽收编号逐条附明细，报告时段分布。没有给出时段票数和高峰。</td><td data-head="实际交付">日报附齐 17 票。模型拿到了每票时间，却没有让 SQL 按时段计数，最后把两个时段写错了。</td></tr>
+     </tbody>
+    </table>
+   </div>
+   <p class="note"><strong>第四轮的线索有什么影响？</strong>第一轮字典只给出状态样例，并未穷举所有取值。提前写出 exception 会提醒模型关注这种状态，但无法据此判断当天有没有、共有几票。要测自主发现能力，可以改成“先按实际状态分组，再根据返回结果找出需要跟进的记录”。</p>
+   <details class="inset"><summary>查看第一轮字典和第二、三轮的实际返回节选</summary><div class="inside proof">
+    <h5>第 1 轮 · 数据字典中的列、外键和状态样例</h5>
+    <p class="note">三次读取都来自 /workspace/schema_dictionary.md。下列内容从当时的返回中按行摘录。</p>
+    <pre>### fact_pickup — 揽收记录
+| waybill_no | 冷链运单ID | String |  | fact_waybill.waybill_no | 否 | 必填 | 关联冷链运单ID |  |
+| status | 环节状态 | String |  |  | 是 | 可选 | 揽收环节的完成状态 | completed, failed, pending |
+
+### fact_waybill — 冷链运单
+| waybill_no | Waybill No | String | 🔑 |  | 否 | 必填, 唯一 | Waybill No |  |
+| fact_route_id | Fact Route Id | String |  | fact_route.route_id | 否 | 必填, 外键引用fact_route.route_id | 关联fact_route的主键 |  |
+| cargo_weight_kg | 货物重量 | Float |  |  | 是 | 可选, 范围: [0.0, 50000.0], 精度: 2位小数 | 货物重量（kg）。真相源来自 tools_actions.json 中 create_waybill.input_params.cargo_weight_kg (type=float) | 1250.5 |
+
+### fact_route — 冷链线路
+| route_id | Route Id | String | 🔑 |  | 否 | 必填, 唯一 | Route Id |  |
+| route_name | Route Name | String |  |  | 是 | 可选 | Route Name | 京津冀干线, 华东干线, 成渝快运线 |</pre>
+    <h5>第 2 轮 · 按状态统计</h5><pre>source,status,ticket_count,non_null_duration_count,avg_duration
+status_agg,completed,8,8,108.50
+status_agg,exception,4,3,23.33
+status_agg,failed,2,2,82.00
+status_agg,pending,3,3,101.33
+summary,,17,,87.88
+null_counts,null_location,1,,
+null_counts,null_duration,1,,</pre>
+    <h5>第 3 轮 · 货量查询的前四行与线路统计</h5><pre>total_pickups,waybill_matched,total_cargo_weight_kg,total_cargo_volume_m3
+17,17,5386.940000000001,14.004
+by_product,,,
+by_product,,,</pre><pre>route_name,pickup_count
+京津冀干线,6
+成渝快运线,4
+沿海联运线,3
+华东干线,2
+华南冷链专线,1
+(未匹配线路),1</pre>
+    <p class="note">by_product 后面的三个字段都为空。重放与原记录一致，说明这些空值来自原查询。两条 SQL 原文可在下方 B 的第 3 轮展开查看。</p>
+   </div></details>
+  </div>
+  <h3 class="process-title">执行　从 16 轮到 5 轮</h3>
   <p>原提示下，第 3 轮已查到 17 条明细。之后的第 5、8 轮共 7 条扩展查询全部失败，模型又分批查结构并重试。给出计划后，第 1 轮就读到三张表的关键字段，第 2 轮同时取回明细和汇总。</p>
   <p class="note noprint">展开任意一轮可查看实际命令、读取位置或写入路径。轮次说明按日志归纳。错误计数只包括明确返回字段或命令行错误的请求。</p>
   <div class="grid casegrid">
@@ -974,14 +1113,14 @@ WHERE fw.waybill_no IN (
 )
 GROUP BY fw.status
 ORDER BY cnt DESC;
-&quot;</pre></div></div></details><details class="step"><summary><span class="index">15</span><span><b>查阅三份文档</b><small>阅读冷链运单、状态变更和异常处理规范。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>15.1　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_032_冷链运单操作手册.md</pre></div><div class="call"><b>15.2　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_006_运单状态变更操作手册.md</pre></div><div class="call"><b>15.3　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_005_异常件处理规范.md</pre></div></div></details><details class="step"><summary><span class="index">16</span><span><b>写入运营报告</b><small>写入成功。仅分列 9 条异常、失败或待处理明细。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>16.1　write</b> <span class="">写入成功</span><pre>/workspace/reports/2026-05-05_揽收运营情况汇总报告.md</pre></div></div></details>
+&quot;</pre></div></div></details><details class="step"><summary><span class="index">15</span><span><b>查阅三份文档</b><small>阅读冷链运单、状态变更和异常处理规范。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>15.1　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_032_冷链运单操作手册.md</pre></div><div class="call"><b>15.2　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_006_运单状态变更操作手册.md</pre></div><div class="call"><b>15.3　read</b> <span class="">已返回</span><pre>/workspace/documents/doc_005_异常件处理规范.md</pre></div></div></details><details class="step"><summary><span class="index">16</span><span><b>写入运营报告</b><small>日报只列了异常、失败或待处理的 9 票，未附 8 票已完成的明细。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>16.1　write</b> <span class="">写入成功</span><pre>/workspace/reports/2026-05-05_揽收运营情况汇总报告.md</pre></div></div></details>
    </div>
    <div class="paper bpaper">
     <div class="pairtitle"><strong><span class="tag B">B</span>　5 轮 · 9 次</strong><small>16 分 43 秒　/　0 次报错</small></div>
-    <details class="step"><summary><span class="index">01</span><span><b>一次定位三张表</b><small>按指定行段读取揽收、运单和线路字段。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>1.1　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1098  limit=24</pre></div><div class="call"><b>1.2　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1568  limit=49</pre></div><div class="call"><b>1.3　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1373  limit=28</pre></div></div></details><details class="step"><summary><span class="index">02</span><span><b>同轮取明细和指标</b><small>查询 17 条揽收记录，同时统计状态、时长和缺失值。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>2.1　pickup_detail</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;SELECT pickup_id, waybill_no, timestamp, operator_id, location, duration_hours, status, remark FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27; ORDER BY timestamp, pickup_id&quot;</pre></div><div class="call"><b>2.2　pickup_kpis</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily AS (SELECT * FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), status_agg AS (SELECT status, COUNT(*) AS ticket_count, COUNT(duration_hours) AS non_null_duration_count, AVG(duration_hours) AS avg_duration FROM daily GROUP BY status), summary AS (SELECT COUNT(*) AS total_count, AVG(duration_hours) AS avg_duration_all, SUM(CASE WHEN location IS NULL THEN 1 ELSE 0 END) AS null_location_count, SUM(CASE WHEN duration_hours IS NULL THEN 1 ELSE 0 END) AS null_duration_count FROM daily) SELECT &#x27;status_agg&#x27; AS source, status, ticket_count, non_null_duration_count, printf(&#x27;%.2f&#x27;, avg_duration) AS avg_duration FROM status_agg UNION ALL SELECT &#x27;summary&#x27; AS source, NULL AS status, total_count, NULL AS non_null_duration_count, printf(&#x27;%.2f&#x27;, avg_duration_all) AS avg_duration FROM summary UNION ALL SELECT &#x27;null_counts&#x27; AS source, &#x27;null_location&#x27; AS status, null_location_count, NULL, NULL FROM summary UNION ALL SELECT &#x27;null_counts&#x27; AS source, &#x27;null_duration&#x27; AS status, null_duration_count, NULL, NULL FROM summary&quot;</pre></div></div></details><details class="step"><summary><span class="index">03</span><span><b>并行关联货量与线路</b><small>17 票均匹配运单，总重 5,386.94 kg。另按线路统计，保留未匹配组。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>3.1　pickup_cargo</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily_pickup AS (SELECT pickup_id, waybill_no FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), matched AS (SELECT dp.pickup_id, dp.waybill_no, fw.cargo_weight_kg, fw.cargo_volume_m3, fw.product_type, fw.service_type FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no) SELECT COUNT(*) AS total_pickups, SUM(CASE WHEN fw_cargo_weight_kg IS NOT NULL THEN 1 ELSE 0 END) AS waybill_matched, COALESCE(SUM(fw_cargo_weight_kg), 0) AS total_cargo_weight_kg, COALESCE(SUM(fw_cargo_volume_m3), 0) AS total_cargo_volume_m3 FROM (SELECT dp.pickup_id, dp.waybill_no, fw.cargo_weight_kg AS fw_cargo_weight_kg, fw.cargo_volume_m3 AS fw_cargo_volume_m3 FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no) UNION ALL SELECT &#x27;by_product&#x27; AS filler, NULL, NULL, NULL FROM (SELECT product_type, COUNT(*) AS cnt FROM matched WHERE product_type IS NOT NULL GROUP BY product_type) UNION ALL SELECT &#x27;by_service&#x27; AS filler, NULL, NULL, NULL FROM (SELECT service_type, COUNT(*) AS cnt FROM matched WHERE service_type IS NOT NULL GROUP BY service_type)&quot;</pre></div><div class="call"><b>3.2　pickup_routes</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily_pickup AS (SELECT pickup_id, waybill_no FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;) SELECT COALESCE(fr.route_name, &#x27;(未匹配线路)&#x27;) AS route_name, COUNT(*) AS pickup_count FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no LEFT JOIN fact_route fr ON fw.fact_route_id = fr.route_id GROUP BY fr.route_name ORDER BY pickup_count DESC&quot;</pre></div></div></details><details class="step"><summary><span class="index">04</span><span><b>列出需跟进的记录</b><small>按状态或字段缺失筛出 10 条，关联运单状态。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>4.1　pickup_followup</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily AS (SELECT * FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), needs_followup AS (SELECT * FROM daily WHERE status IN (&#x27;exception&#x27;, &#x27;failed&#x27;, &#x27;pending&#x27;) OR duration_hours IS NULL OR location IS NULL) SELECT nf.pickup_id, nf.waybill_no, nf.timestamp, nf.status AS pickup_status, nf.duration_hours, nf.location, nf.remark, fw.status AS waybill_status, fw.product_type, fw.service_type FROM needs_followup nf LEFT JOIN fact_waybill fw ON nf.waybill_no = fw.waybill_no ORDER BY CASE WHEN nf.status IN (&#x27;exception&#x27;, &#x27;failed&#x27;) THEN 0 WHEN nf.duration_hours IS NULL OR nf.location IS NULL THEN 1 ELSE 2 END, nf.timestamp&quot;</pre></div></div></details><details class="step"><summary><span class="index">05</span><span><b>写入日报和附件</b><small>17 个揽收单号与原库相符。时段分布没有单独执行聚合查询，成稿有两格偏差。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>5.1　write</b> <span class="">写入成功</span><pre>/workspace/reports/pickup_2026-05-05.md</pre></div></div></details>
+    <details class="step"><summary><span class="index">01</span><span><b>一次定位三张表</b><small>按指定行段读取揽收、运单和线路字段。</small></span><span class="counter">3 次</span></summary><div class="inside"><div class="call"><b>1.1　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1098  limit=24</pre></div><div class="call"><b>1.2　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1568  limit=49</pre></div><div class="call"><b>1.3　read</b> <span class="">已返回</span><pre>/workspace/schema_dictionary.md  offset=1373  limit=28</pre></div></div></details><details class="step"><summary><span class="index">02</span><span><b>同轮取明细和指标</b><small>查询 17 条揽收记录，同时统计状态、时长和缺失值。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>2.1　pickup_detail</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;SELECT pickup_id, waybill_no, timestamp, operator_id, location, duration_hours, status, remark FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27; ORDER BY timestamp, pickup_id&quot;</pre></div><div class="call"><b>2.2　pickup_kpis</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily AS (SELECT * FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), status_agg AS (SELECT status, COUNT(*) AS ticket_count, COUNT(duration_hours) AS non_null_duration_count, AVG(duration_hours) AS avg_duration FROM daily GROUP BY status), summary AS (SELECT COUNT(*) AS total_count, AVG(duration_hours) AS avg_duration_all, SUM(CASE WHEN location IS NULL THEN 1 ELSE 0 END) AS null_location_count, SUM(CASE WHEN duration_hours IS NULL THEN 1 ELSE 0 END) AS null_duration_count FROM daily) SELECT &#x27;status_agg&#x27; AS source, status, ticket_count, non_null_duration_count, printf(&#x27;%.2f&#x27;, avg_duration) AS avg_duration FROM status_agg UNION ALL SELECT &#x27;summary&#x27; AS source, NULL AS status, total_count, NULL AS non_null_duration_count, printf(&#x27;%.2f&#x27;, avg_duration_all) AS avg_duration FROM summary UNION ALL SELECT &#x27;null_counts&#x27; AS source, &#x27;null_location&#x27; AS status, null_location_count, NULL, NULL FROM summary UNION ALL SELECT &#x27;null_counts&#x27; AS source, &#x27;null_duration&#x27; AS status, null_duration_count, NULL, NULL FROM summary&quot;</pre></div></div></details><details class="step"><summary><span class="index">03</span><span><b>并行关联货量与线路</b><small>查出总重和线路票数，但产品和服务分组只返回了标签，缺少计数。</small></span><span class="counter">2 次</span></summary><div class="inside"><div class="call"><b>3.1　pickup_cargo</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily_pickup AS (SELECT pickup_id, waybill_no FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), matched AS (SELECT dp.pickup_id, dp.waybill_no, fw.cargo_weight_kg, fw.cargo_volume_m3, fw.product_type, fw.service_type FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no) SELECT COUNT(*) AS total_pickups, SUM(CASE WHEN fw_cargo_weight_kg IS NOT NULL THEN 1 ELSE 0 END) AS waybill_matched, COALESCE(SUM(fw_cargo_weight_kg), 0) AS total_cargo_weight_kg, COALESCE(SUM(fw_cargo_volume_m3), 0) AS total_cargo_volume_m3 FROM (SELECT dp.pickup_id, dp.waybill_no, fw.cargo_weight_kg AS fw_cargo_weight_kg, fw.cargo_volume_m3 AS fw_cargo_volume_m3 FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no) UNION ALL SELECT &#x27;by_product&#x27; AS filler, NULL, NULL, NULL FROM (SELECT product_type, COUNT(*) AS cnt FROM matched WHERE product_type IS NOT NULL GROUP BY product_type) UNION ALL SELECT &#x27;by_service&#x27; AS filler, NULL, NULL, NULL FROM (SELECT service_type, COUNT(*) AS cnt FROM matched WHERE service_type IS NOT NULL GROUP BY service_type)&quot;</pre></div><div class="call"><b>3.2　pickup_routes</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily_pickup AS (SELECT pickup_id, waybill_no FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;) SELECT COALESCE(fr.route_name, &#x27;(未匹配线路)&#x27;) AS route_name, COUNT(*) AS pickup_count FROM daily_pickup dp LEFT JOIN fact_waybill fw ON dp.waybill_no = fw.waybill_no LEFT JOIN fact_route fr ON fw.fact_route_id = fr.route_id GROUP BY fr.route_name ORDER BY pickup_count DESC&quot;</pre></div></div></details><details class="step"><summary><span class="index">04</span><span><b>列出需跟进的记录</b><small>按状态或字段缺失筛出 10 条，关联运单状态。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>4.1　pickup_followup</b> <span class="">已返回</span><pre>sqlite3 -header -csv /workspace/logistics.sqlite &quot;WITH daily AS (SELECT * FROM fact_pickup WHERE timestamp &gt;= &#x27;2026-05-05&#x27; AND timestamp &lt; &#x27;2026-05-06&#x27;), needs_followup AS (SELECT * FROM daily WHERE status IN (&#x27;exception&#x27;, &#x27;failed&#x27;, &#x27;pending&#x27;) OR duration_hours IS NULL OR location IS NULL) SELECT nf.pickup_id, nf.waybill_no, nf.timestamp, nf.status AS pickup_status, nf.duration_hours, nf.location, nf.remark, fw.status AS waybill_status, fw.product_type, fw.service_type FROM needs_followup nf LEFT JOIN fact_waybill fw ON nf.waybill_no = fw.waybill_no ORDER BY CASE WHEN nf.status IN (&#x27;exception&#x27;, &#x27;failed&#x27;) THEN 0 WHEN nf.duration_hours IS NULL OR nf.location IS NULL THEN 1 ELSE 2 END, nf.timestamp&quot;</pre></div></div></details><details class="step"><summary><span class="index">05</span><span><b>写入日报和附件</b><small>附件 17 行都对。正文把上午和晚间的票数写错了。</small></span><span class="counter">1 次</span></summary><div class="inside"><div class="call"><b>5.1　write</b> <span class="">写入成功</span><pre>/workspace/reports/pickup_2026-05-05.md</pre></div></div></details>
     <div class="evidence">
-     <h4>报告里最容易忽略的差异</h4>
-     <p>分组票数相加都是 17，但 B 把上午多算 1 票、晚间少算 1 票。原库高峰在晚间，B 在报告中判断为午后。</p>
+     <h4>揽收高峰在晚间，A 对，B 错</h4>
+     <p>两份日报的全天总数都是 17 票。B 把上午多算了 1 票，晚间少算了 1 票，结果把高峰写成了午后。</p>
      <div class="scroll inset">
       <table class="slot">
        <caption>四个时段的日报票数与原库实值</caption>
@@ -995,18 +1134,33 @@ ORDER BY cnt DESC;
        </tbody>
       </table>
      </div>
-     <small class="note">按左闭右开统计。A 在第 11 轮用 SQL 统计时段。B 的计划要求写时段，却未指定单独的时段聚合，实际查询也没有返回这一分组。</small>
+     <small class="note">每段含起点、不含终点。A 在第 11 轮用 SQL 统计了四个时段。B 只查了逐票时间，没有直接查分时票数。</small>
     </div>
     <aside><strong>如何保住 5 轮？</strong>　可把分时统计合并到第 2 轮现有的汇总 SQL，与状态分布一起返回，写报告前再核对各组。这是后续改进建议，尚未重跑。</aside>
    </div>
   </div>
-  <h3>输出　同为 17 票，证据覆盖不同</h3>
-  <p>原库中，完成 8 票、异常 4 票、失败 2 票、待处理 3 票。16 票有时长，平均 87.88 小时，总货重 5,386.94 kg。两份日报都给出了这些主要数字。</p>
+  <div id="pickup-output">
+   <h3>输出　两份日报都没完全答对</h3>
+   <p><strong>要核对每一票，用 B 的附件。要判断哪个时段最忙，用 A 的统计。</strong>两份报告的全天总量、四种状态的票数、平均时长和总货重都对，但各有必须修改的地方。</p>
+   <div class="scroll auditbox">
+    <table class="audit answers">
+     <caption>逐项判断两份揽收日报的对错</caption>
+     <thead><tr><th scope="col">核对项</th><th scope="col">A　原提示</th><th scope="col">B　加步骤并限制调用</th></tr></thead>
+     <tbody>
+      <tr><th scope="row">全天数字</th><td data-head="A　原提示"><strong>正确。</strong>17 票，完成 8、异常 4、失败 2、待处理 3。</td><td data-head="B　加步骤并限制调用"><strong>正确。</strong>总量和四种状态票数都与 A 一致。</td></tr>
+      <tr><th scope="row">逐票明细</th><td data-head="A　原提示"><b>不完整。</b>查到了 17 票，报告只逐条列出 9 票，少了 8 票已完成的记录。</td><td data-head="B　加步骤并限制调用"><strong>正确。</strong>附件 17 行、每行 8 个业务字段均与数据库一致，包括两个空值。</td></tr>
+      <tr><th scope="row">揽收高峰</th><td data-head="A　原提示"><strong>正确。</strong>18 时至 24 时有 6 票，全天最多。</td><td data-head="B　加步骤并限制调用"><b>错误。</b>写成午后最多。午后实际只有 5 票，少于晚间的 6 票。</td></tr>
+      <tr><th scope="row">其他错漏</th><td data-head="A　原提示"><b>站点数缺少依据。</b>有 1 票缺少位置，只能确认 16 个不同地点，不能断言覆盖了 17 个站点。</td><td data-head="B　加步骤并限制调用"><b>占比算错。</b>正文称“异常＋待处理”有 9 票。两项相加是 4＋3＝7 票，占 41.2%。再加 2 票失败才是 9 票。</td></tr>
+     </tbody>
+    </table>
+   </div>
+   <aside><strong>核对后的日报摘要</strong>　5 月 5 日共揽收 17 票，总重 5,386.94 kg。16 票记录了处理时长，平均 87.88 小时。晚间 18 时到 24 时共 6 票，占全天 35.3%，是揽收高峰。</aside>
+  </div>
   <div class="grid">
    <div class="paper">
-    <h4><span class="tag A">A</span> 日报的时段结论</h4>
+    <h4><span class="tag A">A</span> 原文摘录 · 高峰判断正确</h4>
     <blockquote>“揽收高峰集中在晚间（18:00-23:59），占全天 35.3%。”</blockquote>
-    <p class="note">时段判断与原库相符。报告的异常明细区共 9 条，缺少已完成的 8 条明细。</p>
+    <p class="note">A 查到的四个时段依次是 3、3、5、6 票。</p>
     <div class="inset">
      <details><summary>最终回复原文</summary><div class="inside"><pre>报告已生成。以下是核心结论摘要：
 
@@ -1056,9 +1210,9 @@ ORDER BY cnt DESC;
     </div>
    </div>
    <div class="paper bpaper">
-    <h4><span class="tag B">B</span> 日报的时段结论</h4>
+    <h4><span class="tag B">B</span> 原文摘录 · 高峰判断错误</h4>
     <blockquote>“午后时段（12:00–18:00）揽收量最大（5票），晚间时段异常单集中（exception×2, failed×1），需关注晚班操作质量。”</blockquote>
-    <p class="note">附件覆盖全部 17 个揽收编号。午后 5 票，实际比晚间少 1 票。</p>
+    <p class="note">B 写的是 3、4、5、5 票。即使按它自己列出的数，午后也只与晚间并列。</p>
     <div class="inset">
      <details><summary>最终回复原文</summary><div class="inside"><pre>全部5轮执行完毕。报告已写入 **`/workspace/reports/pickup_2026-05-05.md`**。
 
@@ -1093,7 +1247,7 @@ ORDER BY cnt DESC;
    </div>
   </div>
   <details><summary>逐条核对 17 个揽收编号在两份报告明细区的覆盖情况</summary>
-   <div class="inside"><p class="note">下表核对 A 第八节和 B 附件中的揽收编号。A 在其他段落零星提到的单号不计为完整明细行。时刻和状态来自原库。</p><div class="scroll" role="region" tabindex="0" aria-label="按原库时间核对明细区出现的揽收编号"><table class="ids"><caption>按原库时间核对明细区出现的揽收编号</caption><thead><tr><th scope="col">揽收编号</th><th scope="col">原库时刻</th><th scope="col">原库状态</th><th scope="col">A 明细区</th><th scope="col">B 附件</th></tr></thead><tbody><tr class=""><th scope="row">PIC000144</th><td>00:11:53</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000149</th><td>02:53:24</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000649</th><td>05:34:34</td><td>failed</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000467</th><td>07:15:10</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000531</th><td>08:53:44</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000271</th><td>11:18:01</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000283</th><td>12:28:16</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000164</th><td>13:36:29</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000003</th><td>16:42:21</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000574</th><td>17:01:39</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000305</th><td>17:10:44</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000385</th><td>18:47:00</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000063</th><td>19:43:41</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000357</th><td>19:48:04</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000512</th><td>21:09:20</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000855</th><td>22:06:43</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000037</th><td>23:03:35</td><td>failed</td><td>已列</td><td>已列</td></tr></tbody></table></div></div>
+   <div class="inside"><p class="note">下表核对 A 第八节和 B 附件中的揽收编号。另将 B 附件的揽收号、运单号、时间、操作人、地点、时长、状态、备注逐项与数据库比对，原文“(空)”按空值处理，136 个值全部相符。A 在其他段落零星提到的单号不计为完整明细行。时刻和状态来自原库。</p><div class="scroll" role="region" tabindex="0" aria-label="按原库时间核对明细区出现的揽收编号"><table class="ids"><caption>按原库时间核对明细区出现的揽收编号</caption><thead><tr><th scope="col">揽收编号</th><th scope="col">原库时刻</th><th scope="col">原库状态</th><th scope="col">A 明细区</th><th scope="col">B 附件</th></tr></thead><tbody><tr class=""><th scope="row">PIC000144</th><td>00:11:53</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000149</th><td>02:53:24</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000649</th><td>05:34:34</td><td>failed</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000467</th><td>07:15:10</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000531</th><td>08:53:44</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000271</th><td>11:18:01</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000283</th><td>12:28:16</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000164</th><td>13:36:29</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000003</th><td>16:42:21</td><td>pending</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000574</th><td>17:01:39</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000305</th><td>17:10:44</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000385</th><td>18:47:00</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000063</th><td>19:43:41</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000357</th><td>19:48:04</td><td>completed</td><td>—</td><td>已列</td></tr><tr class=""><th scope="row">PIC000512</th><td>21:09:20</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000855</th><td>22:06:43</td><td>exception</td><td>已列</td><td>已列</td></tr><tr class=""><th scope="row">PIC000037</th><td>23:03:35</td><td>failed</td><td>已列</td><td>已列</td></tr></tbody></table></div></div>
   </details>
  </section>
 </main>
