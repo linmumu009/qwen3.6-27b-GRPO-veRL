@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>换一个模型，它还会重复吗？｜Qwen3.6-27B 同上下文对照实验</title>
+<style>
+:root{--ink:#18363c;--text:#273e44;--green:#056d61;--mint:#e5f5ee;--rule:#d8e2df;--faint:#f4f8f6;--rust:#994517;--warm:#fff1e4;--mono:Consolas,"SFMono-Regular","Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:30px}
+body{margin:0;background:#fdfefc;color:var(--text);font:17px/1.88 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #cc8831;outline-offset:4px}
+::selection{background:#b4edd6;color:#15383a}
+.wrap{width:min(1080px,90vw);margin:auto}
+header{background:#103a40;color:#fff;position:relative;isolation:isolate;overflow:hidden}
+header .wrap{position:relative;padding:28px 0 44px}
+.eyebrow,.byline,footer .wrap{display:flex;align-items:center;gap:14px}
+.eyebrow{color:#c8e4db;font-size:14px;letter-spacing:.8px}
+.mark{width:30px;height:26px;flex-shrink:0}
+.eyebrow b{color:#fff;letter-spacing:.65px}
+.eyebrow time{margin-left:auto;font:14px var(--mono);color:#d3e9e3;letter-spacing:.06em}
+.eyebrow .type{border-left:1px solid #739e99;padding-left:14px}
+h1{font-size:clamp(32px,4.2vw,54px);line-height:1.32;letter-spacing:.025em;margin:35px 0 16px;font-weight:700;text-wrap:balance}
+.byline{color:#a6e4cd;font:16px/1.5 var(--mono);letter-spacing:.025em}
+.byline i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.pattern{position:absolute;z-index:-1;height:224px;width:324px;right:0;bottom:-18px;pointer-events:none}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:clamp(38px,6vw,82px);padding:45px 0 74px;align-items:start}
+aside{position:sticky;top:34px;font-size:14px;color:#52686b}
+aside h2{font-size:13px;font-weight:600;color:#4c6767;margin:0 0 13px;padding-left:16px;letter-spacing:.12em}
+nav{display:grid;gap:2px}
+nav a{display:flex;gap:12px;align-items:baseline;line-height:1.6;padding:10px 4px 10px 14px;border-left:2px solid var(--rule)}
+nav a span{font:13px var(--mono);color:#647d7c}
+nav a[aria-current],nav a:hover{border-color:var(--green);background:var(--mint);color:#075c51}
+nav a[aria-current]{font-weight:700}
+nav a[aria-current] span{color:var(--green)}
+button{margin:26px 0 0 14px;border:1px solid #c7d7d2;color:var(--green);border-radius:7px;background:transparent;cursor:pointer;font:inherit;padding:8px 13px;display:flex;align-items:center;gap:8px}
+button:hover{background:var(--mint)}
+main{min-width:0}
+.intro{font-size:18px}
+.intro p:first-child{margin-top:0}
+section{margin-top:54px;padding-top:38px;border-top:1px solid var(--rule)}
+section:first-of-type{margin-top:32px}
+section h2{margin:0 0 24px;font-size:clamp(22px,2.05vw,28px);line-height:1.5;color:var(--ink);text-wrap:pretty}
+section h2 span{color:var(--green)}
+p{margin:14px 0}
+strong,.attention{color:var(--ink);font-weight:700}
+.focus{margin:20px 0;padding:14px 21px;border-left:4px solid var(--green);background:var(--mint)}
+.focus strong{color:#07574e}
+.question{margin:26px 0 10px;font-size:19px;line-height:1.7}
+ul{padding-left:1.4em;margin:14px 0}
+li{padding-left:.15em;margin-top:4px}
+li::marker{color:var(--green)}
+table{border-spacing:0;width:100%;margin:24px 0;font-size:15.5px;line-height:1.62;border:1px solid var(--rule);border-radius:9px;overflow:hidden;background:#fff}
+th,td{padding:12px 16px;text-align:center}
+thead th{background:#20474c;color:#f6fdfa;font-size:.94em;font-weight:600}
+tbody th{font-weight:500}
+tbody tr+tr>*{border-top:1px solid var(--rule)}
+th:first-child,.t0 td{text-align:left}
+table:not(.t0):not(.t3) th:first-child{width:46%}
+.t0 th:first-child{width:12%;white-space:nowrap}
+.t0 th:last-child{width:32%}
+.t0 th:nth-child(n+2){text-align:left}
+.t0 tbody td:last-child{color:#475f62}
+.t3 th:first-child{width:48%}
+.cool>*{background:var(--mint);color:var(--green)!important;font-weight:600}
+.warm>*{background:var(--warm);color:var(--rust);font-weight:600}
+pre{white-space:normal;margin:24px 0;border:1px solid var(--rule);border-radius:9px;overflow:hidden;background:var(--faint)}
+pre code{display:block;font:15.5px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+.msg{display:grid;grid-template-columns:158px minmax(0,1fr);gap:12px;padding:13px 18px;align-items:baseline}
+.msg+.msg{border-top:1px dashed #cfddda}
+.role{font:600 14px/1.65 var(--mono),"Microsoft YaHei",sans-serif;color:#4e666b}
+.lines{white-space:pre-line;overflow-wrap:anywhere}
+.model{background:#fff}
+.model .role{color:#375e88}
+.tool .role{color:var(--green)}
+.start,.msg+.start{background:var(--mint);border-top:2px solid #6db7a5;font-weight:600;color:#075c50}
+.start .role{color:inherit}
+footer{border-top:1px solid var(--rule);font-size:14px;color:#516967;background:var(--faint)}
+footer .wrap{padding:22px 0;justify-content:space-between}
+footer a{color:var(--green);font-weight:600}
+@media(max-width:1000px){
+ .pattern{opacity:.55;right:-65px}
+ .layout{grid-template-columns:165px minmax(0,1fr);gap:32px}
+ th,td{padding:10px 11px}
+ .msg{grid-template-columns:140px minmax(0,1fr)}
+ button{margin-left:4px}
+}
+@media(max-width:850px){
+ .layout{display:block;padding:0 0 45px}
+ aside{position:static;margin:20px 0 30px;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+ aside h2{display:none}
+ nav{display:flex;flex-wrap:wrap;gap:2px 10px}
+ nav a{border:0;border-radius:4px;padding:6px 8px;gap:6px}
+ button{margin:10px 0 0 6px;padding:5px 10px}
+ .pattern{opacity:.25;right:-120px}
+}
+@media(max-width:580px){
+ .pattern{display:none}
+ body{font-size:16px;line-height:1.8}
+ .wrap{width:91vw}
+ header .wrap{padding:20px 0 27px}
+ .eyebrow,.eyebrow time{font-size:12px;letter-spacing:0}
+ .eyebrow{gap:8px;flex-wrap:wrap}
+ .eyebrow .type{padding-left:8px}
+ .eyebrow time{width:100%;margin-top:3px}
+ .mark{width:23px;height:20px}
+ h1{font-size:clamp(23px,6.5vw,34px);letter-spacing:0;margin:22px 0 12px}
+ .byline{font-size:14px;gap:10px}
+ nav{gap:2px 5px}
+ nav a{font-size:13px;padding:5px}
+ .intro{font-size:16px}
+ section,section:first-of-type{margin-top:32px;padding-top:26px}
+ section h2{font-size:21px;margin-bottom:18px}
+ .focus{padding:12px 14px}
+ table{font-size:13px;line-height:1.56;table-layout:fixed}
+ table:not(.t0):not(.t3) th:first-child{width:39%}
+ .t0 th:first-child{width:17%}
+ .t3 th:first-child{width:44%}
+ th,td{padding:9px 5px;overflow-wrap:anywhere}
+ .question{font-size:17px}
+ .msg{display:block;padding:11px 14px}
+ .role{display:block;font-size:13px;margin-bottom:3px}
+ pre code{font-size:14px}
+ footer{font-size:12px}
+}
+@page{size:A4;margin:16mm 17mm}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body,.intro{font-size:10.5pt;line-height:1.5;background:#fff;color:#142f32}
+ .wrap{width:100%}
+ header{color:var(--ink);background:#fff;border-bottom:2px solid var(--green)}
+ header .wrap{padding:0 0 12pt}
+ .eyebrow,.eyebrow time,.eyebrow b,.byline{color:var(--green);font-size:10pt}
+ h1{font-size:24pt;margin:10pt 0 5pt}
+ .pattern,.mark,aside,footer{display:none}
+ .layout{display:block;padding:0}
+ .intro{margin-top:17pt}
+ section,section:first-of-type{border:0;padding:0;margin:0}
+ section:first-of-type,#conclusion{margin-top:18pt}
+ #first,#second,#third{break-before:page}
+ section h2{font-size:15pt;margin:0 0 9pt;line-height:1.35;break-after:avoid}
+ p,ul{margin:5pt 0;orphans:2;widows:2}
+ li{margin:1pt 0}
+ .focus{margin:8pt 0;padding:6pt 10pt;break-inside:avoid}
+ .question{font-size:11pt;margin:9pt 0 3pt;break-after:avoid}
+ pre,table{margin:8pt 0;break-inside:avoid;border-radius:4pt}
+ table{font-size:9.5pt;line-height:1.4;table-layout:auto}
+ th,td{padding:4pt 7pt}
+ .t0 th,.t0 td{padding:7pt 8pt}
+ pre code{font-size:9.5pt;line-height:1.35}
+ .msg{display:grid;grid-template-columns:110pt 1fr;gap:4pt;padding:3pt 8pt}
+ .role{font-size:9pt;line-height:1.4;margin:0}
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="wrap">
+    <div class="eyebrow">
+      <svg class="mark" viewBox="0 0 30 26" fill="none" stroke="#a6e4cd" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 5h17a8 8 0 0 1 0 16H6m5-5-5 5 5 4M3 13h15"/>
+      </svg>
+      <b>Qwen3.6-27B</b><span class="type">GRPO 同上下文对照实验</span>
+      <time datetime="2026-12-23">2026.12.23</time>
+    </div>
+    <h1>换一个模型，它还会重复吗？</h1>
+    <div class="byline">SFT<i></i>Step 130<i></i>Step 170</div>
+    <svg class="pattern" viewBox="0 0 324 224" fill="none" aria-hidden="true">
+      <g stroke="#8be0bf" stroke-width="1.6">
+        <path opacity=".25" d="M20 48h190a84 84 0 0 1 0 168H99"/>
+        <path opacity=".42" d="M48 70h162a62 62 0 0 1 0 124H60"/>
+        <path opacity=".66" d="M95 92h115a40 40 0 0 1 0 80H30"/>
+        <path d="M123 114h87a18 18 0 0 1 0 36H92"/>
+      </g>
+      <g fill="#a4e6d0"><circle cx="123" cy="114" r="4"/><circle cx="95" cy="92" r="4"/><circle cx="48" cy="70" r="4"/><circle cx="20" cy="48" r="4"/></g>
+      <path d="m100 143-8 7 8 7" stroke="#a4e6d0" stroke-width="2"/>
+    </svg>
+  </div>
+</header>
+<div class="layout wrap">
+<aside>
+<h2>报告目录</h2>
+<nav aria-label="章节导航">
+<a href="#source"><span>01</span>原始轨迹</a>
+<a href="#first"><span>02</span>刚拿到答案时</a>
+<a href="#second"><span>03</span>重复查询几次后</a>
+<a href="#third"><span>04</span>第三个案例</a>
+<a href="#conclusion"><span>05</span>实验说明了什么</a>
+</nav>
+<button type="button" id="print">
+<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V2h10v4M5 15H2V6h16v9h-3M5 11h10v7H5zM14 8.5h2"/></svg>
+打印 / 保存 PDF
+</button>
+</aside>
+<main>
+<div class="intro">
+<p>是我刚才没讲清楚，直接跳到实验结果了。我们重新来，先不看任何概率和统计数据，只看我到底做了什么实验。</p>
+<p>我们就拿<strong>第二个案例，也就是查询哪个环节记录数最多的那道题</strong>来说。</p>
+</div>
+<section id="source" aria-labelledby="source-h">
+<h2 id="source-h"><span>一、</span>先看原来发生了什么</h2>
+<p>这是 Step 170 模型在上一次验证时产生的一条真实轨迹。我把具体的思考内容和 SQL 简写一下，方便理解。</p>
+<table class="t0" aria-label="Step 170 上一次验证的真实轨迹">
+<thead><tr><th scope="col">轮次</th><th scope="col">模型做了什么</th><th scope="col">工具返回了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">第1轮</th><td>读取数据字典和班次规范</td><td>数据字典和班次规范的内容</td></tr>
+<tr class="cool"><th scope="row">第2轮</th><td>编写 SQL，查询哪个环节记录数最多</td><td>签收，14</td></tr>
+<tr><th scope="row">第3轮</th><td>思考了一段，然后重新执行相同的 SQL</td><td>签收，14</td></tr>
+<tr><th scope="row">第4轮</th><td>重复第3轮的思考和 SQL</td><td>签收，14</td></tr>
+<tr><th scope="row">第5轮</th><td>重复第3轮的思考和 SQL</td><td>签收，14</td></tr>
+<tr><th scope="row">第6轮</th><td>重复第3轮的思考和 SQL</td><td>签收，14</td></tr>
+<tr><th scope="row">……</th><td>一直重复</td><td>一直返回相同结果</td></tr>
+<tr><th scope="row">第13轮</th><td>仍然重复</td><td></td></tr>
+</tbody></table>
+<p>显然，第2轮结束的时候，模型就已经拿到答案了。</p>
+<p class="focus">那么我们现在想知道，<strong>如果在这个时候，把负责继续推理的模型换掉，会发生什么？</strong></p>
+<p>这就是我做这个实验的出发点。</p>
+</section>
+<section id="first" aria-labelledby="first-h">
+<h2 id="first-h"><span>二、</span>第一个实验，模型刚刚拿到答案的时候</h2>
+<p>我把原来的轨迹截断在第2轮结束的位置。</p>
+<p>也就是说，我准备了这样一份输入。</p>
+<pre aria-label="实验1输入示意"><code><span class="msg context"><span class="role">System：</span>
+<span class="lines">    原来的完整系统提示词
+    原来的完整工具定义</span></span>
+
+<span class="msg context"><span class="role">User：</span>
+<span class="lines">    原来的完整用户问题
+    原来的全部任务指令和交付要求</span></span>
+
+<span class="msg model"><span class="role">Assistant：</span>
+<span class="lines">    Step 170 模型第1轮的完整思考过程
+    调用 read 读取数据字典
+    调用 read 读取班次规范</span></span>
+
+<span class="msg tool"><span class="role">Tool：</span>
+<span class="lines">    数据字典的完整返回内容
+    班次规范的完整返回内容</span></span>
+
+<span class="msg model"><span class="role">Assistant：</span>
+<span class="lines">    Step 170 模型第2轮的完整思考过程
+    调用 bash 执行原来的 SQL</span></span>
+
+<span class="msg tool"><span class="role">Tool：</span>
+<span class="lines">    签收,14</span></span>
+
+<span class="msg start"><span class="role">Assistant：</span>
+<span class="lines">    &lt;think&gt;
+    【从这里开始让模型自由生成】</span></span></code></pre>
+<p>上面是为了说明结构而简写的，实际实验没有把这些内容简写，完整输入共 <strong>5,812 个 token</strong>。</p>
+<p>然后，我把这一模一样的输入分别交给三个模型。</p>
+<ul>
+<li><strong>SFT 模型</strong>，也就是我们做完轨迹压缩、还没有开始 GRPO 的模型。</li>
+<li><strong>Step 130 模型</strong>，GRPO 训练到第130步的模型。</li>
+<li><strong>Step 170 模型</strong>，GRPO 训练到第170步的模型。</li>
+</ul>
+<p>三个模型收到的输入完全一样，连输入的 token ID 都一样。</p>
+<p>我就看它们接下来会生成什么。</p>
+<p>每个模型分别试了16次。</p>
+<table class="t1" aria-label="第2轮结束后各模型的16次实验">
+<thead><tr><th scope="col">接下来模型做了什么</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead>
+<tbody>
+<tr class="cool"><th scope="row">直接回答签收</th><td>16次</td><td>14次</td><td>14次</td></tr>
+<tr><th scope="row">重新执行完全相同的 SQL</th><td>0次</td><td>1次</td><td>1次</td></tr>
+<tr><th scope="row">修改 SQL 继续查询</th><td>0次</td><td>1次</td><td>1次</td></tr>
+</tbody></table>
+<p>这说明，刚刚拿到答案的时候，三个模型绝大多数情况下都知道应该回答问题。</p>
+<p>甚至 Step 170 模型自己重新做这道题的后半段，也有14次直接作答。</p>
+<p class="focus"><strong>我们之前观察到的那条死循环轨迹，在这个位置其实并不是必然发生的。</strong></p>
+</section>
+<section id="second" aria-labelledby="second-h">
+<h2 id="second-h"><span>三、</span>第二个实验，模型已经重复查询了几次之后</h2>
+<p>接下来我换了一个截断位置。</p>
+<p>这一次，我把原来 Step 170 的轨迹一直保留到第5轮结束。</p>
+<pre aria-label="实验2输入示意"><code><span class="msg context"><span class="role">System：</span>
+<span class="lines">    原来的完整系统提示词及工具定义</span></span>
+
+<span class="msg context"><span class="role">User：</span>
+<span class="lines">    原来的完整用户问题及任务指令</span></span>
+
+<span class="msg model"><span class="role">Assistant 第1轮：</span>
+<span class="lines">    原来的思考过程
+    读取数据字典和班次规范</span></span>
+
+<span class="msg tool"><span class="role">Tool：</span>
+<span class="lines">    完整的文件内容</span></span>
+
+<span class="msg model"><span class="role">Assistant 第2轮：</span>
+<span class="lines">    原来的思考过程
+    执行 SQL</span></span>
+
+<span class="msg tool"><span class="role">Tool：</span>
+<span class="lines">    签收,14</span></span>
+
+<span class="msg model"><span class="role">Assistant 第3轮：</span>
+<span class="lines">    原来的思考过程
+    再次执行相同 SQL</span></span>
+
+<span class="msg tool"><span class="role">Tool：</span>
+<span class="lines">    签收,14</span></span>
+
+<span class="msg model"><span class="role">Assistant 第4轮：</span>
+<span class="lines">    原来的思考过程
+    再次执行相同 SQL</span></span>
+
+<span class="msg tool"><span class="role">Tool：</span>
+<span class="lines">    签收,14</span></span>
+
+<span class="msg model"><span class="role">Assistant 第5轮：</span>
+<span class="lines">    原来的思考过程
+    再次执行相同 SQL</span></span>
+
+<span class="msg tool"><span class="role">Tool：</span>
+<span class="lines">    签收,14</span></span>
+
+<span class="msg start"><span class="role">Assistant：</span>
+<span class="lines">    &lt;think&gt;
+    【从这里开始让模型自由生成】</span></span></code></pre>
+<p>这份输入一共是 <strong>6,979 个 token</strong>。</p>
+<p>我又把它原封不动地分别交给 SFT、Step 130、Step 170 三个模型。</p>
+<p>这次每个模型试了8次。</p>
+<p>结果就非常有意思了。</p>
+<table class="t2" aria-label="第5轮结束后各模型的8次实验">
+<thead><tr><th scope="col">接下来模型做了什么</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead>
+<tbody>
+<tr><th scope="row">直接回答问题</th><td>1次</td><td>0次</td><td>0次</td></tr>
+<tr><th scope="row">继续执行相同 SQL</th><td>7次</td><td>8次</td><td>8次</td></tr>
+<tr class="warm"><th scope="row">其中连思考过程都逐字相同</th><td>7次</td><td>7次</td><td>7次</td></tr>
+</tbody></table>
+<p class="attention">注意这里的 SFT 模型。</p>
+<p>它没有经过我们的 GRPO 训练，但是当我把 Step 170 已经重复了几次的对话历史交给它，让它接着往下推理时，它居然也开始逐字重复了。</p>
+<p class="focus"><strong>这才是我刚才想表达的那个发现。</strong></p>
+</section>
+<section id="third" aria-labelledby="third-h">
+<h2 id="third-h"><span>四、</span>第三个案例也是同样做的</h2>
+<p>第三个案例是查询三个环节的第15百分位数。</p>
+<p>我同样截取了两个位置。</p>
+<table class="t3" aria-label="第三个案例的两处截断位置">
+<thead><tr><th scope="col"></th><th scope="col">第一个截断位置</th><th scope="col">第二个截断位置</th></tr></thead>
+<tbody>
+<tr><th scope="row">已经读取数据字典和班次规范</th><td>是</td><td>是</td></tr>
+<tr><th scope="row">已经执行第一批9次 SQL 查询</th><td>是</td><td>是</td></tr>
+<tr><th scope="row">已经收到9份空表头</th><td>是</td><td>是</td></tr>
+<tr class="warm"><th scope="row">后续又重复了3轮相同的思考和查询</th><td>否</td><td>是</td></tr>
+</tbody></table>
+<p>分别把这两份历史交给三个模型，让它们继续生成下一轮。</p>
+<p>结果是：</p>
+<table class="t4" aria-label="第三个案例中逐字重复的次数">
+<thead><tr><th scope="col">连思考和工具调用都逐字重复</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 170</th></tr></thead>
+<tbody>
+<tr class="cool"><th scope="row">第一次收到空表头之后</th><td>0/16</td><td>0/16</td><td>0/16</td></tr>
+<tr class="warm"><th scope="row">已经重复查询3轮之后</th><td>8/8</td><td>8/8</td><td>8/8</td></tr>
+</tbody></table>
+</section>
+<section id="conclusion" aria-labelledby="conclusion-h">
+<h2 id="conclusion-h"><span>五、</span>所以这个实验到底说明了什么？</h2>
+<p>我们现在可以把原来的问题拆成两个问题。</p>
+<p class="question"><strong>问题一，为什么模型第一次明明已经拿到答案了，却还要重新查询？</strong></p>
+<p>这个问题目前还没有彻底搞清楚。你同事提出的提示词存在指令冲突的猜想，也属于这个问题。</p>
+<p class="question"><strong>问题二，为什么模型一旦开始重复，后面就连思考过程都逐字重复，完全停不下来？</strong></p>
+<p>这个实验发现，前面已经发生过的重复行为，会非常显著地影响模型后面的生成行为。即使中途换成最初的 SFT 模型，它也很容易沿着这段重复历史继续往下重复。</p>
+<p class="attention">还有一点特别重要。</p>
+<p class="focus"><strong>我这次并没有让 SFT 模型从头独立完成整道题。</strong> 我是让它接手 Step 170 模型已经产生的历史，继续完成下一轮。</p>
+<p>所以我们目前还不能说，SFT 模型自己从头做题也同样容易陷入死循环。这是两个完全不同的问题。</p>
+</section>
+</main>
+</div>
+<footer><div class="wrap"><span>Qwen3.6-27B · GRPO 对照实验</span><a href="#top">返回顶部 ↑</a></div></footer>
+<script>
+(() => {
+  document.getElementById('print').addEventListener('click', () => window.print())
+  const links = Array.from(document.querySelectorAll('nav a'))
+  const sections = links.map(link => document.querySelector(link.hash))
+  function markCurrent() {
+    const active = sections.reduce((index, el, i) => el.getBoundingClientRect().top < 120 ? i : index, 0)
+    const bottom = Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight - 2
+    links.forEach((link,i) => {
+      if (i === (bottom ? links.length - 1 : active)) link.setAttribute('aria-current','location')
+      else link.removeAttribute('aria-current')
+    })
+  }
+  window.addEventListener('scroll', markCurrent, {passive:true})
+  window.addEventListener('resize', markCurrent)
+  markCurrent()
+})()
+</script>
+</body>
+</html>
