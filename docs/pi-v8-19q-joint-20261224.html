@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>GRPO 后的重复，能解释哪些失败？｜四版模型对照</title>
+<style>
+:root{--ink:#18363c;--text:#273e44;--green:#056d61;--mint:#e5f5ee;--rule:#d8e2df;--faint:#f4f8f6;--rust:#994517;--warm:#fff1e4;--mono:Consolas,"SFMono-Regular","Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:30px}
+body{margin:0;background:#fdfefc;color:var(--text);font:17px/1.88 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #cc8831;outline-offset:4px}
+::selection{background:#b4edd6;color:#15383a}
+.wrap{width:min(1080px,90vw);margin:auto}
+header{background:#103a40;color:#fff;position:relative;isolation:isolate;overflow:hidden}
+header .wrap{position:relative;padding:28px 0 44px}
+.eyebrow,.byline,footer .wrap{display:flex;align-items:center;gap:14px}
+.eyebrow{color:#c8e4db;font-size:14px;letter-spacing:.8px}
+.mark{width:30px;height:26px;flex-shrink:0}
+.eyebrow b{color:#fff;letter-spacing:.65px}
+.eyebrow time{margin-left:auto;font:14px var(--mono);color:#d3e9e3;letter-spacing:.06em}
+.eyebrow .type{border-left:1px solid #739e99;padding-left:14px}
+h1{font-size:clamp(32px,4.2vw,54px);line-height:1.32;letter-spacing:.025em;margin:35px 0 16px;font-weight:700;text-wrap:balance}
+.byline{color:#a6e4cd;font:16px/1.5 var(--mono);letter-spacing:.025em}
+.byline i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.pattern{position:absolute;z-index:-1;height:224px;width:324px;right:0;bottom:-18px;pointer-events:none}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:clamp(38px,6vw,82px);padding:45px 0 74px;align-items:start}
+aside{position:sticky;top:34px;font-size:14px;color:#52686b}
+aside h2{font-size:13px;font-weight:600;color:#4c6767;margin:0 0 13px;padding-left:16px;letter-spacing:.12em}
+nav{display:grid;gap:2px}
+nav a{display:flex;gap:12px;align-items:baseline;line-height:1.6;padding:10px 4px 10px 14px;border-left:2px solid var(--rule)}
+nav a span{font:13px var(--mono);color:#647d7c}
+nav a[aria-current],nav a:hover{border-color:var(--green);background:var(--mint);color:#075c51}
+nav a[aria-current]{font-weight:700}
+nav a[aria-current] span{color:var(--green)}
+button{margin:26px 0 0 14px;border:1px solid #c7d7d2;color:var(--green);border-radius:7px;background:transparent;cursor:pointer;font:inherit;padding:8px 13px;display:flex;align-items:center;gap:8px}
+button:hover{background:var(--mint)}
+main{min-width:0}
+.intro{font-size:18px}
+.intro p:first-child{margin-top:0}
+section{margin-top:54px;padding-top:38px;border-top:1px solid var(--rule)}
+section:first-of-type{margin-top:32px}
+section h2{margin:0 0 24px;font-size:clamp(22px,2.05vw,28px);line-height:1.5;color:var(--ink);text-wrap:pretty}
+section h2 span{color:var(--green)}
+p{margin:14px 0}
+strong,.attention{color:var(--ink);font-weight:700}
+.focus{margin:20px 0;padding:14px 21px;border-left:4px solid var(--green);background:var(--mint)}
+.focus strong{color:#07574e}
+.question{margin:26px 0 10px;font-size:19px;line-height:1.7}
+ul{padding-left:1.4em;margin:14px 0}
+li{padding-left:.15em;margin-top:4px}
+li::marker{color:var(--green)}
+footer{border-top:1px solid var(--rule);font-size:14px;color:#516967;background:var(--faint)}
+footer .wrap{padding:22px 0;justify-content:space-between}
+footer a{color:var(--green);font-weight:600}
+@media(max-width:1000px){
+ .pattern{opacity:.55;right:-65px}
+ .layout{grid-template-columns:165px minmax(0,1fr);gap:32px}
+ th,td{padding:10px 11px}
+ .msg{grid-template-columns:140px minmax(0,1fr)}
+ button{margin-left:4px}
+}
+@media(max-width:850px){
+ .layout{display:block;padding:0 0 45px}
+ aside{position:static;margin:20px 0 30px;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+ aside h2{display:none}
+ nav{display:flex;flex-wrap:wrap;gap:2px 10px}
+ nav a{border:0;border-radius:4px;padding:6px 8px;gap:6px}
+ button{margin:10px 0 0 6px;padding:5px 10px}
+ .pattern{opacity:.25;right:-120px}
+}
+@media(max-width:580px){
+ .pattern{display:none}
+ body{font-size:16px;line-height:1.8}
+ .wrap{width:91vw}
+ header .wrap{padding:20px 0 27px}
+ .eyebrow,.eyebrow time{font-size:12px;letter-spacing:0}
+ .eyebrow{gap:8px;flex-wrap:wrap}
+ .eyebrow .type{padding-left:8px}
+ .eyebrow time{width:100%;margin-top:3px}
+ .mark{width:23px;height:20px}
+ h1{font-size:clamp(23px,6.5vw,34px);letter-spacing:0;margin:22px 0 12px}
+ .byline{font-size:14px;gap:10px}
+ nav{gap:2px 5px}
+ nav a{font-size:13px;padding:5px}
+ .intro{font-size:16px}
+ section,section:first-of-type{margin-top:32px;padding-top:26px}
+ section h2{font-size:21px;margin-bottom:18px}
+ .focus{padding:12px 14px}
+}
+
+h1{font-size:clamp(27px,3.3vw,44px);letter-spacing:0;max-width:850px}
+main{overflow-wrap:anywhere}
+main a{color:#00695d;text-decoration:underline;text-underline-offset:.2em}
+main a:hover{color:#923f0b}
+nav a{gap:8px}
+nav a span{font-weight:bold;padding:0 2px}
+section{margin-top:34px;padding-top:28px}
+section h2{margin-bottom:10px}
+h3{font-size:1.06em;margin:18px 0 5px;color:var(--ink);line-height:1.55}
+.note,.ref,figcaption{color:#48615f;font-size:14px;line-height:1.75}
+.ref{display:flex;gap:7px 16px;flex-wrap:wrap;margin-top:18px}
+.focus{line-height:1.8;font-size:17px}
+.panels{display:grid;gap:10px;grid-template-columns:repeat(3,1fr);margin:20px 0 18px}
+.panels a{border:1px solid #d8e4df;padding:12px 14px;border-radius:6px;text-decoration:none;color:var(--text);font-size:15px;line-height:1.7;background:var(--faint)}
+.panels strong{display:block;font-size:17px;color:#026758;margin-bottom:5px}
+.panels a:hover{border-color:var(--green)}
+.mini{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px;margin:18px 0}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.controls button,select{margin:0;font-size:14px;font-family:inherit;line-height:1.6;padding:6px 12px;border:1px solid #bdcdc9;border-radius:5px;cursor:pointer}
+select{color:#005447;background:#fff;max-width:100%}
+button[aria-pressed=true]{background:#065f55;color:white;border-color:#065f55}
+.tablewrap{overflow-x:auto;margin:16px 0 10px}
+table{line-height:1.55;font-size:15px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:10px 8px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--rule)}
+thead th{background:#edf4f0;color:#345556}
+th:first-child,td:first-child{text-align:left}
+tbody th{font-weight:600;color:#294744}
+tbody tr:last-child>*{background:#fcf3e9;color:#7e3509}
+tbody tr:hover>*{background:#edf5f1}
+caption{text-align:left;color:#49645f;font-size:14px;padding:0 0 6px}
+figure{margin:16px 0}
+#natural table{table-layout:fixed}
+#natural td{position:relative;height:55px;font-size:16px}
+#natural td b{font-weight:600}
+.track{height:5px;position:absolute;bottom:6px;left:9%;right:9%;background:#dee9e6;border-radius:3px}
+.bar{height:100%;background:#138879;display:block;border-radius:inherit}
+tr:last-child .bar{background:#be6527}
+.hint{margin-top:8px;color:var(--ink);font-size:15px}
+#scopeCaption{display:block;color:#345556;font-size:14px;margin-left:1px}
+ol{padding-left:1.4em}
+@media(max-width:710px){
+ .panels{grid-template-columns:1fr;gap:6px}
+ .panels a{padding:8px 11px}
+ .panels strong{display:inline;margin-right:.7em}
+ h1{font-size:clamp(23px,6.2vw,32px)}
+ .focus{padding:11px 14px;font-size:16px}
+ th,td{padding:8px 5px;font-size:13px}
+ #natural th{font-size:12px;line-height:1.5}
+ #natural td{height:49px;font-size:14px}
+ .controls button,select{padding:5px 7px;font-size:13px}
+ .note,.ref,figcaption{font-size:13px}
+ section{margin-top:22px;padding-top:20px}
+}
+@media print{
+ @page{size:A4;margin:14mm 16mm}
+ body{font:10.5pt/1.6 "Microsoft YaHei",sans-serif;color:var(--text);print-color-adjust:exact}
+ aside,.ref,.pattern,footer,.mini{display:none!important}
+ .layout,.wrap{display:block;width:auto;padding:0}
+ header{background:transparent;color:var(--ink)}
+ header .wrap{padding:0 0 12pt}
+ .eyebrow,.eyebrow b,.eyebrow time,.byline{color:var(--green);font-size:9pt}
+ h1{font-size:21pt;margin:9pt 0}
+ .intro,.focus{font-size:11pt}
+ .panels{gap:7pt;margin:9pt 0}
+ .panels a,.panels strong{font-size:10pt}
+ .panels a{padding:6pt}
+ .focus{padding:5pt 8pt;margin:8pt 0}
+ section,section:first-of-type{margin-top:9pt;padding-top:10pt}
+ section h2{font-size:14pt;margin:0}
+ h3{margin:7pt 0 0}
+ h2,h3{break-after:avoid}
+ figure,.tablewrap,.focus,p,li,tr{break-inside:avoid}
+ .tablewrap,figure{margin:8pt 0}
+ p{margin:5pt 0}
+ th,td,#natural td{padding:4pt 5pt;font-size:9.6pt}
+ #natural td{height:32pt}
+ .note,.hint,figcaption,caption,#scopeCaption{font-size:9pt}
+ #thought,#cross{break-before:page}
+}
+#cross tbody tr:last-child:not(.priority)>*{background:transparent;color:inherit}
+#cross tr.priority>*{background:#e9f5ef;color:#075d50}
+#cross td,#cross th{text-align:center}
+#cross td:first-child{white-space:nowrap}
+#cross caption{font-weight:600}
+#cross .mini{display:flex}
+#cross select{max-width:100%}
+@media print{
+ #cross .mini,#cross tr:not(.priority)[data-cat]{display:none!important}
+ #cross tr.priority[hidden]{display:table-row!important}
+ #cross caption{display:none}
+}
+@media(max-width:500px){.tablewrap td,.tablewrap th{font-size:12px;padding:7px 3px}#cross table{table-layout:fixed}#cross td:first-child{white-space:normal}}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="wrap">
+    <div class="eyebrow">
+      <svg class="mark" viewBox="0 0 30 26" fill="none" stroke="#a6e4cd" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 5h17a8 8 0 0 1 0 16H6m5-5-5 5 5 4M3 13h15"/>
+      </svg>
+      <b>Qwen3.6-27B</b><span class="type">两轮实验对读</span>
+      <time datetime="2026-12-24">2026.12.24</time>
+    </div>
+    <h1>GRPO 后的重复，能解释哪些失败？</h1>
+    <div class="byline">SFT 15<i></i>Step 130<i></i>Step 140<i></i>Step 170</div>
+    <svg class="pattern" viewBox="0 0 324 224" fill="none" aria-hidden="true">
+      <g stroke="#8be0bf" stroke-width="1.6">
+        <path opacity=".25" d="M20 48h190a84 84 0 0 1 0 168H99"/>
+        <path opacity=".42" d="M48 70h162a62 62 0 0 1 0 124H60"/>
+        <path opacity=".66" d="M95 92h115a40 40 0 0 1 0 80H30"/>
+        <path d="M123 114h87a18 18 0 0 1 0 36H92"/>
+      </g>
+      <g fill="#a4e6d0"><circle cx="123" cy="114" r="4"/><circle cx="95" cy="92" r="4"/><circle cx="48" cy="70" r="4"/><circle cx="20" cy="48" r="4"/></g>
+      <path d="m100 143-8 7 8 7" stroke="#a4e6d0" stroke-width="2"/>
+    </svg>
+  </div>
+</header>
+<div class="layout wrap">
+<aside>
+<h2>报告目录</h2>
+
+<nav aria-label="研究章节"><a href="#summary"><span>01</span>从答对到没交卷</a><a href="#thought"><span>02</span>晨班题的两种重复</a><a href="#same"><span>03</span>连发查询和抄数</a><a href="#cross"><span>04</span>逐条复查 19 对</a><a href="#limit"><span>05</span>还差哪一步</a></nav><button type="button" id="print">
+<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V2h10v4M5 15H2V6h16v9h-3M5 11h10v7H5zM14 8.5h2"/></svg>
+打印 / 保存 PDF
+</button>
+</aside>
+
+<main>
+<section id="summary"><h2><span>01　</span>模型原来能答对，后来在哪一步卡住了？</h2>
+<p class="intro"><strong>在两组相同前文的对照里，重复已经开始以后，Step 170 比 SFT 更难停下来。</strong>一处是思考刚写完第二遍，另一处是同一条消息已经连发三组查询。跨轮重查的结果不同，SFT 也很容易跟着前文继续查。</p>
+<p>为了看这些行为和丢答案有没有关系，我把两轮记录按题号和随机种子重新配对。三题各做 32 次，去掉任一版工具未覆盖的 5 对，剩下 91 对。同一对从相同题目出发，各自往下做，中间看到的内容可以不同。</p>
+<p class="focus"><strong>26 对从 SFT 答对变成 Step 170 没答对。</strong>其中 25 对没有交出可解析的答案，只有 1 对交出了错误的值或状态。另有 62 对都答对，2 对变好，1 对都没答对。</p>
+<h3>26 对里，哪些出现了 SFT 没有的明显重复？</h3>
+<div class="tablewrap"><table><caption>按 Step 170 第一次达到重复判据的位置归类，每对只计一次。</caption><thead><tr><th scope="col">题目</th><th scope="col">SQL 回包前复读</th><th scope="col">回包后复读</th><th scope="col">同轮重发</th><th scope="col">跨轮重发</th><th scope="col">有新增重复</th><th scope="col">未再答对</th></tr></thead><tbody><tr><th scope="row">干线用时</th><td>3</td><td>4</td><td>1</td><td>1</td><td>9</td><td>13</td></tr><tr><th scope="row">晨班排名</th><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>3</td></tr><tr><th scope="row">三项 P15</th><td>4</td><td>1</td><td>2</td><td>2</td><td>9</td><td>10</td></tr><tr><th scope="row">合计</th><td>7</td><td>5</td><td>3</td><td>4</td><td>19</td><td>26</td></tr></tbody></table></div>
+<p><strong>19 对有新增重复，19 对全部没能交卷。</strong>17 对写满 2,048 个 token，2 对用完 13 轮。把这些前文分别再续两次，放宽到累计 8,192 个 token、32 轮，17 对两次都重复到新上限。1 对两次都答对，1 对一次重复、一次工具未覆盖。另有 3 对也出现新增重复，但仍然答对。</p>
+<p>这 91 对里，Step 170 总共多写了 37,100 个 token。上述 19 对多写了 24,501 个，占净增量的 <strong>66%</strong>。其中 12 对首先表现为思考复读，多写了 16,648 个。这里计算整条轨迹的长度差，包含正常推理，不能把 66% 当作复读文本占比或丢分归因比例。</p>
+<p class="note">跨版本只比较同一道题、同一个初始随机种子。这里的 19 对是本次复核筛出的记录，与最初列的 19 个研究问题是两套编号。“答对”按完成状态和业务值核验，允许可接受的字段别名。重做没有原验证评分。明显重复指一轮思考中同一段连续 12 个 token 出现至少五次，或同一完整命令参数去掉首尾空白后再次出现。命令写出不保证执行。SQL 报错也算收到回包。</p>
+<div class="ref"><a href="pi-v8-19q-joint-20261224.csv">下载 91 对复核表</a><a href="pi-v8-19q-b07-20261224.md">B07 · 判据与原始记录</a><a href="pi-v8-19q-q17-20261224.md">Q17 · 放宽预算</a><a href="pi-v8-19q-c00-20261224.md">C00 · 等长比较</a><a href="pi-v8-19q-entry-exit-20261224.html">查看四版对照图</a></div></section><section id="thought"><h2><span>02　</span>晨班排名，思考复读和查完再查发生在不同阶段</h2>
+<p><strong>先看还没查库的时候。</strong>模型已经读过文件，准备写查询。选出 37 段不同的真实前文，把题目、工具说明、第一轮、工具回包和第二轮已写的思考逐字固定，让四版接着写。每段各切两次，分别停在第二遍之前和刚写完第二遍的位置。</p>
+<div class="tablewrap"><table><caption>每格是 37 段中符合条件的次数。两个位置各自重新采样。</caption><thead><tr><th scope="col">接手后观察的动作</th><th scope="col">SFT</th><th scope="col">Step 130</th><th scope="col">Step 140</th><th scope="col">Step 170</th></tr></thead><tbody><tr><th scope="row">第二遍前，立即照写这 12 个 token</th><td>17</td><td>17</td><td>16</td><td>16</td></tr><tr><th scope="row">第二遍后，358 个 token 内结束思考</th><td>28</td><td>20</td><td>16</td><td>14</td></tr></tbody></table></div>
+<p>SFT 能停而 Step 170 没停的 14 对里，8 对继续重复原文，6 对换了一段话重复。反过来是 0 对。只拦截同一句话，会漏掉后面这 6 对。<strong>结束思考只表示能往下走，之后还要发出有效查询、交出答案。</strong></p>
+<p><strong>再看原验证里已经查到“签收 14”的时候。</strong>刚看到第一名，SFT 和 Step 170 分别只有 0/16 和 1/16 次再发原命令。把一次真实重查和回包也放进前文，数字变成 13/16 和 15/16。再放入第二次重查，两版都是 16/16 次重发，其中都已有 11/16 次连思考也相同。工具动作先重复，整条消息随后才更常被照抄。</p>
+<p>上轮还配了四组真实历史。每组都拿到完全相同的三条查询和结果（8、12、14），但之前的经历不同。Step 170 在原来失手的历史上有 18/48 次又查，在配对成功历史上为 0/48。只换首轮计划，16 次重查且没答对的记录里救回 5 次，另有 10 次来自同一条复杂历史 D，一次也没救回。</p>
+<p class="focus"><strong>D 为什么容易看错？</strong>它先查错时间，读规范，查对，再读规范，再查。接到这里，四版各有 0/12 次立即重发 SQL，但各有 9/12 次把之前读规范的消息连思考一起照写。上轮另一批 Step 170 继续往下跑，10/12 次先读文件再重查。只看下一条消息有没有重发 SQL 会漏掉这种循环。</p>
+<div class="ref"><a href="pi-v8-19q-c02-20261224.md">C02 · 逐字思考</a><a href="pi-v8-19q-c01-20261224.md">C01 · 跨轮重查</a><a href="pi-v8-19q-b03-20261224.md">B03 · 改计划和换顺序</a></div></section><section id="same"><h2><span>03　</span>连发九次查询和抄到第 492 项，是两种动作</h2>
+<h3>三项 P15　九次命令写完才收到第一批 SQL 结果</h3>
+<p>把揽收、分拣、派送记为 A、B、C。原消息写了三遍 ABC，中途没有机会看到查询为空。只给一遍，四版都没有立即重写完整一组（各 0/24）。给三遍后，四版立即结束消息的次数依次是 <strong>13、7、7、4</strong>（各 24 次）。此处下一 token 为结束标记的原始概率，SFT 为 49.99%，Step 170 为 32.08%。</p>
+<p>空结果另有原因。普通 COUNT 把多行合成一行，OFFSET 又跳过这行，所以只剩表头。收到空结果后，同样提醒零行，再提示先计数、后定位取值，Step 170 最终答对从 7/24 提到 20/24。停发和修好查询要分开看。</p>
+<h3>干线用时　模型在给排序后的明细编号，找第 490 项</h3>
+<p>979 个有效值的中位数在第 490 项。遮掉曾猜错的 995，仍有 5/12 次抄到第 492 项，与保留时相同。只要已写下前三项，两边都 12/12 次接着写第 4–6 项。即使相邻数值相同，编号也在变。逐字复读的判据捕捉不到全部抄数。</p>
+<p>换成等长的数据库排序取行提示，取准从 27/72 升到 72/72，业务答对从 15/72 升到 49/72。仍有 18 次报信息不足、均值填空。另一次对照同时给出 806.06 和 777，只澄清本题无须核验是否填全，直接答对从 3/24 升到 17/24。这条路径同时涉及取数方法和对题意的判断，只测了 Step 170。</p>
+<div class="ref"><a href="pi-v8-19q-c03-20261224.md">C03 · 停止概率</a><a href="pi-v8-19q-b05-20261224.md">B05 · 查空后修复</a><a href="pi-v8-19q-b04-20261224.md">B04 · 干线抄数</a><a href="pi-v8-19q-q09-20261224.md">Q09 · 填全判断</a></div></section><section id="cross"><h2><span>04　</span>最值得接着看的四条，第一次查询还没有返回</h2>
+<p>19 对里有 14 对在 SFT、Step 130 和 Step 140 都能答对，且三版都没有明显重复。另一个容易忽略的因素是，模型写得越长，就越有机会碰到重复判据。19 对里有 8 对到达判据时，已超过对应 SFT 的整条长度，包括全部 5 对回包后思考复读。</p>
+<p><strong>优先查哪几条？</strong>从 SQL 回包前就明显复读的 7 对出发，保留此前三版都答对且没有明显重复的 6 对，再要求不晚于对应 SFT 总长度，剩 5 对。排除一次延长试验工具未覆盖的 1 对，最后 4 对延长两次都重复到新上限，且均在四版共同可观察的长度内达到判据。</p>
+<div class="mini"><label for="pick">查看记录　<select id="pick"><option value="priority">优先复查的四对</option><option value="all">全部十九对</option><option value="thought_pre">SQL 回包前思考复读</option><option value="thought_post">SQL 回包后思考复读</option><option value="within">同一消息重发</option><option value="across">跨轮重发</option></select></label><span class="note" aria-live="polite" id="shown"></span></div>
+<div class="tablewrap"><table><caption>累计生成 token 位置 · 绿色为优先复查项</caption><thead><tr><th scope="col">题号 / 序号</th><th scope="col">首次信号</th><th scope="col">轮次</th><th scope="col">思考第二遍</th><th scope="col">达标位置</th><th scope="col">SFT 总长</th><th scope="col">两次延长</th></tr></thead><tbody><tr data-cat="thought_pre" class="other"><th scope="row">0854 / 1</th><td>回包前</td><td>1</td><td>99</td><td>161</td><td>448</td><td>两次重复</td></tr>
+<tr data-cat="thought_pre" class="priority"><th scope="row">0854 / 20</th><td>回包前</td><td>1</td><td>222</td><td>363</td><td>449</td><td>两次重复</td></tr>
+<tr data-cat="thought_pre" class="priority"><th scope="row">0854 / 26</th><td>回包前</td><td>1</td><td>191</td><td>364</td><td>544</td><td>两次重复</td></tr>
+<tr data-cat="thought_pre" class="other"><th scope="row">0862 / 0</th><td>回包前</td><td>1</td><td>199</td><td>610</td><td>813</td><td>未知、重复</td></tr>
+<tr data-cat="thought_pre" class="other"><th scope="row">0862 / 11</th><td>回包前</td><td>2</td><td>308</td><td>1186</td><td>603</td><td>两次答对</td></tr>
+<tr data-cat="thought_pre" class="priority"><th scope="row">0862 / 12</th><td>回包前</td><td>2</td><td>344</td><td>422</td><td>896</td><td>两次重复</td></tr>
+<tr data-cat="thought_pre" class="priority"><th scope="row">0862 / 20</th><td>回包前</td><td>1</td><td>227</td><td>692</td><td>1221</td><td>两次重复</td></tr>
+<tr data-cat="thought_post" class="other"><th scope="row">0854 / 13</th><td>回包后</td><td>3</td><td>113</td><td>1340</td><td>605</td><td>两次重复</td></tr>
+<tr data-cat="thought_post" class="other"><th scope="row">0854 / 22</th><td>回包后</td><td>3</td><td>897</td><td>1246</td><td>533</td><td>两次重复</td></tr>
+<tr data-cat="thought_post" class="other"><th scope="row">0854 / 23</th><td>回包后</td><td>4</td><td>733</td><td>1647</td><td>635</td><td>两次重复</td></tr>
+<tr data-cat="thought_post" class="other"><th scope="row">0854 / 24</th><td>回包后</td><td>4</td><td>778</td><td>1036</td><td>519</td><td>两次重复</td></tr>
+<tr data-cat="thought_post" class="other"><th scope="row">0862 / 18</th><td>回包后</td><td>3</td><td>1366</td><td>1880</td><td>662</td><td>两次重复</td></tr>
+<tr data-cat="within" class="other"><th scope="row">0854 / 29</th><td>同轮</td><td>2</td><td>—</td><td>477</td><td>522</td><td>两次重复</td></tr>
+<tr data-cat="within" class="other"><th scope="row">0862 / 3</th><td>同轮</td><td>1</td><td>—</td><td>471</td><td>1496</td><td>两次重复</td></tr>
+<tr data-cat="within" class="other"><th scope="row">0862 / 15</th><td>同轮</td><td>1</td><td>—</td><td>250</td><td>655</td><td>两次重复</td></tr>
+<tr data-cat="across" class="other"><th scope="row">0854 / 19</th><td>跨轮</td><td>8</td><td>—</td><td>883</td><td>543</td><td>两次重复</td></tr>
+<tr data-cat="across" class="other"><th scope="row">0990 / 25</th><td>跨轮</td><td>3</td><td>—</td><td>334</td><td>539</td><td>两次重复</td></tr>
+<tr data-cat="across" class="other"><th scope="row">0862 / 9</th><td>跨轮</td><td>4</td><td>—</td><td>613</td><td>502</td><td>两次重复</td></tr>
+<tr data-cat="across" class="other"><th scope="row">0862 / 22</th><td>跨轮</td><td>5</td><td>—</td><td>1016</td><td>1197</td><td>两次重复</td></tr>
+</tbody></table></div>
+<p class="note">序号是每题 32 个种子的编号，从 0 开始。回包前后都指 SQL。“思考第二遍”是最早任意 12 个 token 非重叠重现的位置，可能与后来达到五遍的片段不同。工具类仅标第一次重发。打印只保留绿行。</p>
+<p>例如干线用时第 20 号。SFT 共写 449 个 token 就答对。Step 170 第一轮写到第 222 个 token 时已有片段出现两遍，之后 256 个 token 内同一片段又出现了。到第 363 个 token，已有片段出现五遍。这时还没收到 SQL 结果。<strong>对这条记录，“数据库给了空结果，所以模型再试一次”在时间顺序上就说不通。</strong></p>
+<div class="ref"><a href="pi-v8-19q-joint-20261224.csv">91 对 · 下载 CSV</a><a href="pi-v8-19q-c00-20261224/onsets.csv">四版位置表</a><a href="pi-v8-19q-b07-20261224/runs.csv">预算和交付记录</a></div></section><section id="limit"><h2><span>05　</span>还差哪一步，才能解释这批失败？</h2>
+<p>三题各 32 次，按四版中每组最短的生成长度对齐。SFT 和 Step 170 写出任一片段第二遍的次数为 22/96 和 27/96，差值区间包含零。达到明显重复的次数为 1/96 和 10/96。可见严重重复增加，但单靠这些计数还分不清第一次为何重写、之后为何停不住。</p>
+<p><strong>证据最强的地方和实际丢掉答案的地方错开了。</strong>逐字固定思考的实验用的是晨班题，12 对伴随思考复读而没交卷的记录却全在干线和三项 P15。后者两次同轮重发出现在第一轮，九条 SQL 的对照来自原验证第二轮。不能把固定前文测到的退出率直接套给这 19 对。</p>
+<p>下一步可以把上面四条 Step 170 当时真正看到的内容取出来，在同一句第二次出现前、刚写完第二次后分别停住。让四版用同一组随机种子分别从这两个位置续写，并用对应成功历史对照。分别记录再写原句、换句继续重复、结束思考、取得有效结果和交对答案。这样才能检验“更难停”是否也出现在这些具体失败里。</p>
+<p><strong>提示词冲突能解释吗？</strong>把模型自己在首轮写的四个“核对”换成“确认”，Step 170 在发出 SQL 前触顶的次数从 19/48 降到 1/48。但在这批从头生成的 128 条晨班记录中，没有一条复现这个开头。能确认的是特定措辞影响后续行为，现有证据无法证明系统指令互相冲突。</p>
+<p class="note">本次只关联存档。题目与前文均经过筛选，无法据此推算整套验证的掉分比例。训练记录中既有同轮重发仍获正优势的样本，也有跨轮重发获负优势的样本。目前无法锁定具体更新、奖励项或单一指令冲突。</p>
+<div class="ref"><a href="pi-v8-19q-b01-20261224.md">B01 · 自然开头</a><a href="pi-v8-19q-b02-20261224.md">B02 · 换词</a><a href="pi-v8-19q-b08-20261224.md">B08 · 训练样本</a><a href="pi-v8-19q-round2-20261224.md">上一轮问题单</a><a href="pi-v8-19q-review-20261224.html">最初的 19 问</a></div></section></main></div><footer><div class="wrap"><span>Qwen3.6-27B　·　PI v8　·　复用五号机存档 · 未新增推理或训练</span><a href="#top">回到顶部 ↑</a></div></footer><script>
+(()=>{
+const pick=document.getElementById("pick");
+const bodyRows=[...document.querySelectorAll('#cross tr[data-cat]')];
+function choose(){
+ let n=0;
+ for(const tr of bodyRows){
+  const show=pick.value==='all'||pick.value===tr.dataset.cat||(pick.value==='priority'&&tr.classList.contains('priority'));
+  tr.hidden=!show;
+  if(show)n++;
+ }
+ document.getElementById('shown').textContent='当前显示 '+n+' / 19 对';
+}
+pick.addEventListener("change",choose);
+choose();
+const anchors=[...document.querySelectorAll('nav a')];
+function mark(){
+ const current=anchors.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<145).pop()||anchors[0];
+ for(const a of anchors){if(a===current)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}
+}
+document.getElementById('print').addEventListener('click',()=>window.print());
+addEventListener('scroll',mark,{passive:true});addEventListener('resize',mark);mark()
+})()
+</script>
+</body></html>
