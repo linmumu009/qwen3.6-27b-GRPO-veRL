@@ -1,0 +1,5 @@
+model,n,business,avg_only,p50_only,neither,status,insufficient,null_mean,avg_seen,null_seen,detail,detail_ok,detail_offset,detail_nooffset_ok,no_final,dup_failed,other_failed
+sft,32,31,1,0,0,0,0,0,32,0,8,7,7,0,0,0,1
+v130,32,26,4,0,1,0,1,0,30,0,9,6,5,1,1,0,6
+v140,32,18,5,1,0,0,1,1,26,1,7,4,4,0,8,4,10
+v170,32,19,1,0,0,0,0,0,25,0,9,6,7,0,12,9,4
