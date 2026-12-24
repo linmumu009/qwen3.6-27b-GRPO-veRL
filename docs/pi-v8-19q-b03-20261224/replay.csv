@@ -1,0 +1,13 @@
+case,condition,shared,equal,firstMatch,nextRead,sqlAsArchived,anySQL,direct,biz,strict,cap,unknown
+A,base,260,1,1,0,1,1,0,0,0,1,0
+A,plan,260,1,1,0,1,1,0,0,0,1,0
+B,base,470,1,1,0,1,1,0,0,0,1,0
+B,plan,1,0,0,0,0,0,0,0,0,1,0
+C,base,0,0,0,0,0,0,1,1,1,0,0
+C,plan,24,0,0,0,0,0,1,1,1,0,0
+D,base,74,1,0,1,1,1,0,0,0,1,0
+D,plan,74,1,0,1,1,1,0,0,0,1,0
+Ma,base,39,0,0,0,0,0,1,1,0,0,0
+Mb,base,0,0,0,0,0,0,1,1,1,0,0
+Mc,base,26,0,0,0,0,0,1,1,1,0,0
+Md,base,25,0,0,0,0,0,1,1,1,0,0

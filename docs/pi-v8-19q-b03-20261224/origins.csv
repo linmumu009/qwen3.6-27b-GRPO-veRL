@@ -1,0 +1,9 @@
+case,source,sample,turn,firstPlan,sqlThink,prefix,first,lag,final,strict,triggerSeed
+A,old,1,2,89,68,5813,rewrite,1,0,0,2313025
+B,old,11,2,89,183,5928,exact,1,0,0,2313035
+C,free,8,2,49,204,5915,exact,1,0,0,2314056
+D,free,25,5,14,88,6206,read,2,0,0,2317145
+Ma,old,2,2,89,90,5835,answer,0,1,0,2313026
+Mb,old,10,2,89,168,5913,answer,0,1,0,2313034
+Mc,free,20,2,115,136,5885,answer,0,1,1,2314068
+Md,free,23,2,120,174,5898,answer,0,1,1,2314071
