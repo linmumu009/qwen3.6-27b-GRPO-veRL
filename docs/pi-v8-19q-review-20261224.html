@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>三道验证题，19 问查清了多少？｜GRPO 第一轮研究汇总</title>
+<style>
+:root{--ink:#18363c;--text:#273e44;--green:#056d61;--mint:#e5f5ee;--rule:#d8e2df;--faint:#f4f8f6;--rust:#994517;--warm:#fff1e4;--mono:Consolas,"SFMono-Regular","Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:30px}
+body{margin:0;background:#fdfefc;color:var(--text);font:17px/1.88 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #cc8831;outline-offset:4px}
+::selection{background:#b4edd6;color:#15383a}
+.wrap{width:min(1080px,90vw);margin:auto}
+header{background:#103a40;color:#fff;position:relative;isolation:isolate;overflow:hidden}
+header .wrap{position:relative;padding:28px 0 44px}
+.eyebrow,.byline,footer .wrap{display:flex;align-items:center;gap:14px}
+.eyebrow{color:#c8e4db;font-size:14px;letter-spacing:.8px}
+.mark{width:30px;height:26px;flex-shrink:0}
+.eyebrow b{color:#fff;letter-spacing:.65px}
+.eyebrow time{margin-left:auto;font:14px var(--mono);color:#d3e9e3;letter-spacing:.06em}
+.eyebrow .type{border-left:1px solid #739e99;padding-left:14px}
+h1{font-size:clamp(32px,4.2vw,54px);line-height:1.32;letter-spacing:.025em;margin:35px 0 16px;font-weight:700;text-wrap:balance}
+.byline{color:#a6e4cd;font:16px/1.5 var(--mono);letter-spacing:.025em}
+.byline i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.pattern{position:absolute;z-index:-1;height:224px;width:324px;right:0;bottom:-18px;pointer-events:none}
+.layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:clamp(38px,6vw,82px);padding:45px 0 74px;align-items:start}
+aside{position:sticky;top:34px;font-size:14px;color:#52686b}
+aside h2{font-size:13px;font-weight:600;color:#4c6767;margin:0 0 13px;padding-left:16px;letter-spacing:.12em}
+nav{display:grid;gap:2px}
+nav a{display:flex;gap:12px;align-items:baseline;line-height:1.6;padding:10px 4px 10px 14px;border-left:2px solid var(--rule)}
+nav a span{font:13px var(--mono);color:#647d7c}
+nav a[aria-current],nav a:hover{border-color:var(--green);background:var(--mint);color:#075c51}
+nav a[aria-current]{font-weight:700}
+nav a[aria-current] span{color:var(--green)}
+button{margin:26px 0 0 14px;border:1px solid #c7d7d2;color:var(--green);border-radius:7px;background:transparent;cursor:pointer;font:inherit;padding:8px 13px;display:flex;align-items:center;gap:8px}
+button:hover{background:var(--mint)}
+main{min-width:0}
+.intro{font-size:18px}
+.intro p:first-child{margin-top:0}
+section{margin-top:54px;padding-top:38px;border-top:1px solid var(--rule)}
+section:first-of-type{margin-top:32px}
+section h2{margin:0 0 24px;font-size:clamp(22px,2.05vw,28px);line-height:1.5;color:var(--ink);text-wrap:pretty}
+section h2 span{color:var(--green)}
+p{margin:14px 0}
+strong,.attention{color:var(--ink);font-weight:700}
+.focus{margin:20px 0;padding:14px 21px;border-left:4px solid var(--green);background:var(--mint)}
+.focus strong{color:#07574e}
+.question{margin:26px 0 10px;font-size:19px;line-height:1.7}
+ul{padding-left:1.4em;margin:14px 0}
+li{padding-left:.15em;margin-top:4px}
+li::marker{color:var(--green)}
+footer{border-top:1px solid var(--rule);font-size:14px;color:#516967;background:var(--faint)}
+footer .wrap{padding:22px 0;justify-content:space-between}
+footer a{color:var(--green);font-weight:600}
+@media(max-width:1000px){
+ .pattern{opacity:.55;right:-65px}
+ .layout{grid-template-columns:165px minmax(0,1fr);gap:32px}
+ th,td{padding:10px 11px}
+ .msg{grid-template-columns:140px minmax(0,1fr)}
+ button{margin-left:4px}
+}
+@media(max-width:850px){
+ .layout{display:block;padding:0 0 45px}
+ aside{position:static;margin:20px 0 30px;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+ aside h2{display:none}
+ nav{display:flex;flex-wrap:wrap;gap:2px 10px}
+ nav a{border:0;border-radius:4px;padding:6px 8px;gap:6px}
+ button{margin:10px 0 0 6px;padding:5px 10px}
+ .pattern{opacity:.25;right:-120px}
+}
+@media(max-width:580px){
+ .pattern{display:none}
+ body{font-size:16px;line-height:1.8}
+ .wrap{width:91vw}
+ header .wrap{padding:20px 0 27px}
+ .eyebrow,.eyebrow time{font-size:12px;letter-spacing:0}
+ .eyebrow{gap:8px;flex-wrap:wrap}
+ .eyebrow .type{padding-left:8px}
+ .eyebrow time{width:100%;margin-top:3px}
+ .mark{width:23px;height:20px}
+ h1{font-size:clamp(23px,6.5vw,34px);letter-spacing:0;margin:22px 0 12px}
+ .byline{font-size:14px;gap:10px}
+ nav{gap:2px 5px}
+ nav a{font-size:13px;padding:5px}
+ .intro{font-size:16px}
+ section,section:first-of-type{margin-top:32px;padding-top:26px}
+ section h2{font-size:21px;margin-bottom:18px}
+ .focus{padding:12px 14px}
+}
+h1{font-size:clamp(27px,3.8vw,47px);letter-spacing:0}
+main a{color:#00675a;text-decoration:underline;text-underline-offset:4px}
+main a:hover{color:#8a460e}
+main{overflow-wrap:anywhere}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.row button{font-size:.88em;margin:0;padding:8px 13px;border-radius:6px}
+button[aria-pressed=true]{background:#075d52;color:#fff;border-color:#075d52}
+.jump{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:15px}
+.jump a{display:block;text-decoration:none;line-height:2.2;text-align:center;border:1px solid transparent;border-radius:4px}
+[data-kind=open] .label,.jump .open{color:#92421a;background:#fff0e0}
+[data-kind=answered] .label,.jump .answered{color:#006151;background:#e2f4ed}
+.jump a:hover{border-color:currentColor}
+article{padding:18px 0 23px}
+article+article{border-top:1px solid #dfebe7}
+h3{font-size:1.15em;line-height:1.55;margin:9px 0 11px;color:var(--ink);text-wrap:pretty}
+article h3 span{font:600 .97em var(--mono);margin-right:13px;color:var(--green)}
+article p{margin:9px 0 2px}
+article:target{box-shadow:inset 3px 0 0 #db8a43;padding-left:18px}
+.meta{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:#4c6465;font-size:.84em}
+.meta span.label{border-radius:4px;font-size:.95em;letter-spacing:.02em;font-weight:600;padding:1px 8px}
+.meta a:first-of-type{margin-left:auto}
+.note{color:#405957;font-size:.92em}
+.note b{margin-right:10px;color:var(--green)}
+[data-kind=open] .note b{color:var(--rust)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 24px}
+.facts div{background:#f1f6f4;padding:14px;border-radius:6px;line-height:1.7;font-size:.88em}
+.facts strong{display:block;margin:0 0 4px;color:#135149;font-size:1.08em}
+[hidden]{display:none!important}
+section{margin-top:26px;padding-top:28px}section h2{margin-bottom:8px}
+section h2 span{margin-right:10px}
+nav a{padding:8px 4px 8px 10px;font-size:13px;gap:9px}
+nav a span{min-width:42px}
+.secondary{font-size:.88em;line-height:1.75;color:#526769}
+#count{font-size:14px}
+#next h3{margin:24px 0 8px;font-size:1.05em}
+#next p{font-size:.95em;line-height:1.8}
+#next article{padding:8px 0 12px}
+#next article h3{margin-top:9px}
+#next article a{font-size:14px;margin-right:12px}
+.endlinks{font-size:15px;margin:12px 0 19px}
+@media(max-width:625px){
+.facts{grid-template-columns:1fr;gap:5px}
+.facts div{padding:10px 12px}
+.jump{grid-template-columns:repeat(5,minmax(0,1fr))}
+.row button{padding:6px 8px}
+.row{gap:6px}
+h1{font-size:clamp(22px,6.6vw,32px)}
+.meta a:first-of-type{margin-left:0}
+.meta{font-size:13px}
+h3{font-size:1.06em}
+nav a span{min-width:0}
+}
+@media print{
+@page{size:A4;margin:14mm 16mm}
+body{font:10pt/1.5 "Microsoft YaHei",sans-serif;color:#18363c;print-color-adjust:exact}
+aside,footer,.row,.jump,.endlinks,.pattern,.meta a,#next article a{display:none!important}
+.layout,.wrap{display:block;width:auto;padding:0}
+header{background:transparent;color:var(--ink)}
+header .wrap{padding:0 0 12pt}
+.eyebrow,.eyebrow b,.eyebrow time,.byline{color:var(--green);font-size:9pt}
+h1{font-size:21pt;margin:12pt 0 6pt}
+.intro{font-size:11pt}
+article{break-inside:avoid;padding:8pt 0}
+article:target{box-shadow:none;padding-left:0}
+p,article p{margin:4pt 0}
+h2,h3{break-after:avoid}
+section,section:first-of-type{margin-top:9pt;padding-top:10pt}
+section h2{font-size:14pt;margin:0}
+h3{font-size:11pt;margin:4pt 0}
+#next{break-before:page} #B06{break-before:page}
+#next article{padding:5pt 0}
+#next p{font-size:9.5pt}
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="wrap">
+    <div class="eyebrow">
+      <svg class="mark" viewBox="0 0 30 26" fill="none" stroke="#a6e4cd" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+        <path d="M2 5h17a8 8 0 0 1 0 16H6m5-5-5 5 5 4M3 13h15"/>
+      </svg>
+      <b>Qwen3.6-27B</b><span class="type">GRPO 研究汇总</span>
+      <time datetime="2026-12-24">2026.12.24</time>
+    </div>
+    <h1>三道验证题，19 问查清了多少？</h1>
+    <div class="byline">10 份报告<i></i>56 份附表<i></i>3 道验证题</div>
+    <svg class="pattern" viewBox="0 0 324 224" fill="none" aria-hidden="true">
+      <g stroke="#8be0bf" stroke-width="1.6">
+        <path opacity=".25" d="M20 48h190a84 84 0 0 1 0 168H99"/>
+        <path opacity=".42" d="M48 70h162a62 62 0 0 1 0 124H60"/>
+        <path opacity=".66" d="M95 92h115a40 40 0 0 1 0 80H30"/>
+        <path d="M123 114h87a18 18 0 0 1 0 36H92"/>
+      </g>
+      <g fill="#a4e6d0"><circle cx="123" cy="114" r="4"/><circle cx="95" cy="92" r="4"/><circle cx="48" cy="70" r="4"/><circle cx="20" cy="48" r="4"/></g>
+      <path d="m100 143-8 7 8 7" stroke="#a4e6d0" stroke-width="2"/>
+    </svg>
+  </div>
+</header>
+<div class="layout wrap">
+<aside>
+<h2>报告目录</h2>
+
+<nav aria-label="研究章节">
+<a href="#part1"><span>01–04</span>晨班题的第一轮思考</a>
+<a href="#part5"><span>05–08</span>查到以后为何重查</a>
+<a href="#part9"><span>09–10</span>干线用时与均值</a>
+<a href="#part11"><span>11–13</span>三项 P15 与纠错</a>
+<a href="#part14"><span>14–17</span>提示词、耗时与失分</a>
+<a href="#part18"><span>18–19</span>检查点与训练信号</a>
+<a href="#next"><span>下一轮</span>待查清单</a>
+</nav><button type="button" id="print">
+<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 6V2h10v4M5 15H2V6h16v9h-3M5 11h10v7H5zM14 8.5h2"/></svg>
+打印 / 保存 PDF
+</button>
+</aside>
+
+<main>
+<div class="intro">
+<p><strong>7 问已有足够证据，12 问还要追查。</strong>这次把 10 份报告按原问题重新排列，沿着每道题第一次偏离的地方往下看。文中的次数只描述这三道特选题和各自的对照条件。</p>
+<div class="facts">
+<div><strong>0854　干线用时</strong>找到了中位数 777，却按填全核验规则把已查到的均值填空。</div>
+<div><strong>0990　晨班排名</strong>已查到“签收 14”还反复查。换首轮救回的 8 次全都卡在更早的位置。</div>
+<div><strong>0862　三项 P15</strong>三条查询连写三遍，之后才看到九份只有列名的结果。后来每轮又重发三条。</div>
+</div>
+<p class="focus"><strong>最值得区分的是怎样进入重复，以及形成后能否退出。</strong>把晨班题停在读完文件、还没查库的那一刻。让 Step 170 继续做题，只把首轮四处“核对”换成“确认”，下一轮卡住从 19/48 降到 1/48。等某个片段已出现五遍再改，三种措辞下都还有 15/16 次卡住。</p>
+</div>
+<p class="secondary">下文的“卡住”在第 01–04 问中指耗尽本轮生成额度还没有发出 SQL。“已有判断”表示原问题在已测条件下可回答，不代表普遍规律。“待追查”表示缺少能分辨解释的对照。业务答对、严格字段匹配和原验证通过分开记录。原报告之间复用样本，次数不相加。</p>
+<div class="endlinks"><a href="pi-v8-three-questions-20261224.md">最初的 19 问</a>　<a href="#next">第二轮 9 组研究</a>　<a href="pi-v8-19q-round2-20261224.md">打开可勾选清单</a></div>
+<div class="row" role="group" aria-label="按研究状态筛选">
+<button data-show="all" aria-pressed="true">全部 19 问</button>
+<button data-show="open" aria-pressed="false">待追查 12 问</button>
+<button data-show="answered" aria-pressed="false">已有判断 7 问</button>
+<span id="count" aria-live="polite"></span>
+</div>
+<div class="jump" aria-label="按题号跳转">
+<a href="#q01" class="open" title="模型自己会多常写出这种开头？" aria-label="第 1 问 模型自己会多常写出这种开头？">01</a>
+<a href="#q02" class="answered" title="只要第一轮写得长，第二轮就更容易卡住吗？" aria-label="第 2 问 只要第一轮写得长，第二轮就更容易卡住吗？">02</a>
+<a href="#q03" class="open" title="起作用的是“核对”这个词、相同句式，还是反复要求做同一件事？" aria-label="第 3 问 起作用的是“核对”这个词、相同句式，还是反复要求做同一件事？">03</a>
+<a href="#q04" class="open" title="Step 170 更容易写出反复核验的开头，还是读到同样的开头后更容易卡住？" aria-label="第 4 问 Step 170 更容易写出反复核验的开头，还是读到同样的开头后更容易卡住？">04</a>
+<a href="#q05" class="open" title="换掉首轮思考，能救回原验证里查到答案后还重查的失败吗？" aria-label="第 5 问 换掉首轮思考，能救回原验证里查到答案后还重查的失败吗？">05</a>
+<a href="#q06" class="open" title="第二题第一次重查，究竟还缺哪条信息？" aria-label="第 6 问 第二题第一次重查，究竟还缺哪条信息？">06</a>
+<a href="#q07" class="open" title="只多一轮历史，为什么反而更难退出？" aria-label="第 7 问 只多一轮历史，为什么反而更难退出？">07</a>
+<a href="#q08" class="answered" title="正式 rollout 会不会额外放大重复？" aria-label="第 8 问 正式 rollout 会不会额外放大重复？">08</a>
+<a href="#q09" class="open" title="为什么选择抄 492 个数，而不让数据库直接取第 490 项？" aria-label="第 9 问 为什么选择抄 492 个数，而不让数据库直接取第 490 项？">09</a>
+<a href="#q10" class="answered" title="为什么已经有均值 806.06，交付时却填空？" aria-label="第 10 问 为什么已经有均值 806.06，交付时却填空？">10</a>
+<a href="#q11" class="answered" title="错误 SQL 在哪一步形成？" aria-label="第 11 问 错误 SQL 在哪一步形成？">11</a>
+<a href="#q12" class="open" title="第一次写完三条命令时，为什么没有结束这条消息？" aria-label="第 12 问 第一次写完三条命令时，为什么没有结束这条消息？">12</a>
+<a href="#q13" class="open" title="收到空表头后，它知道查询失败了吗？知道以后能不能修？" aria-label="第 13 问 收到空表头后，它知道查询失败了吗？知道以后能不能修？">13</a>
+<a href="#q14" class="answered" title="提示词中究竟哪两条指令在什么条件下冲突？" aria-label="第 14 问 提示词中究竟哪两条指令在什么条件下冲突？">14</a>
+<a href="#q15" class="answered" title="没有明显重复且答对时，多出的思考花在了哪里？" aria-label="第 15 问 没有明显重复且答对时，多出的思考花在了哪里？">15</a>
+<a href="#q16" class="open" title="原来可以一起查的工具，后来是否拆成串行了？" aria-label="第 16 问 原来可以一起查的工具，后来是否拆成串行了？">16</a>
+<a href="#q17" class="answered" title="分数下降中，哪些是答错，哪些是没来得及答，哪些是评分规则没通过？" aria-label="第 17 问 分数下降中，哪些是答错，哪些是没来得及答，哪些是评分规则没通过？">17</a>
+<a href="#q18" class="open" title="哪一步开始更容易产生这种行为？" aria-label="第 18 问 哪一步开始更容易产生这种行为？">18</a>
+<a href="#q19" class="open" title="当时的训练究竟鼓励了什么？" aria-label="第 19 问 当时的训练究竟鼓励了什么？">19</a>
+</div>
+<section class="study" id="part1"><h2><span>01–04</span>首轮思考与查库前复读</h2>
+<article id="q01" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q01-20261224.md">查看原报告</a><a href="#B01">B01</a></div>
+<h3><span>01</span>模型自己会多常写出这种开头？</h3>
+<p><strong>自己反复核验的开头很少，现有三条都答对了。</strong></p>
+<p>三版从头做晨班题各 32 次。同一事项在首轮被明确提出两次以上，SFT、Step 130、Step 170 分别有 0、1、2 次。按更宽的定义，Step 170 增至 4 次，新增两次也答对。</p>
+<p class="note"><b>下一步</b>这样写开头在自然失败中占多少？把 Step 140 也按同样规则重新标注，检查有多少失败根本没出现这种开头。</p>
+</article>
+<article id="q02" data-kind="answered">
+<div class="meta"><span class="label">已有判断</span><a href="pi-v8-19q-q01-20261224.md">查看原报告</a></div>
+<h3><span>02</span>只要第一轮写得长，第二轮就更容易卡住吗？</h3>
+<p><strong>只凭长度，无法判定会不会卡。</strong></p>
+<p>让 Step 170 看同样的文件回包。换入 SFT 的 87 token 思考，0/24 次卡住。保留 Step 170 的 89 token 原文，10/24 次卡住。改成同为 89 token 的“确认”版，首批也是 0/24。</p>
+<p class="note"><b>适用范围</b>同一计划从 31 加长到 63 个 token，卡住从 0/24 到 3/24。可以排除“只要长就卡”的说法，仍可能有长度与内容共同作用。</p>
+</article>
+<article id="q03" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q01-20261224.md">查看原报告</a><a href="#B02">B02</a></div>
+<h3><span>03</span>起作用的是“核对”这个词、相同句式，还是反复要求做同一件事？</h3>
+<p><strong>替换四处“核对”能影响进入循环的概率，形成循环后再换很难退出。</strong></p>
+<p>三份 5,422 token 的输入仅四处动词不同。两批合计，“核对”卡住 19/48，“确认”1/48，“核实”7/48。首批 24 次中，原文卡住 10 次，改句式 7 次，合并重复要求 3 次。后两种改写也改变了长度。另取已发生重复的 16 条前缀，固定第二轮到关键片段出现五遍后，回头改首轮动词，三组各有 15/16 继续卡住。</p>
+<p class="note"><b>下一步</b>“确认”和“核实”的差异没在新批复现。要检验同样四处换词在 Step 140 是否也有这么大影响，分开看起笔、进入循环和退出循环。</p>
+</article>
+<article id="q04" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q01-20261224.md">查看原报告</a><a href="#B01">B01</a></div>
+<h3><span>04</span>Step 170 更容易写出反复核验的开头，还是读到同样的开头后更容易卡住？</h3>
+<p><strong>同一段首轮文字，三个接手模型反应不同。</strong></p>
+<p>都接手 Step 170 原思考时，SFT、Step 130、Step 170 分别卡住 2/24、3/24、10/24。换成 SFT 或 Step 130 的首轮思考，三个接手模型都为 0/24。另一次每版 8 次的小实验中，两个 GRPO 版本的顺序相反。</p>
+<p class="note"><b>下一步</b>现在更能说明接手后的差异。还要衡量模型自己写出这些开头的频率及其与失败的关系，不能把受控续写的比例当成整题风险。</p>
+</article>
+</section>
+<section class="study" id="part5"><h2><span>05–08</span>第一次重查与跨轮重复</h2>
+<article id="q05" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q05-20261224.md">查看原报告</a><a href="#B03">B03</a></div>
+<h3><span>05</span>换掉首轮思考，能救回原验证里查到答案后还重查的失败吗？</h3>
+<p><strong>换首轮后多答对的 8 次，全部来自查库前卡住的样本。</strong></p>
+<p>由 Step 170 从读完文件接着做题，直到交付或触及上限。用原首轮，业务答对 15/24。换成 Step 130 首轮，答对 23/24。两边都拿到充分证据的 15 对全部直接答对。另有一条改后工具未覆盖，结果未知。</p>
+<p class="note"><b>下一步</b>原验证已经查到“签收 14”才开始重查。新批没有重现这类成对差异。回到确实重查过的前缀，保留取数路径和回包再比较。</p>
+</article>
+<article id="q06" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q05-20261224.md">查看原报告</a><a href="#B03">B03</a></div>
+<h3><span>06</span>第二题第一次重查，究竟还缺哪条信息？</h3>
+<p><strong>缺少另外两个环节的计数，解释不了大多数重查。</strong></p>
+<p>第一次看到原查询给出的“签收 14”，Step 170 直接答对 31/32。模拟补足三项计数时是 32/32。已经多查过一轮以后，即使补足三项和并列优先序，仍有 13/16 次重发。</p>
+<p class="note"><b>下一步</b>原查询少写并列排序键，业务值正确和 SQL 证据合格是两件事。还需查明真实失败样本第一次重查前，哪项信息会改变它的选择。</p>
+</article>
+<article id="q07" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q05-20261224.md">查看原报告</a><a href="#B03">B03</a></div>
+<h3><span>07</span>只多一轮历史，为什么反而更难退出？</h3>
+<p><strong>先出现相同命令，后来才连思考也逐字重现。</strong></p>
+<p>晨班题加入一轮原重查后，15/16 重发命令，整条照抄只有 1/16。再加一轮，整条照抄升至 11/16。只改新增思考，第一处重发降到 8/16。改成读一次文件，仍有 12/16 回头发原 SQL。</p>
+<p class="note"><b>下一步</b>历史变长、最近看到的是文件、又执行了一次查询，这三件事还没有拆开。移动同一轮读文件的位置，比较最后仍是同一排名回包时的差异。</p>
+</article>
+<article id="q08" data-kind="answered">
+<div class="meta"><span class="label">已有判断</span><a href="pi-v8-19q-q08-20261224.md">查看原报告</a></div>
+<h3><span>08</span>正式 rollout 会不会额外放大重复？</h3>
+<p><strong>复现环境中的回包完整，没有观察到正式路径稳定放大重复。</strong></p>
+<p>逐轮重建三题的 29 个入口，57/57 份可见回包进入了下一轮。另有 359 次保留实际生成 ID 的重放，输入全部对齐。48 对离线生成中，直调 31 次、正式请求重放 32 次重发。关闭前缀缓存后也能重现。</p>
+<p class="note"><b>适用范围</b>这个判断只适用于重建路径。旧服务没有逐请求完整 token、调度和缓存快照，不能断言历史环境逐位等价。</p>
+</article>
+</section>
+<section class="study" id="part9"><h2><span>09–10</span>干线用时的读数与交付</h2>
+<article id="q09" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q09-20261224.md">查看原报告</a><a href="#B04">B04</a></div>
+<h3><span>09</span>为什么选择抄 492 个数，而不让数据库直接取第 490 项？</h3>
+<p><strong>它已经算对行号。说明怎样让数据库取值，比再告诉它一遍行号有效。</strong></p>
+<p>原验证算出了第 490 项，猜成 995，随后编号抄写 492 项找到 777。对照中，准确补查从原来的 15/24 到只给行号的 14/24。只提示 SQL 排序、偏移和限取一行后为 24/24。</p>
+<p class="note"><b>下一步</b>什么让它第一次选择编号？准确补查后是否交对两值和状态？要在首次猜数和首次编号前后切开，还要检查命中的是第 490 项还是相邻并列值。</p>
+</article>
+<article id="q10" data-kind="answered">
+<div class="meta"><span class="label">已有判断</span><a href="pi-v8-19q-q09-20261224.md">查看原报告</a></div>
+<h3><span>10</span>为什么已经有均值 806.06，交付时却填空？</h3>
+<p><strong>查库前就误用了“填全核验”规则。字段清单另有影响。</strong></p>
+<p>同样给出 806.06 和 777。只改任务判断，直接答对从 3/24 到 17/24。只缩短字段清单仍是 3/24。改对判断后再缩短清单，多交字段从 16/24 减至 5/24。</p>
+<p class="note"><b>适用范围</b>这个对照区分了状态判断和输出字段。它改的是已有历史，不能直接推断修改系统提示后在整题上也有同样的收益。</p>
+</article>
+</section>
+<section class="study" id="part11"><h2><span>11–13</span>三项百分位的查询与纠错</h2>
+<article id="q11" data-kind="answered">
+<div class="meta"><span class="label">已有判断</span><a href="pi-v8-19q-q11-20261224.md">查看原报告</a></div>
+<h3><span>11</span>错误 SQL 在哪一步形成？</h3>
+<p><strong>目标行号没算错。最早可验证的错误在外层 COUNT(*)。</strong></p>
+<p>外层无分组聚合先将明细压成一行，再跳过 147、147、146 行，三条都只剩表头。只改成窗口计数，三条均取对值和行号。单加分开计数与取值的计划，当轮取齐从 3/24 到 14/24，最终交对从 19/24 到 20/24。</p>
+<p class="note"><b>适用范围</b>定位到了错误查询结构。一次查对和整题答对要分开，先查计数再查取值也可以完成任务。</p>
+</article>
+<article id="q12" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q11-20261224.md">查看原报告</a><a href="#B05">B05</a></div>
+<h3><span>12</span>第一次写完三条命令时，为什么没有结束这条消息？</h3>
+<p><strong>原验证中前三条查揽收、分拣、派送。收到第一份结果前，模型已把这三条写了三遍。</strong></p>
+<p>让 Step 170 接着原来的前三条命令往下写，模型 21/24 自行停止，另 3 次继续补查计数，均未整组照发。人为补入换行后，有 5/24 重写同一组。加上结束条件时，自然停止达到 24/24。</p>
+<p class="note"><b>下一步</b>在强制换行的四组里，19/96 达到了三组相同调用，全部又写到上限。仍未复现自然写完九条恰好停住，需定位第三、六、九条末尾的不同选择。</p>
+</article>
+<article id="q13" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q11-20261224.md">查看原报告</a><a href="#B05">B05</a><a href="#B09">B09</a></div>
+<h3><span>13</span>收到空表头后，它知道查询失败了吗？知道以后能不能修？</h3>
+<p><strong>能改写查询，有时也能修好。复述错误原因不保证会改。</strong></p>
+<p>只见表头时 0/24 当轮取齐，之后 12/24 最终交对。解释聚合错误后，7/24 当轮取齐，15/24 最终交对，但 6/24 仍照发九条。模拟补齐三值后，24/24 业务值对，字段名逐字匹配 0/24。这不代表原评分器会全部判错。</p>
+<p class="note"><b>下一步</b>要把解释错因与明确替代计划拆开，并核对字段差异是否足以改变原判分。模拟正确回包没有经过自主纠错。</p>
+</article>
+</section>
+<section class="study" id="part14"><h2><span>14–17</span>提示词、长度与评分</h2>
+<article id="q14" data-kind="answered">
+<div class="meta"><span class="label">已有判断</span><a href="pi-v8-19q-q14-20261224.md">查看原报告</a></div>
+<h3><span>14</span>提示词中究竟哪两条指令在什么条件下冲突？</h3>
+<p><strong>已测试的原始条款中，未发现可以统一解释三题的指令冲突。</strong></p>
+<p>SQL 只有表头后的 160 次续写，没有一次按空文件规则读文件。系统模板改写的早期收益未稳定复现。干线用时只澄清用户指令仍有 7/16 报缺。纠正历史判断与字段计划后，业务答对从 2/16 到 11/16。</p>
+<p class="note"><b>适用范围</b>人为加上“全题只能读一次”才与空读重试形成明确冲突，原题没有遇到空文件。这一结论不排除用词影响生成倾向。</p>
+</article>
+<article id="q15" data-kind="answered">
+<div class="meta"><span class="label">已有判断</span><a href="pi-v8-19q-q15-20261224.md">查看原报告</a></div>
+<h3><span>15</span>没有明显重复且答对时，多出的思考花在了哪里？</h3>
+<p><strong>晨班排名主要增加在查库前，两个百分位题主要增加在最后一轮。</strong></p>
+<p>三版都答对且无明显重复的 48 组里，晨班题首轮有 22/23 变长。干线题末轮平均多 99 个思考 token，两个样本贡献约九成增量。三项 P15 末轮平均多 106 个。删掉末轮计算与读数后，两题直接答对分别从 22/24 降到 8/24、26/26 降到 16/26。</p>
+<p class="note"><b>适用范围</b>能定位额外长度，不代表这些文字都能安全删掉。这 48 组经过答题结果筛选，仅用于定位。</p>
+</article>
+<article id="q16" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q15-20261224.md">查看原报告</a><a href="#B06">B06</a></div>
+<h3><span>16</span>原来可以一起查的工具，后来是否拆成串行了？</h3>
+<p><strong>没有看到普遍拆成多轮请求。实际执行有没有重叠，仍缺时间证据。</strong></p>
+<p>在同一批 48 组中，SFT 到 Step 170 的工具请求从 254 条增到 263 条，发请求的轮数从 127 降到 119。晨班题偶尔会分开读两份文件，三项 P15 先计数再按位置取值存在必要依赖。</p>
+<p class="note"><b>下一步</b>同一条消息里发出多个请求不等于同时执行。要用原调度代码做隔离计时，旧轨迹缺失的逐调用时间戳不能靠模拟补回。</p>
+</article>
+<article id="q17" data-kind="answered">
+<div class="meta"><span class="label">已有判断</span><a href="pi-v8-19q-q17-20261224.md">查看原报告</a></div>
+<h3><span>17</span>分数下降中，哪些是答错，哪些是没来得及答，哪些是评分规则没通过？</h3>
+<p><strong>三题原验证中，Step 130 得 3/3，Step 170 得 0/3。一次答错，两次耗尽轮次未交付，均未超时。</strong></p>
+<p>主线 60 条原记录中 22 条零分。7 条字段未过，7 条 SQL 证据未过，3 条值或状态错，2 条耗尽轮次，3 条超时且无正文。另取重做触顶的 24 条延长至 8,192 token、32 轮，21 条在两次续写里都重复到新上限。</p>
+<p class="note"><b>适用范围</b>重做与续写没有计入原评分。超时且无正文的 3 条只能保留未知，不能当成重复或算错。</p>
+</article>
+</section>
+<section class="study" id="part18"><h2><span>18–19</span>变化发生在哪段训练</h2>
+<article id="q18" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q18-20261224.md">查看原报告</a><a href="#B07">B07</a><a href="#B02">B02</a></div>
+<h3><span>18</span>哪一步开始更容易产生这种行为？</h3>
+<p><strong>重复增多定位在 Step 140 与 170 两个已测端点之间。</strong></p>
+<p>每版从头独立做三题共 96 次，SFT、130、140、170 出现重复分别为 2、6、6、23 次。140 到 170，原本没重复后来重复的有 20 组，反向 3 组。两版端点相差 17 次，不能用这个净差代替新增样本数。</p>
+<p class="note"><b>下一步</b>新增重复与业务失分重合多少？同样首轮用词的影响是否改变？缺少 Step 150、160 的留存权重，暂时无法精确到某一步。</p>
+</article>
+<article id="q19" data-kind="open">
+<div class="meta"><span class="label">待追查</span><a href="pi-v8-19q-q19-20261224.md">查看原报告</a><a href="#B08">B08</a></div>
+<h3><span>19</span>当时的训练究竟鼓励了什么？</h3>
+<p><strong>同组内，长短两条回答都通过时，每个有效 token 的优势相同。第一轮选的 50 组里，原样重发的回答都没拿到正优势。</strong></p>
+<p>50 组相近训练题共 400 条，136 条正优势中 13 条至少有 1,024 个有效 token。5 条原样重发里，2 条负优势、3 条未参与更新。Step 160 至 170 之间，这 50 组中只有 1 组生效。</p>
+<p class="note"><b>下一步</b>还要核对末段同批其他轨迹中有没有相似行为。优势、损失权重和实际梯度不同。没有逐位置概率比和受控训练对照，无法把变化归因于具体更新。</p>
+</article>
+</section>
+<section id="next"><h2><span>第二轮</span>12 问分成 9 组继续查</h2>
+<p>五个组用旧记录和 CPU 分析。四组按 B02、B03、B05、B04 的顺序申请五号机空闲设备，已准备好的任务先上。第 13、18 问各有两个不同的缺口，分别交给两组。</p>
+<p class="secondary">这里记录的是第一轮结束时的证据和第二轮设计。后续试验须单独核对。<a href="pi-v8-19q-round2-20261224.md">查看第二轮完整清单</a></p>
+<article id="B01"><h3>B01　从头做题时，首轮主动反复核验能解释多少失败？</h3><p>复用首轮分类和四版独立生成。同一批 0990 改用统一的语义标签，先盲看首轮再关联结果。分别数反复提同一事项、只出现某个动词、同时出现总述和清单。列出各版自然频率、条件失败数、漏掉的失败和边界例。相同样本只算一次。若事件仍稀少，报告不确定范围，不能用固定失败开头的卡住比例代替自然发生率。</p><a href="#q01">回看第 01 问</a><a href="#q04">回看第 04 问</a></article>
+<article id="B02"><h3>B02　同样四处“核对”，Step 140 和 170 的反应差距有多大？</h3><p>将第 03 问的等长“核对／确认／核实”三份第一轮文字，交叉给第 18 问的模型。文件、回包、模板、动词位置以外的 token 和采样设置不动。复用 170 与 140 已跑的重合条件，优先补 140 缺失的两种写法。仅在确有必要时补同批基线。比较每版换词前后的差值，再比较两版的差值。分开报告第二轮第一个核验动词的概率、首次重复、未发 SQL 就触顶、实查证据。另核验进入重复之后是否仍能靠换词脱困。不能把单一前缀上的效应推广至自然轨迹。</p><a href="#q03">回看第 03 问</a><a href="#q18">回看第 18 问</a></article>
+<article id="B03"><h3>B03　已经查对还重查，起因在首轮计划、最后一条回包，还是重查本身？</h3><p>从已知重查样本找回首次充分回包之前的历史，纳入能顺利停止的匹配对照，先测未改动前缀能否复现。① 保留后续真实取数与充分回包，只换首轮计划。② 固定首轮，分别给第一名、三项计数和并列排序证据。③ 把同一次额外读文件移到首次 SQL 前或后，保留相同的文件与排名事实，另设无额外轮和真实重查组。单独比较最后仍为排名回包的条件。记录改查新信息、等价重查、逐字重发、完整交付。专挑失败后的结果不能估计总体改善率。若基线都很少重查，就报告此次无法区分，不把零次重查当成改动有效。</p><a href="#q05">回看第 05 问</a><a href="#q06">回看第 06 问</a><a href="#q07">回看第 07 问</a></article>
+<article id="B04"><h3>B04　为什么知道第 490 项还要抄数？改成让 SQL 取值后，会交对均值和 P50 吗？</h3><p>复用已有取数对照与原来连续抄写 492 项的前文。围绕首次出现错误候选、第一次编号之前和刚开始编号三个位置，保留与去掉错误候选，配合等长中性文字和明确取数方法。先检查未干预的复现率。续接已有准确补查，把真实回包交回模型直到提交。分开记开始编号、持续抄写、准确取第 490 项、碰巧取到并列值、均值状态、两值及字段。若没有复现长抄写，只能说明哪些因素改变下一步。</p><a href="#q09">回看第 09 问</a></article>
+<article id="B05"><h3>B05　第三条以后为什么继续写同一组？遇到空结果，解释错因和给出替代做法分别有用吗？</h3><p>复用第三条边界和空表头实验。在原第 3、6、9 条后的自然结束位置，区分停止、换行、换行后补查计数和重发原组。先核对已有概率，补缺失条件。强制换行和自由生成分开。对相同零行事实，交叉测试是否解释聚合错误、是否给计数与取值分离的修复计划。实查新 SQL，核验目标行和三值，再跟到最终提交。区分复述解释、改写仍空、先数后取、当轮取齐、照发九条。不得把模拟补值算自主修复。</p><a href="#q12">回看第 12 问</a><a href="#q13">回看第 13 问</a></article>
+<article id="B06"><h3>B06　同一轮的独立调用实际会同时执行吗？</h3><p>结合请求分组与计时和正式路径重建。先查是否还有实际开始、完成时间戳。若缺失，在五号机隔离环境用原调度代码和可控的只读替代工具记时间线，比较同轮独立查询、分轮独立查询、必须先计数再取值。记调度、执行和回包顺序及时间重叠，以同步执行作为对照。重放只回答该实现能否并发，历史上实际排队多久仍应保留未知。</p><a href="#q16">回看第 16 问</a></article>
+<article id="B07"><h3>B07　140 到 170 新增的 20 次重复中，有多少与丢分同步？</h3><p>直接对齐四版存档，优先核对 140→170 的 20 组新增、3 组消失与其余配对。按题号、种子和第一次分叉，分解为查库前思考、同轮重发、跨轮重查、交付前复读等，分别列出原来正确后来错、仍正确、原本就没交对及未知。结合触顶与停顿程度做敏感性核对。若没有真实的 150、160 权重或逐步日志，保留变化区间，不推算某一步突然退化，也不重复转换权重。</p><a href="#q18">回看第 18 问</a></article>
+<article id="B08"><h3>B08　相似题里没奖励原样重发，那么同时参与末段更新的其他回答有没有类似信号？</h3><p>沿训练样本和损失复核定位 141–170 的实际生效批次，分开看同批次可比行为和原先相近任务。只查这段训练中的对应行为，不扩大验证集。比较正负优势与被屏蔽的轨迹，分开统计同义重查、逐字重发、总述与清单重复、长但正确和多余核验。给出组内对照、有效 token 占比、可复算的裁剪界限和反例。缺失的逐位置概率比与真实梯度留空，不以静态共现代替训练因果。</p><a href="#q19">回看第 19 问</a></article>
+<article id="B09"><h3>B09　补齐三值的 24 次都答对业务值，为什么严格字段 0 次通过？</h3><p>复用第 11–13 问的补值与真实修复记录、第 14 问的输出条件和第 17 问判据。按样本对齐字段名、额外字段、围栏、状态和 SQL 证据。只对可唯一映射的字段做离线单项替换，分列业务判定、严格字段、能重放的原评分。原错误命令配模拟正确值的记录单列，不当作生产通过。与 B05 共用已有存档，不另请求模型。</p><a href="#q13">回看第 13 问</a></article>
+</section></main></div>
+<footer><div class="wrap"><span>Qwen3.6-27B · 19 问汇总 · 仅离线分析</span><a href="#top">回到顶部 ↑</a></div></footer>
+<script>
+(()=>{
+ const all=s=>Array.from(document.querySelectorAll(s)),buttons=all('[data-show]'), items=all('[data-kind]'),sections=all('.study'),anchors=all('nav a');
+ let mode='all';
+ const mark=()=>{
+ const links=anchors.filter(a=>!a.hidden);
+ const current=links.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<135).pop()||links[0];
+ for(const a of anchors){if(a===current)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}
+ };
+ const filter=m=>{
+ mode=m;
+ for(const b of buttons)b.setAttribute('aria-pressed',String(m===b.dataset.show));
+ for(const item of items){item.hidden=m!=='all'&&item.dataset.kind!==m;document.querySelector('.jump a[href="#'+item.id+'"]').hidden=item.hidden}
+ for(const s of sections){s.hidden=!s.querySelector('article:not([hidden])');document.querySelector('nav a[href="#'+s.id+'"]').hidden=s.hidden}
+ document.getElementById('count').textContent=m==='all'?'':'显示 '+items.filter(a=>!a.hidden).length+' 问';
+ mark()
+ };
+ const reveal=()=>{const t=document.getElementById(location.hash.slice(1));if(t&&t.closest('[hidden]')){filter('all');t.scrollIntoView()}};
+ for(const b of buttons)b.addEventListener('click',()=>filter(b.dataset.show));
+ document.getElementById('print').addEventListener('click',()=>window.print());
+ addEventListener('scroll',mark,{passive:true});addEventListener('resize',mark);addEventListener('hashchange',reveal);
+ filter('all');reveal()
+})()
+</script></body></html>
