@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.292（2026-12-24）
+
+- 新增[轨迹压缩 A、F、G 对照报告](docs/trajectory-compression-afg-20261224.html)及两版通用提示 [F](docs/trajectory-compression-f-prompt-20261224.txt)、[G](docs/trajectory-compression-g-prompt-20261224.txt)。实跑三道原题，按 11 项关键事实核对结果保留、工具轮数与耗时，区分已有证据和最终交付。
+
 ## v1.13.291（2026-12-24）
 
 - 新增[第二轮 B08 训练信号复核](docs/pi-v8-19q-b08-20261224.md)，核对 Step 141–170 的 30 次更新，区分同轮连发与跨轮重查，列出原筛选外 112 组的优势、有效位置及损失界限。
