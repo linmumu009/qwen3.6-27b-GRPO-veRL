@@ -1,0 +1,4 @@
+case,n,recovered,requests,token_equal,max_input,input_total,reply_rounds,replies,final,uncovered,format,round_limit,token_limit,limit_parsed,limit_more_calls,limit_more_first15,lossy_reencode
+0854,32,4,118,118,17296,683496,86,143,20,0,1,1,10,1,1,0,0
+0990,32,2,110,110,7542,502124,78,189,30,0,0,0,2,2,2,2,1
+0862,32,3,131,131,22354,596863,99,218,20,3,0,1,8,4,3,2,1
