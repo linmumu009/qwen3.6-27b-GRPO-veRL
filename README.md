@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.293（2026-12-24）
+
+- 新增 [PI v8 第 03、18 问换词配对实验](docs/pi-v8-19q-b02-20261224.md)，对照 Step 140 与 170 的第二轮起笔、首次重复、退出和查库证据，附逐种子脱敏结果。
+
 ## v1.13.292（2026-12-24）
 
 - 新增[轨迹压缩 A、F、G 对照报告](docs/trajectory-compression-afg-20261224.html)及两版通用提示 [F](docs/trajectory-compression-f-prompt-20261224.txt)、[G](docs/trajectory-compression-g-prompt-20261224.txt)。实跑三道原题，按 11 项关键事实核对结果保留、工具轮数与耗时，区分已有证据和最终交付。
