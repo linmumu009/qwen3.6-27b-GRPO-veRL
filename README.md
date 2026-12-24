@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.303（2026-12-24）
+
+- 在[完整轨迹对照报告](docs/trajectory-compression-abcd-quantitative-20261224.html#example)中统一使用“17 条揽收记录”，明确区分查询返回的记录数和报告实际列出的记录数。
+
 ## v1.13.302（2026-12-24）
 
 - 在[完整轨迹对照](docs/trajectory-compression-abcd-quantitative-20261224.html#example)和[A、C 对照](docs/trajectory-compression-plan-c-20261223.html#example)的揽收日报示例中，逐字展示原始用户输入和 C 追加的完整执行计划，标明两段之间的空行。
