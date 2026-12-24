@@ -293,7 +293,27 @@ footer a{white-space:nowrap}
  #example .additional h3{margin-top:0}
  #example{padding-bottom:0}
 }
-.gridline span{line-height:1.15}</style></head>
+.gridline span{line-height:1.15}
+#example .case-input{margin:16px 0 0;border:1px solid #cbdbe8;border-left:4px solid #416886;background:#f6f9fc;border-radius:7px;padding:16px 21px;--accent:#335a79}
+#example .case-add{background:#f1f9f5;border-color:#cce4d8;border-left-color:#087157;--accent:#00644e}
+#example .case-input h4{margin:0 0 10px;color:var(--accent);font-size:16px;display:flex;align-items:center;gap:8px}
+.case-input h4 span{font:700 14px/1.6 Consolas,monospace;padding:0 7px;color:white;background:var(--accent);border-radius:4px}
+.case-verbatim{font:inherit;font-size:15px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;orphans:3;widows:3}
+.case-verbatim strong{color:var(--accent);font-weight:700}
+#example .case-context{margin:12px 0 0;font-size:14px;line-height:1.75;color:#4c656a}
+@media screen and (max-width:680px){
+ #example .case-input{padding:13px 14px}
+ #example .case-input h4{font-size:15px}
+ .case-verbatim{font-size:14px;line-height:1.75}
+}
+@media print{
+ #example .case-input{margin:8px 0;padding:7px 11px;box-decoration-break:clone;-webkit-box-decoration-break:clone;print-color-adjust:exact}
+ #example .case-input h4{font-size:10pt;margin-bottom:4px;break-after:avoid}
+ #example .case-input h4 span{font-size:9pt}
+ #example .case-context,.case-verbatim{font-size:9pt;line-height:1.5}
+ #example .case-context{margin-top:6px}
+}
+</style></head>
 <body id="top"><nav aria-label="报告目录">
 <div class="bar wrap">
 <div class="links"><a aria-controls="sampling" href="#sampling">样本选择</a>
@@ -355,7 +375,28 @@ footer a{white-space:nowrap}
 <p>分拣提供了另一条观察。A 在大批量工具返回时中止，C 完成交付。我们没有观察到 A 正常做完这道题需要多少轮，因而无法估算它的轮数压缩率。</p>
 <p class="note">三道题是按历史调用次数定向选取的。计划设计和指标选择参考过这三道题的结果，每组每题只观察一次。这些数据支持特定案例上的取数与执行效率结论，不能说明全部业务判断等价，也不能外推到整个训练集。</p></section>
 <section aria-labelledby="title-example" id="example" tabindex="-1"><div class="heading"><span>05</span><h2 id="title-example">同题示例 · 5 月 5 日揽收日报</h2></div>
-<p class="question">揽收日报，为什么从 16 轮降到了 5 轮？</p><h3>输入 · 三组相同的业务题</h3><blockquote>把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。</blockquote><p>历史与 A 都只收到原题及共同的沙箱说明。历史运行时第一步读取字典失败，A、C 复测时字典可用。C 追加了先查定义、同轮合并独立操作的执行计划，下面摘录其中的揽收要求。</p><div class="quote"><p>以题给自然日为准，按实际揽收时间筛选当天全部记录，按时间和唯一键排序。每条原始记录的全部字段都要原样列入附件表，空值显式标注，不抽样不缩写。正文给出总量、按实际状态逐项计数、时长有效数及均值、关键缺失数；按从零点起每 6 小时一组用 SQL 统计票数，含起点不含终点，据实写出高峰（并列要说明）。</p><p>如字典能证实揽收与运单的连接方式且有货量信息，按已验证的键左连接，核对关联前后数量、唯一性与匹配数后统计总货重，避免重复或漏计。按实际状态分布和空值说明跟进重点，不猜测原因。不需要扩展无关维度。正文尽量短，附件每条记录一行，核对附件行数、唯一编号数与查询结果。</p></div><h3>执行 · 逐轮对应到实际结束</h3><p>历史组和 A 都用了 16 轮，分别调用工具 37 次和 47 次。C 第 3 轮并行发出 4 次查询，第 4 轮取明细并核对货重，第 5 轮写报告。</p><p class="note">read 读文件，bash 查资料、取数或计算，write 写文件。次数按实际执行计。同行按轮次对齐，各组当轮的目的可能不同。短横线表示已经结束，若只剩一组则整行展示。</p><table class="flow" id="flow-pickup" aria-label="揽收日报完整工具过程"><thead><tr><th scope="col">轮次</th><th scope="col"><span class="cap"><span class="id H">历史</span> 训练轨迹</span><small>16 轮 · 37 次</small></th><th scope="col"><span class="cap"><span class="id A">A</span> 原题重跑</span><small>16 轮 · 47 次</small></th><th scope="col"><span class="cap"><span class="id C">C</span> 加执行计划</span><small>5 轮 · 11 次</small></th></tr></thead><tbody><tr data-r="1"><th scope="row">1</th><td class="step H" data-group="H"><div class="info"><span class="id H">历史</span><span class="op" data-tool="read" data-count="1">read × 1</span><span class="op" data-tool="bash" data-count="1">bash × 1</span></div><span class="act">读取字典失败，同时列出文档</span></td><td class="step A" data-group="A"><div class="info"><span class="id A">A</span><span class="op" data-tool="read" data-count="1">read × 1</span><span class="op" data-tool="bash" data-count="1">bash × 1</span></div><span class="act">阅读数据字典，列出可用文档</span></td><td class="step C" data-group="C"><div class="info"><span class="id C">C</span><span class="op" data-tool="bash" data-count="2">bash × 2</span></div><span class="act">检索揽收表定义，同时列出文档</span></td></tr>
+<p class="question">揽收日报，为什么从 16 轮降到了 5 轮？</p><h3>输入 · C 在原题后加了什么？</h3>
+<p>A 收到的用户消息到“运营情况汇总报告。”为止。C 保留了这条消息的全部文字，在句号后空一行，再追加下方绿色框中的内容。</p>
+<div class="case-input"><h4><span>A</span>原始用户输入（A、C 共有）</h4><div class="case-verbatim" data-input="original"><strong>沙箱布局：</strong>
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+<strong>任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。</strong></div></div>
+<div class="case-input case-add"><h4><span>C</span>原题后追加的完整执行计划</h4><div class="case-verbatim" data-input="append"><strong>执行计划</strong>
+目标是用 4 至 6 个工具轮完成可靠的交付，证据不足时允许定向补查。每轮把相互独立的调用放在同一条消息内，最多 4 个；有依赖的步骤收到结果后再做。不要为凑轮数重复查。下列是取证方法，不是对库里有哪些数据的断言。
+
+<strong>1. </strong>先用 bash 的 grep -n 在题给数据字典中按业务关键词定位候选表的详细定义，必要时同轮按关键词列出相关文档。不能猜表名和行号。
+<strong>2. </strong>根据上轮看到的行号，用 read 的 offset、limit 并行读取相关表定义段。仅使用已看到的表、字段、关系、单位。字典样例不是全部取值。不要假设某个状态存在；先查实际分布。资料中找不到的内容要说明，不能编造。
+<strong>3. </strong>按下面的任务要求写只读 SQL。每次 bash 只执行 sqlite3 -header -csv /workspace/logistics.sqlite "一条以 SELECT 或 WITH 起始的查询"，文本用单引号，不用其他命令行选项、脚本或前置注释。分组保留空值，计数和比例交给 SQL，不凭印象手算。
+<strong>4. </strong>看返回后再做有针对性的核对。按同一范围独立核对总量与各分组之和、空值、排序和结论是否一致。检查异常时先核实指标口径；资料不足就列待核查项，不作确定性归因。
+<strong>5. </strong>数据核对后用 write 写一份简洁的中文 Markdown 到 /workspace/reports/result.md，注明数据来源、时间范围和口径。只写有依据的关键数字和建议。最终回复用不超过 3 句话给出与文件一致的核心结论及路径。
+
+<strong>揽收日报</strong>
+以题给自然日为准，按实际揽收时间筛选当天全部记录，按时间和唯一键排序。每条原始记录的全部字段都要原样列入附件表，空值显式标注，不抽样不缩写。正文给出总量、按实际状态逐项计数、时长有效数及均值、关键缺失数；按从零点起每 6 小时一组用 SQL 统计票数，含起点不含终点，据实写出高峰（并列要说明）。
+如字典能证实揽收与运单的连接方式且有货量信息，按已验证的键左连接，核对关联前后数量、唯一性与匹配数后统计总货重，避免重复或漏计。按实际状态分布和空值说明跟进重点，不猜测原因。不需要扩展无关维度。正文尽量短，附件每条记录一行，核对附件行数、唯一编号数与查询结果。</div></div>
+<p class="case-context">历史训练轨迹也使用了相同的原题和沙箱说明，但当时读取数据字典失败。A 和 C 重跑时都能读取字典。</p>
+<h3>执行 · 逐轮对应到实际结束</h3><p>历史组和 A 都用了 16 轮，分别调用工具 37 次和 47 次。C 第 3 轮并行发出 4 次查询，第 4 轮取明细并核对货重，第 5 轮写报告。</p><p class="note">read 读文件，bash 查资料、取数或计算，write 写文件。次数按实际执行计。同行按轮次对齐，各组当轮的目的可能不同。短横线表示已经结束，若只剩一组则整行展示。</p><table class="flow" id="flow-pickup" aria-label="揽收日报完整工具过程"><thead><tr><th scope="col">轮次</th><th scope="col"><span class="cap"><span class="id H">历史</span> 训练轨迹</span><small>16 轮 · 37 次</small></th><th scope="col"><span class="cap"><span class="id A">A</span> 原题重跑</span><small>16 轮 · 47 次</small></th><th scope="col"><span class="cap"><span class="id C">C</span> 加执行计划</span><small>5 轮 · 11 次</small></th></tr></thead><tbody><tr data-r="1"><th scope="row">1</th><td class="step H" data-group="H"><div class="info"><span class="id H">历史</span><span class="op" data-tool="read" data-count="1">read × 1</span><span class="op" data-tool="bash" data-count="1">bash × 1</span></div><span class="act">读取字典失败，同时列出文档</span></td><td class="step A" data-group="A"><div class="info"><span class="id A">A</span><span class="op" data-tool="read" data-count="1">read × 1</span><span class="op" data-tool="bash" data-count="1">bash × 1</span></div><span class="act">阅读数据字典，列出可用文档</span></td><td class="step C" data-group="C"><div class="info"><span class="id C">C</span><span class="op" data-tool="bash" data-count="2">bash × 2</span></div><span class="act">检索揽收表定义，同时列出文档</span></td></tr>
 <tr data-r="2"><th scope="row">2</th><td class="step H" data-group="H"><div class="info"><span class="id H">历史</span><span class="op" data-tool="bash" data-count="1">bash × 1</span></div><span class="act">查询数据库表名</span></td><td class="step A" data-group="A"><div class="info"><span class="id A">A</span><span class="op" data-tool="bash" data-count="3">bash × 3</span></div><span class="act">查表结构。查总数和样例时两次报错</span></td><td class="step C" data-group="C"><div class="info"><span class="id C">C</span><span class="op" data-tool="read" data-count="1">read × 1</span><span class="op" data-tool="bash" data-count="1">bash × 1</span></div><span class="act">阅读揽收字段，查运单关联键和货重字段</span></td></tr>
 <tr data-r="3"><th scope="row">3</th><td class="step H" data-group="H"><div class="info"><span class="id H">历史</span><span class="op" data-tool="bash" data-count="2">bash × 2</span></div><span class="act">查揽收表结构，按错误日期字段查询失败</span></td><td class="step A" data-group="A"><div class="info"><span class="id A">A</span><span class="op" data-tool="bash" data-count="2">bash × 2</span></div><span class="act">改用正确的时间字段，查总数和 3 条样例</span></td><td class="step C" data-group="C"><div class="info"><span class="id C">C</span><span class="op" data-tool="bash" data-count="4">bash × 4</span></div><span class="act">查总量、状态、平均时长、空值与分时票数</span></td></tr>
 <tr data-r="4"><th scope="row">4</th><td class="step H" data-group="H"><div class="info"><span class="id H">历史</span><span class="op" data-tool="bash" data-count="2">bash × 2</span></div><span class="act">查字段和 5 条样例</span></td><td class="step A" data-group="A"><div class="info"><span class="id A">A</span><span class="op" data-tool="bash" data-count="3">bash × 3</span></div><span class="act">取全天明细，按状态和操作员分组</span></td><td class="step C" data-group="C"><div class="info"><span class="id C">C</span><span class="op" data-tool="bash" data-count="2">bash × 2</span></div><span class="act">取回 17 票明细，同时查关联匹配数和总货重</span></td></tr>

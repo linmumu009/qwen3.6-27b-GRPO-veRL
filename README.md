@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.302（2026-12-24）
+
+- 在[完整轨迹对照](docs/trajectory-compression-abcd-quantitative-20261224.html#example)和[A、C 对照](docs/trajectory-compression-plan-c-20261223.html#example)的揽收日报示例中，逐字展示原始用户输入和 C 追加的完整执行计划，标明两段之间的空行。
+
 ## v1.13.301（2026-12-24）
 
 - 新增[四版模型早期复读与退出对照 C02](docs/pi-v8-19q-c02-20261224.md)，复核三题自然轨迹，固定晨班排名的首轮和回包，比较相同思考前文刚写满第二遍及第五遍后继续重复、结束思考和发出 SQL 的次数。

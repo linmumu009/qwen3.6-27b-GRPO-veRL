@@ -409,6 +409,26 @@ section:focus{outline:none}
  .rendered hr{break-after:avoid}
  .rendered .output-table:not(.cols-8),.rendered li,.prompt li{break-inside:avoid}
 }
+
+#example .case-input{margin:16px 0 0;border:1px solid #cbdbe8;border-left:4px solid #416886;background:#f6f9fc;border-radius:7px;padding:16px 21px;--accent:#335a79}
+#example .case-add{background:#f1f9f5;border-color:#cce4d8;border-left-color:#087157;--accent:#00644e}
+#example .case-input h4{margin:0 0 10px;color:var(--accent);font-size:16px;display:flex;align-items:center;gap:8px}
+.case-input h4 span{font:700 14px/1.6 Consolas,monospace;padding:0 7px;color:white;background:var(--accent);border-radius:4px}
+.case-verbatim{font:inherit;font-size:15px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;orphans:3;widows:3}
+.case-verbatim strong{color:var(--accent);font-weight:700}
+#example .case-context{margin:12px 0 0;font-size:14px;line-height:1.75;color:#4c656a}
+@media screen and (max-width:680px){
+ #example .case-input{padding:13px 14px}
+ #example .case-input h4{font-size:15px}
+ .case-verbatim{font-size:14px;line-height:1.75}
+}
+@media print{
+ #example .case-input{margin:8px 0;padding:7px 11px;box-decoration-break:clone;-webkit-box-decoration-break:clone;print-color-adjust:exact}
+ #example .case-input h4{font-size:10pt;margin-bottom:4px;break-after:avoid}
+ #example .case-input h4 span{font-size:9pt}
+ #example .case-context,.case-verbatim{font-size:9pt;line-height:1.5}
+ #example .case-context{margin-top:6px}
+}
 </style>
 </head>
 <body>
@@ -467,7 +487,7 @@ section:focus{outline:none}
 <div><b>04　复核</b><p>对照总量、分组、空值和排名，必要时补查。</p></div>
 <div><b>05　交付</b><p>写出报告，核对明细和最终回复的一致性。</p></div>
 </div>
-<p class="note">C 的目标是用 4 至 6 个工具轮完成任务。五步表示先后顺序，证据不足时可以补查。三道题的原始输入和追加计划都列在下文，计划中省略了命令语法。</p>
+<p class="note">C 的目标是用 4 至 6 个工具轮完成任务。五步表示先后顺序，证据不足时可以补查。第五部分逐字列出揽收日报的用户输入和追加计划。能耗与分拣两题的计划省略了命令语法。</p>
 <h3>如何判断有无信息泄露？</h3>
 <p>我们在看过先前的错误后设计了 C。计划可以要求按整日取数、按六小时分组、核对明细，但不能把尚未查到的表名、字段、行号、状态值或当日结果写进输入。检查时，我们沿着调用记录，逐项核对模型何时拿到这些信息。</p>
 <div class="msg"><strong>没有发现 C 的输入提前给出实际查询结果。</strong>三题的字典位置都来自第 1 轮搜索。能耗字典和说明中有日期示例，C 第 3 轮另查了实际统计日。揽收中的 exception 也直到第 3 轮才从数据库返回。分拣的错误字段则是模型自行猜测的。提示中没有写入这些字段，运行器也没有替模型纠正它。</div>
@@ -531,9 +551,26 @@ section:focus{outline:none}
 </section>
 <section aria-labelledby="title-example" id="example" tabindex="-1"><div class="heading"><span>05</span><h2 id="title-example">同题示例 · 5 月 5 日揽收日报</h2></div>
 <p class="result"><strong>两组都查到 17 票，晚间高峰也都判断正确。</strong> A 的日报只列了 9 票。C 把全部 17 票列齐，却把两票揽收失败误判为运单终止。下面按同一题的输入、执行、输出逐步对照。</p>
-<h3>输入　同一条业务要求</h3>
-<blockquote class="casequote">“把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。”</blockquote>
-<div class="inputs"><h4><span class="tag a">A</span> 原始用户输入 · 两组共有</h4><div class="prompt a"><p>沙箱布局：</p><ul><li>数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）</li><li>知识库文档：/workspace/documents/（业务规范/操作手册）</li><li>数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）</li></ul><p>任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。</p></div><h4><span class="tag c">C</span> 在原题后追加的计划 <small>省略命令语法</small></h4><div class="prompt c"><p>目标是用 4 至 6 个工具轮完成可靠的交付，证据不足时允许定向补查。每轮把相互独立的调用放在同一条消息内，最多 4 个；有依赖的步骤收到结果后再做。不要为凑轮数重复查。下列是取证方法，不是对库里有哪些数据的断言。</p><ol><li>先用 bash 按业务关键词检索数据字典，定位候选表的详细定义，必要时同轮按关键词列出相关文档。不能猜表名和行号。</li><li>根据上轮看到的行号，用 read 的 offset、limit 并行读取相关表定义段。仅使用已看到的表、字段、关系、单位。字典样例不是全部取值。不要假设某个状态存在；先查实际分布。资料中找不到的内容要说明，不能编造。</li><li>按下面的任务要求写只读 SQL。每次 bash 只执行一条只读查询。分组保留空值，计数和比例交给 SQL，不凭印象手算。</li><li>看返回后再做有针对性的核对。按同一范围独立核对总量与各分组之和、空值、排序和结论是否一致。检查异常时先核实指标口径；资料不足就列待核查项，不作确定性归因。</li><li>数据核对后用 write 写一份简洁的中文 Markdown 到 /workspace/reports/result.md，注明数据来源、时间范围和口径。只写有依据的关键数字和建议。最终回复用不超过 3 句话给出与文件一致的核心结论及路径。</li></ol><b>揽收日报</b><p>以题给自然日为准，按实际揽收时间筛选当天全部记录，按时间和唯一键排序。每条原始记录的全部字段都要原样列入附件表，空值显式标注，不抽样不缩写。正文给出总量、按实际状态逐项计数、时长有效数及均值、关键缺失数；按从零点起每 6 小时一组用 SQL 统计票数，含起点不含终点，据实写出高峰（并列要说明）。</p><p>如字典能证实揽收与运单的连接方式且有货量信息，按已验证的键左连接，核对关联前后数量、唯一性与匹配数后统计总货重，避免重复或漏计。按实际状态分布和空值说明跟进重点，不猜测原因。不需要扩展无关维度。正文尽量短，附件每条记录一行，核对附件行数、唯一编号数与查询结果。</p></div></div>
+<h3>输入 · C 在原题后加了什么？</h3>
+<p>A 收到的用户消息到“运营情况汇总报告。”为止。C 保留了这条消息的全部文字，在句号后空一行，再追加下方绿色框中的内容。</p>
+<div class="case-input"><h4><span>A</span>原始用户输入（A、C 共有）</h4><div class="case-verbatim" data-input="original"><strong>沙箱布局：</strong>
+- 数据库：/workspace/logistics.sqlite（用 sqlite3 查询，只读，勿修改）
+- 知识库文档：/workspace/documents/（业务规范/操作手册）
+- 数据字典：/workspace/schema_dictionary.md（列出所有表及用途，查库前先读以避免盲目探索）
+
+<strong>任务：把2026-05-05当天的所有揽收记录拉出来，整理成一份完整的运营情况汇总报告。</strong></div></div>
+<div class="case-input case-add"><h4><span>C</span>原题后追加的完整执行计划</h4><div class="case-verbatim" data-input="append"><strong>执行计划</strong>
+目标是用 4 至 6 个工具轮完成可靠的交付，证据不足时允许定向补查。每轮把相互独立的调用放在同一条消息内，最多 4 个；有依赖的步骤收到结果后再做。不要为凑轮数重复查。下列是取证方法，不是对库里有哪些数据的断言。
+
+<strong>1. </strong>先用 bash 的 grep -n 在题给数据字典中按业务关键词定位候选表的详细定义，必要时同轮按关键词列出相关文档。不能猜表名和行号。
+<strong>2. </strong>根据上轮看到的行号，用 read 的 offset、limit 并行读取相关表定义段。仅使用已看到的表、字段、关系、单位。字典样例不是全部取值。不要假设某个状态存在；先查实际分布。资料中找不到的内容要说明，不能编造。
+<strong>3. </strong>按下面的任务要求写只读 SQL。每次 bash 只执行 sqlite3 -header -csv /workspace/logistics.sqlite "一条以 SELECT 或 WITH 起始的查询"，文本用单引号，不用其他命令行选项、脚本或前置注释。分组保留空值，计数和比例交给 SQL，不凭印象手算。
+<strong>4. </strong>看返回后再做有针对性的核对。按同一范围独立核对总量与各分组之和、空值、排序和结论是否一致。检查异常时先核实指标口径；资料不足就列待核查项，不作确定性归因。
+<strong>5. </strong>数据核对后用 write 写一份简洁的中文 Markdown 到 /workspace/reports/result.md，注明数据来源、时间范围和口径。只写有依据的关键数字和建议。最终回复用不超过 3 句话给出与文件一致的核心结论及路径。
+
+<strong>揽收日报</strong>
+以题给自然日为准，按实际揽收时间筛选当天全部记录，按时间和唯一键排序。每条原始记录的全部字段都要原样列入附件表，空值显式标注，不抽样不缩写。正文给出总量、按实际状态逐项计数、时长有效数及均值、关键缺失数；按从零点起每 6 小时一组用 SQL 统计票数，含起点不含终点，据实写出高峰（并列要说明）。
+如字典能证实揽收与运单的连接方式且有货量信息，按已验证的键左连接，核对关联前后数量、唯一性与匹配数后统计总货重，避免重复或漏计。按实际状态分布和空值说明跟进重点，不猜测原因。不需要扩展无关维度。正文尽量短，附件每条记录一行，核对附件行数、唯一编号数与查询结果。</div></div>
 <div class="msg" id="guidance"><strong>提示有没有提前透露答案？</strong>　这份计划规定了六小时的分段方式，要求输出全部字段，但没有给出表名、行号、具体状态、总票数或高峰。第 1 轮检索后，模型才知道第 2 轮该从字典的第 1098 行读起。字典中的例子也不能说明当天有几类状态，直到第 3 轮分组查询，模型才看到 4 票 <code>exception</code>。</div>
 <h3 id="process-title">执行　从 16 轮到 5 轮</h3>
 <p>A 用第 3 轮查总数和样例，第 4 轮取齐明细，之后又查了产品、客户和线路等信息。C 在第 3 轮完成四项统计，第 4 轮取明细并核对货重，第 5 轮写日报。</p>
