@@ -353,7 +353,7 @@ aside nav a{padding-top:7px;padding-bottom:7px}
 <tr><th scope="row">只改末尾判断</th><td data-label="SFT">+5.57</td><td data-label="Step 130">+5.45</td><td data-label="Step 170">+4.88</td></tr></tbody></table></div>
 <p class="explain">两种前文下，三版在这个强制位置都偏向“已完成”。自然生成时还要自己写思考、决定是否继续调工具。这里的分数无法代替前表中自然生成的成功率。状态词按固定前缀单独编码，单位为自然对数。</p>
 </section><section id="ranking" aria-labelledby="ranking-h"><h2 id="ranking-h"><span>四、</span>为什么还没查库就开始反复核对？</h2>
-<p>这一题要找 4 月 9 日晨班记录数最高的环节。读完字典和规范后，Step 130 和 Step 170 拿到了相同的文件内容。Step 170 首轮已经多次写到“核对口径”，Step 130 的首轮计划短得多。</p>
+<p>这一题要找 4 月 9 日晨班记录数最高的环节。读完字典和规范后，Step 130 和 Step 170 拿到了相同的文件内容。Step 170 首轮思考有 89 个 token，其中“核对”出现 4 次，“口径”出现 6 次，两词没有连写。Step 130 首轮为 12 个 token。</p>
 <h3>只替换第一轮的思考</h3>
 <p>固定 Step 170 的工具调用与回包，只换掉它在调用之前写的第一段思考。两边都让 Step 170 接着做，下一条消息最多生成 1,056 个 token。</p>
 <div class="scroll"><table class="grid3" aria-label="第一轮采用的思考"><thead><tr><th scope="col">第一轮采用的思考</th><th scope="col">发出调用</th><th scope="col">到上限仍没发出 SQL</th></tr></thead><tbody>
