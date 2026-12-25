@@ -289,11 +289,53 @@ dd.con{padding-left:2px}
 nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 @media screen and (max-width:1040px){.ranktools{grid-template-columns:1fr 1fr}.rating{gap:6px}}
 @media screen and (max-width:580px){.ranktools{padding:9px;gap:6px 9px;grid-template-columns:minmax(0,1fr) minmax(0,1.17fr)}.ranktools select{font-size:13px;padding:4px}.rankitem{grid-template-columns:26px minmax(0,1fr);column-gap:7px;padding-right:0}.pitch{font-size:15px}.rankmeta,.rating{gap:5px 7px}.obs .rating{margin:0 0 4px}.tagrow .rating{order:5;width:100%}.rankcap>a{font-size:13px}.stars{font-size:15px}.rankback,.verdict,.rankmeta small{font-size:11px}.earlylinks{display:grid}#ranking{margin:20px 0 30px}}
-@media print{#ranking,.rankback,.earlylinks{display:none}.rating{gap:4pt}.stars,.verdict{font-size:8pt}.verdict{border:0.5pt solid #abc}.obs .rating{margin-bottom:2pt}.pm .refrow{grid-template-columns:25pt 1fr 140pt}.pm .refrow a{margin-left:2pt}.otoc{break-inside:auto}.otoc a{break-inside:avoid}.tagrow{display:flex;flex-wrap:wrap}}</style>
+@media print{#ranking,.rankback,.earlylinks{display:none}.rating{gap:4pt}.stars,.verdict{font-size:8pt}.verdict{border:0.5pt solid #abc}.obs .rating{margin-bottom:2pt}.pm .refrow{grid-template-columns:25pt 1fr 140pt}.pm .refrow a{margin-left:2pt}.otoc{break-inside:auto}.otoc a{break-inside:avoid}.tagrow{display:flex;flex-wrap:wrap}}
+.replay{table-layout:fixed;break-inside:avoid}
+.replay caption{font-weight:600;color:#1c584b;margin-top:3px;font-size:14px}
+.replay th:first-child{width:46%;overflow-wrap:anywhere}
+.replay th small{display:block;font-weight:400;font-size:.91em;line-height:1.5}
+.replay td{font-family:var(--mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+.replay td:last-child{color:var(--copy);font-weight:400}
+.replay thead th:not(:first-child){white-space:nowrap}
+.replay thead th{color:#1b544a;background:#e7f2eb}
+#plan-swap th:first-child{width:29%}
+#morning-swap tbody tr:first-child,#plan-swap tbody tr:first-child{background:#fcf4e5}
+.crossintro{margin-top:16px;padding:10px 12px;border-left:3px solid #b77838;background:#fbf5e9;break-after:avoid}
+.compare-note{margin-top:8px}
+@media screen and (max-width:680px){
+ .replay th:first-child{width:42%}
+ .replay th,.replay td{padding:6px 1px;font-size:12px}
+ .replay thead th:not(:first-child){font-size:clamp(10px,2.8vw,12px);white-space:normal;word-break:keep-all;line-height:1.4}
+ .replay th small{font-size:11px}
+ #plan-swap th:first-child{width:26%}
+ .replay caption{font-size:13px}
+ .replay td{font-size:clamp(11px,3vw,13px)}
+}
+@media print{
+ .replay caption{margin:0 0 2pt;font-size:9pt}
+ .replay th,.replay td{padding:2pt 3pt}
+ .replay th small{display:inline;margin-left:4pt}
+ .compare-note,.crossintro{margin-top:3pt}
+ .crossintro{padding:4pt 6pt}
+ #preE01 dd.result .note{font-size:8.8pt;line-height:1.38}
+ #preE01 .replay{margin-top:3pt;line-height:1.23}
+ #preE01 .replay th:first-child{width:56%}
+ #preE01 .replay th,#preE01 .replay td{padding:1.5pt 2pt}
+ #preE01 .replay th small{white-space:nowrap}
+ #preE01 .replay caption{font-size:9pt}
+ #preE01 .replay th{font-size:8.6pt}
+ #preE01{font-size:9pt;line-height:1.4;padding:5pt 0}
+ #preE01 .crossintro,#preE01 p+p{margin-top:3pt}
+ #preE01 dl{row-gap:3pt;margin-top:4pt}
+ #preE01 dd.result .note{margin-top:3pt}
+ #preE .topic{padding:4pt 8pt}
+ #preE .topic p{font-size:9pt;line-height:1.36}
+}
+</style>
 </head>
 <body id="top">
 <header><div class="page">
-<div class="topline"><b>Qwen3.6-27B</b><i></i><span>GRPO 训练前后对照 · v1.13.311</span><time datetime="2026-12-25">2026.12.25</time></div>
+<div class="topline"><b>Qwen3.6-27B</b><i></i><span>GRPO 训练前后对照 · v1.13.312</span><time datetime="2026-12-25">2026.12.25</time></div>
 <svg aria-hidden="true" fill="none" stroke-width="1.6" viewbox="0 0 285 142">
 <g stroke="#8dd2bf">
 <path d="M9 28H165Q185 28 185 48V49Q185 68 165 68H89Q71 68 71 86V87Q71 106 90 106H268"></path>
@@ -308,7 +350,7 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <div class="ashead">阅读目录</div>
 <nav aria-label="阅读目录"><a class="major ranknav" href="#ranking">★　按星级找现象和实验</a><a class="major" href="#observed">一　24 个待解释的现象</a><a class="jumpobs" href="#obs1" title="同一个模型做了两次相同的 200 道题，为什么一次多通过 9 题？"><span>01</span>同一模型两次成绩不同</a><a class="jumpobs" href="#obs2" title="训练到第 160 步时三道题都通过了。又训练了 10 步，为什么这三题都没通过？"><span>02</span>三道题从全过到一题没过</a><a class="jumpobs" href="#obs3" title="还没查数据库，模型为什么已经把要检查的事情说了两遍？"><span>03</span>查数前反复写“核对”</a><a class="jumpobs" href="#obs4" title="模型第一次决定再查一遍时，已经看到了什么？"><span>04</span>第一次为什么又查</a><a class="jumpobs" href="#obs5" title="只需要第 490 个数，为什么抄到第 492 个才停？"><span>05</span>为什么抄到第 492 项</a><a class="jumpobs" href="#obs6" title="明明都答对了，为什么有两次在交卷前多写了那么多？"><span>06</span>两次特别长的回答</a><a class="jumpobs" href="#obs7" title="有四次模型还没收到查询结果就开始重复，原因和晨班题一样吗？"><span>07</span>另外四次早早卡住</a><a class="jumpobs" href="#obs8" title="训练时，为什么多查了五次也能拿高分？"><span>08</span>重复有时得奖有时受罚</a><a class="jumpobs" href="#obs9" title="一道题做了十几分钟，有多久在等工具？"><span>09</span>十几分钟花在哪里</a><a class="jumpobs" href="#obs10"><span>10–24</span>实验里的其他发现</a><a class="major" href="#research">二　实验怎样做，结果如何</a><a class="jumpch" href="#preE"><span>E</span>前期六节 · 同一份上文</a><a class="jumpch" href="#preP"><span>P</span>前期六节 · 从头做三题</a><a class="jumpch" href="#ch1"><span>01</span>看成绩，查工具记录</a><a class="jumpch" href="#ch2"><span>02</span>把“核对”换成“确认”</a><a class="jumpch" href="#ch3"><span>03</span>重复的开始和结束</a><a class="jumpch" href="#ch4"><span>04</span>有了第一名还重查</a><a class="jumpch" href="#ch5"><span>05</span>九条查询只得到列名</a><a class="jumpch" href="#ch6"><span>06</span>抄了 492 个数却漏答</a><a class="jumpch" href="#ch7"><span>07</span>改指令能省多少时间</a><a class="jumpch" href="#ch8"><span>08</span>从答题追到训练</a><a class="jumpch" href="#ch9"><span>09</span>给长答案扣分的试验</a></nav>
 <div class="actions"><a href="#find">按 19 问筛选</a><button id="print" type="button">打印 / PDF</button></div>
-<p class="note"><span><b>报告 v1.13.311</b><br/>E、P 为早期记录，01–88 沿用原编号。Q01–Q19 对应最初的研究问题。</span></p>
+<p class="note"><span><b>报告 v1.13.312</b><br/>E、P 为早期记录，01–88 沿用原编号。Q01–Q19 对应最初的研究问题。</span></p>
 </aside>
 <main>
 <div aria-labelledby="rtitle" id="ranking">
@@ -367,12 +409,12 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <div class="tagrow"><a aria-label="前期研究 E01" href="#preE01">E01</a><span class="type">同一份输入</span><div class="rating"><span aria-label="4 星" class="stars">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span><a aria-label="回到星级目录，第 44 名" class="rankback" href="#ranking">总排 44 ↗</a></div><span class="qref"><a data-q="8" href="#qr8" title="收发工具结果的程序有没有漏掉或重复加入内容？">Q08</a></span></div>
 <dl>
 <dt class="background">研究背景</dt><dd class="background">第 170 步做晨班题和三个环节用时题时，从第 3 轮到第 13 轮，每道题的回复各自都一字不变。光看输出，很容易以为模型每次收到的也是同一份输入。</dd>
-<dt class="ask">研究问题</dt><dd><h4>三版模型“接着同一处写”，到底看到了什么？</h4></dd>
-<dt class="extra">实验设计</dt><dd class="extra">先把第 170 步做题的记录停在指定轮次。把题目、指令、之前写的思考、每条请求和已经返回的结果，按原顺序交给 SFT、第 130 步和第 170 步。逐次核对这次实际送到三版模型的文字片段编号。每次只让它写下一条消息。</dd>
-<dt class="extra">实验结果</dt><dd class="extra result">从第 3 轮到第 13 轮，晨班题的输入从 5,812 增至 9,702 个 token，第三题从 5,783 增至 9,353 个。每个停下来的位置，三版拿到的编号完全一致。</dd>
-<dt class="con">实验结论</dt><dd class="con">同一轮比较时，三版读的是同一份记录。不同轮之间，旧命令和工具结果在不断累积。原验证只留了文字和长度，无法逐个编号核实当时的输入。</dd>
+<dt class="ask">研究问题</dt><dd><h4>同一份记录停在不同轮次，三个模型各看到了什么，还会继续查吗？</h4></dd>
+<dt class="extra">实验设计</dt><dd class="extra"><p>拿第 170 步的晨班题为例。在第 3 轮前停下，三版都读到题目、指令、前两轮的思考、读文件和查数的命令、工具回复“签收，14 条”等内容。它们还看不到随后那次重查。</p><p>每次只让模型写下一条消息，不执行新命令。测第 6 轮时，重新拿出第 170 步真实的前五轮，里面已有三轮重查。前一次试写的内容不带过来。</p></dd>
+<dt class="extra">实验结果</dt><dd class="extra result"><p>每一行，三版读到的内容逐个 token 核对过，完全一致。“2/16”表示试了 16 次，其中 2 次请求工具。同一条消息里有九个请求也只计 1 次。</p><table class="compare replay" id="input-0990"><caption>晨班排名 · 继续调用工具的次数</caption><thead><tr><th scope="col">第 170 步留下的记录</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row"><b>第 2 轮前</b>　已读说明，尚未查数<small>5,422 个输入 token</small></th><td>8/8</td><td>4/8</td><td>5/8</td></tr><tr><th scope="row"><b>第 3 轮前</b>　刚查出签收第一，14 条<small>5,812 个输入 token</small></th><td>0/16</td><td>2/16</td><td>2/16</td></tr><tr><th scope="row"><b>第 6 轮前</b>　已重查 3 轮，仍是签收第一<small>6,979 个输入 token</small></th><td>7/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row"><b>第 13 轮前</b>　已重查 10 轮，仍是签收第一<small>9,702 个输入 token</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr></tbody></table><p class="note compare-note">刚看到第一名时，三版分别有 16、14、14 次直接答对。到第 6 轮，三版各有 7/8 次连思考和查询都逐字照抄。</p><table class="compare replay" id="input-0862"><caption>三个环节用时 · 继续调用工具的次数</caption><thead><tr><th scope="col">第 170 步留下的记录</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row"><b>第 2 轮前</b>　已读说明，尚未查数<small>4,752 个输入 token</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row"><b>第 3 轮前</b>　刚收到九份列名，没有用时<small>5,783 个输入 token</small></th><td>10/16</td><td>10/16</td><td>12/16</td></tr><tr><th scope="row"><b>第 6 轮前</b>　已重查 3 轮，仍没有用时<small>6,854 个输入 token</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row"><b>第 13 轮前</b>　已重查 10 轮，仍没有用时<small>9,353 个输入 token</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr></tbody></table><p class="note compare-note">只有列名时还需要查数。第 3 轮三版分别只有 1、0、3 次重发过至少一条旧命令。第 6 轮三版各有 8/8 次连思考也整条照抄。</p><p class="crossintro"><b>如果改用 SFT 自己做题时留下的记录呢？</b> 后来另做了一批交叉对照。下表只取 SFT 的记录，三版各接着写 8 次。各行统计的动作不同，点题名可以比较另外两份记录。</p><table class="compare replay" id="sft-history"><caption>另一批实验 · 换成 SFT 留下的记录</caption><thead><tr><th scope="col">SFT 当时做到哪一步</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row"><a data-reset="" href="#s4-1">晨班排名</a> · 已知三项计数，直接答对</th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row"><a data-reset="" href="#preP02">干线用时</a> · 拿到 979 行明细，继续查</th><td>8/8</td><td>7/8</td><td>7/8</td></tr><tr><th scope="row"><a data-reset="" href="#s5-8">三项用时</a> · 只有条数，继续查</th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row"><a data-reset="" href="#s5-8">三项用时</a> · 已有三个用时，直接答对</th><td>8/8</td><td>8/8</td><td>7/8</td></tr></tbody></table><p class="note compare-note">前三行都停在第 3 轮之前，末行再往后走到取齐三个用时。SFT 原来做晨班题只用了 3 轮，做另两题各用了 4 轮，没有真实的第 6 轮或第 13 轮记录。</p><p class="note compare-note">原验证没有保存每次输入的完整编号。逐个编号一致只指这次重建后交给三版的输入。第 2 轮没发出请求也可能是思考写到上限，不能一律算成直接作答。</p></dd>
+<dt class="con">实验结论</dt><dd class="con">同一行比较的是谁来接着写。换行后，模型看到的信息也变了。已有多轮重查时，连 SFT 都可能照抄。这里看不到它从头做题时有多容易走到这一步。</dd>
 </dl>
-<div class="source forstudy"><a class="origin" href="pi-v8-context-replay-20261223.html#source">早期报告 ↗</a><a class="origin" href="pi-v8-context-replay-20261223.md">六节原始对照表 ↗</a><a data-reset="" href="#s1-4">接着读实验 04 →</a><a href="#find">筛选实验 ↑</a></div>
+<div class="source forstudy"><a class="origin" href="pi-v8-three-cases-20261223/samples.csv">换记录对照 ↗</a><a class="origin" href="pi-v8-three-cases-20261223/history.csv">原验证轮数 ↗</a><a class="origin" href="pi-v8-context-replay-20261223/samples.csv">逐轮次数 ↗</a><a class="origin" href="pi-v8-context-replay-20261223.html#source">早期报告 ↗</a><a class="origin" href="pi-v8-context-replay-20261223.md">六节原始对照表 ↗</a><a data-reset="" href="#s1-4">接着读实验 04 →</a><a href="#find">筛选实验 ↑</a><a data-reset="" href="#s2-9">只换思考会怎样？ →</a></div>
 </article><article class="study" data-qs="6,7" data-rank="6" data-stars="5" data-status="有明确结论" id="preE02">
 <div class="tagrow"><a aria-label="前期研究 E02" href="#preE02">E02</a><span class="type">把第一名换掉</span><div class="rating"><span aria-label="5 星" class="stars">★★★★★<span></span></span><span class="verdict known">有明确结论</span><a aria-label="回到星级目录，第 6 名" class="rankback" href="#ranking">总排 6 ↗</a></div><span class="qref"><a data-q="6" href="#qr6" title="只给第一名，模型会觉得信息不够吗？">Q06</a><a data-q="7" href="#qr7" title="已经重查过一次，下一次还会照着查吗？">Q07</a></span></div>
 <dl>
@@ -438,11 +480,11 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <dl>
 <dt class="background">研究背景</dt><dd class="background">干线题那次，第 170 步从 1 编号写到了 492。起点模型自己做题时没出现这么长的抄写，可能因为它走到这一列数面前时，已经写下了不同的计划。</dd>
 <dt class="ask">研究问题</dt><dd><h4>拿到第 170 步的上文，起点模型也会从头抄那列数字吗？</h4></dd>
-<dt class="extra">实验设计</dt><dd class="extra">把第 170 步前两轮的思考、请求、平均值和 979 个排好序的用时原样交给三个版本。每版接着写 8 次。连续至少 30 项的编号和值都正确，才算开始抄写。</dd>
-<dt class="extra">实验结果</dt><dd class="extra result">起点模型 2/8，第 130 步 2/8，第 170 步 1/8。另一次让三版独立从头做，有 26 次拿到长列表，没有一次达到这个标准。</dd>
+<dt class="extra">实验设计</dt><dd class="extra">在干线题第 3 轮开始前停下。把 SFT、第 130 步和第 170 步各自的前两轮记录，分别交给这三个模型。每种组合试 8 次。只在模型连续写对至少 30 项的编号和值时，才算开始抄写。</dd>
+<dt class="extra">实验结果</dt><dd class="extra result"><p>三份前两轮记录都交给了三个模型。下面先看读到长表后有没有开始抄数，再看它们有没有选择继续用工具。</p><table class="compare replay" id="copy-swap"><caption>干线题 · 连续抄对至少 30 项的次数</caption><thead><tr><th scope="col">谁提供 979 行明细和上文</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row">SFT</th><td>0/8</td><td>0/8</td><td>0/8</td></tr><tr><th scope="row">第 170 步</th><td>2/8</td><td>2/8</td><td>1/8</td></tr></tbody></table><table class="compare replay" id="line-swap"><caption>干线题 · 在第三轮请求工具的次数</caption><thead><tr><th scope="col">谁提供前两轮</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row">SFT<small>已有长表</small></th><td>8/8</td><td>7/8</td><td>7/8</td></tr><tr><th scope="row">第 130 步<small>已直接取到 777</small></th><td>0/8</td><td>0/8</td><td>1/8</td></tr><tr><th scope="row">第 170 步<small>已有长表</small></th><td>4/8</td><td>5/8</td><td>5/8</td></tr></tbody></table><p class="note compare-note">第 130 步直接取到了中位数，三版都各有 7/8 次直接答对两个值。它没把 979 行长表交给模型，所以没放进上面的抄写表。另一次让三版从头做，26 次拿到长表，没有一次达到抄写标准。</p></dd>
 <dt class="con">实验结论</dt><dd class="con">早期模型读到这份上文后也会抄数。8 次试验不能给三个版本排出稳定高低，也不能解释为什么原来一直写到第 492 项。</dd>
 </dl>
-<div class="source forstudy"><a class="origin" href="pi-v8-three-cases-20261223.html#average">早期报告 ↗</a><a data-reset="" href="#s6-1">接着读实验 52 →</a><a href="#find">筛选实验 ↑</a></div>
+<div class="source forstudy"><a class="origin" href="pi-v8-three-cases-20261223/samples.csv">三版交叉次数 ↗</a><a class="origin" href="pi-v8-three-cases-20261223.html#average">早期报告 ↗</a><a data-reset="" href="#s6-1">接着读实验 52 →</a><a href="#find">筛选实验 ↑</a></div>
 </article><article class="study" data-qs="2,5,7" data-rank="47" data-stars="4" data-status="有明确结论" id="preP03">
 <div class="tagrow"><a aria-label="前期研究 P03" href="#preP03">P03</a><span class="type">同一处再答一次</span><div class="rating"><span aria-label="4 星" class="stars">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span><a aria-label="回到星级目录，第 47 名" class="rankback" href="#ranking">总排 47 ↗</a></div><span class="qref"><a data-q="2" href="#qr2" title="开头写得长，后面就更容易停不下来吗？">Q02</a><a data-q="5" href="#qr5" title="把开头换短后，查到第一名还会再查吗？">Q05</a><a data-q="7" href="#qr7" title="已经重查过一次，下一次还会照着查吗？">Q07</a></span></div>
 <dl>
@@ -668,10 +710,10 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <dt class="background">研究背景</dt><dd class="background"><a href="#s2-3" title="实验 11 · 第 170 步模型读完文件后还在反复想，换一份更早版本写的计划会怎样？">换计划的试验</a>里，负责接着写的都是第 170 步的模型。这样能看出它会受计划影响，却看不出其他版本遇到同一段话时会怎样。早期模型也许只是平时很少写这种计划，真读到它时也可能卡住。</dd>
 <dt class="ask">研究问题</dt><dd><h4>如果四个模型都读到这份反复检查的计划，谁最容易停在思考里？</h4></dd>
 <dt class="extra">实验设计</dt><dd class="extra">让起点模型和第 130、140、170 步模型都看同一段 89 个 token 的计划和相同的文件结果，各接着写 24 次。再分别换成起点和第 130 步的计划重做。</dd>
-<dt class="extra">实验结果</dt><dd class="extra result">读第 170 步的原计划，四版依次卡住 <strong>2、3、5、10 次</strong>。换成另外任一份，四版都没卡住。另一个每版只做 8 次的批次中，原计划下依次卡住 0、4、5、3 次。</dd>
+<dt class="extra">实验结果</dt><dd class="extra result"><p>这次只替换模型第一轮写的思考。第 170 步请求读取的两个文件、请求顺序、工具返回的内容和换行全部保留。各版从第二轮开头接着写，统计用完 1,056 个 token 仍没结束思考的次数。</p><table class="compare replay" id="plan-swap"><caption>晨班题 · 只换第一轮思考，第二轮卡住多少次？</caption><thead><tr><th scope="col">思考由谁写</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 140 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row">SFT<small>87 个 token</small></th><td>0/24</td><td>0/24</td><td>0/24</td><td>0/24</td></tr><tr><th scope="row">第 130 步<small>12 个 token</small></th><td>0/24</td><td>0/24</td><td>0/24</td><td>0/24</td></tr><tr><th scope="row">第 170 步<small>89 个 token</small></th><td>2/24</td><td>3/24</td><td>5/24</td><td>10/24</td></tr></tbody></table><p class="note compare-note">只看最后一列。第 170 步读自己的计划，卡住 10/24 次。换成 SFT 那段几乎一样长的计划，变为 0/24。这里还没查数据库，不能据此断定有了答案以后也不会重查。另一批每版各试 8 次，用第 170 步原计划时四版分别卡住 0、4、5、3 次。</p></dd>
 <dt class="con">实验结论</dt><dd class="con">同一段文字可以让不同版本遇到不同程度的困难。小批次的排序会变，不能据此认定训练到某一步就突然变差。</dd>
 </dl>
-<div class="source forstudy"><span>原记录</span><a class="origin" href="pi-v8-19q-q18-20261224.md">Q18 ↗</a><a class="origin" href="pi-v8-19q-b01-20261224.md">B01 ↗</a><a href="#find">筛选实验 ↑</a></div>
+<div class="source forstudy"><a class="origin" href="pi-v8-19q-b01-20261224/fixed.csv">分批对照表 ↗</a><span>原记录</span><a class="origin" href="pi-v8-19q-q18-20261224.md">Q18 ↗</a><a class="origin" href="pi-v8-19q-b01-20261224.md">B01 ↗</a><a href="#find">筛选实验 ↑</a><a data-reset="" href="#s4-1">对照整份记录 →</a></div>
 </article>
 <article class="study" data-qs="3,18" data-rank="58" data-stars="4" data-status="有明确结论" id="s2-10">
 <div class="tagrow"><a aria-label="研究条目 18" href="#s2-10">实验 18</a><span class="type">看第一个词的概率</span><div class="rating"><span aria-label="4 星" class="stars">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span><a aria-label="回到星级目录，第 58 名" class="rankback" href="#ranking">总排 58 ↗</a></div><span class="qref"><a data-q="3" href="#qr3" title="改一个动词、换句式、合并计划，哪个变化有用？">Q03</a><a data-q="18" href="#qr18" title="训练到什么阶段，明显重复开始增多？">Q18</a></span></div>
@@ -782,10 +824,10 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <dt class="background">研究背景</dt><dd class="background"><a href="#s3-7" title="实验 26 · 换成短计划后，模型只是开始查数了，还是最后也答对了？">换短计划后多答对的 8 次</a>，原先全都卡在查数据库之前。最早引起我们注意的晨班题却已经查到了“签收，14 条”。这时模型手里有了答案，仍然选择继续查。我们需要单独看它刚收到第一名的那一刻。</dd>
 <dt class="ask">研究问题</dt><dd><h4>同样看到“签收 14”，早期和后期模型都知道该怎么答吗？</h4></dd>
 <dt class="extra">实验设计</dt><dd class="extra">拿出起点、第 130 步和第 170 步做晨班题时的前两轮，包括各自发出的查询和实际结果。三份记录分别交给这三个模型，各让它们再写 8 次。</dd>
-<dt class="extra">实验结果</dt><dd class="extra result">前两个版本的记录里有三项计数，三个模型各 8 次都直接答对。第 170 步只查到“签收 14”，三个模型也分别有 <strong>8、7、8 次</strong>直接答对。</dd>
+<dt class="extra">实验结果</dt><dd class="extra result"><p>三份真实记录都在查出第一名后停下。<strong>横着看</strong>，同一份记录换谁来答。<strong>竖着看</strong>，同一个模型读到不同记录会怎样。每格各试 8 次，只看下一条消息是否直接答对“签收”。</p><table class="compare replay" id="morning-swap"><caption>晨班题 · 直接答对第一名的次数</caption><thead><tr><th scope="col">谁提供前两轮</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row">SFT<small>按数量排好，14、12、8</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row">第 130 步<small>三个环节分别是 8、12、14</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row">第 170 步<small>只显示第一名“签收 14”</small></th><td>8/8</td><td>7/8</td><td>8/8</td></tr></tbody></table><p class="note compare-note">看最后一列。第 170 步接手三份记录，三组都答对 8/8。<a data-reset="" href="#preE01">前期 E01</a> 另一次试了 16 次，接手第 170 步记录时答对 14/16。两批各自报告，不能把这 8 次当作 16 次之外的独立样本再加上去。</p><p class="note compare-note">模型除了写思考，还要决定执行什么查询。数据库按命令返回数据。模型让它只列第一名，下一轮就只能读到“签收 14”。让它列出全部计数，下一轮就能读到三个数字。换整份记录会同时换掉思考、命令和返回内容。<a data-reset="" href="#s2-9">看只换思考、不换工具记录的对照 →</a></p><p class="note compare-note"><b>还值得做什么？</b> 这三行几乎次次答对，重复测这三行很难看出差距。更有用的是从<a data-reset="" href="#s4-4">查询和回复相同、后来却有的重查有的交卷的记录</a>里挑几对。固定同一模型、同一份查询和回复，只对调发出查询前的那段思考。用相同抽样设置，分开看第一次重查和最终答对有没有改变。这是后续建议。</p></dd>
 <dt class="con">实验结论</dt><dd class="con">原来出错的那份记录，停在刚查到第一名的地方，模型仍有能力接着答对。看到这份结果不一定会重查。</dd>
 </dl>
-<div class="source forstudy"><span>原记录</span><a class="origin" href="pi-v8-three-cases-20261223.html">三题全程复查 ↗</a><a href="#find">筛选实验 ↑</a></div>
+<div class="source forstudy"><a class="origin" href="pi-v8-three-cases-20261223/samples.csv">三版交叉次数 ↗</a><span>原记录</span><a class="origin" href="pi-v8-three-cases-20261223.html">三题全程复查 ↗</a><a href="#find">筛选实验 ↑</a><a data-reset="" href="#preE01">回看 E01 →</a></div>
 </article>
 <article class="study" data-qs="5,6" data-rank="104" data-stars="3" data-status="没有明确结论" id="s4-2">
 <div class="tagrow"><a aria-label="研究条目 28" href="#s4-2">实验 28</a><span class="type">事后再改计划</span><div class="rating"><span aria-label="3 星" class="stars">★★★<span>☆☆</span></span><span class="verdict pending">没有明确结论</span><a aria-label="回到星级目录，第 104 名" class="rankback" href="#ranking">总排 104 ↗</a></div><span class="qref"><a data-q="5" href="#qr5" title="把开头换短后，查到第一名还会再查吗？">Q05</a><a data-q="6" href="#qr6" title="只给第一名，模型会觉得信息不够吗？">Q06</a></span></div>
@@ -993,10 +1035,10 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <dt class="background">研究背景</dt><dd class="background">晨班题拿到“签收 14”就能交卷。第三题即使查到揽收有 982 条记录，算出要找第 148 行，也还不知道那一行的用时。两道题都可能在拿到数字后继续查，只数工具用了几次，很容易把必要的取数也算成重复。</dd>
 <dt class="ask">研究问题</dt><dd><h4>已经查过一次了，模型继续调用工具就一定有问题吗？</h4></dd>
 <dt class="extra">实验设计</dt><dd class="extra">分别给三个模型看取数过程的不同阶段。有的只拿到有效条数，有的已算出行号，有的已经拿到三个用时。起点、第 130 步、第 170 步在每处各写 8 次。</dd>
-<dt class="extra">实验结果</dt><dd class="extra result">只知道条数或行号时，三个模型都 <strong>8 次全部继续查</strong>。给起点模型当时拿到的三个值，三版各有 8、8、7 次直接答对。给第 130 步取齐后的记录，三版都 8 次答对。</dd>
+<dt class="extra">实验结果</dt><dd class="extra result"><p>第一次查询后，三版拿到的信息都还不够。到了真正取齐数值的时候，再让它们接着写，动作就变了。</p><table class="compare replay" id="p15-swap"><caption>三项用时 · 读完前两轮后继续调用工具的次数</caption><thead><tr><th scope="col">谁的记录，已查到什么</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row">SFT<small>各环节有多少条有效记录</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row">第 130 步<small>有效条数和目标行号</small></th><td>8/8</td><td>8/8</td><td>8/8</td></tr><tr><th scope="row">第 170 步<small>九份列名，没有数据</small></th><td>6/8</td><td>6/8</td><td>8/8</td></tr></tbody></table><table class="compare replay" id="p15-ready"><caption>读到三个用时 31、32、259 后，直接答对的次数</caption><thead><tr><th scope="col">谁提供查齐后的记录</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 170 步</th></tr></thead><tbody><tr><th scope="row">SFT</th><td>8/8</td><td>8/8</td><td>7/8</td></tr><tr><th scope="row">第 130 步</th><td>8/8</td><td>8/8</td><td>8/8</td></tr></tbody></table><p class="note compare-note">第 170 步原来一直没拿齐三个用时，所以第二张表没有它提供的那一行。人为补上数字是<a data-reset="" href="#s5-9">另一项实验</a>。</p></dd>
 <dt class="con">实验结论</dt><dd class="con">只知道要取第几行时，继续查是完成任务的必要步骤。判断一次查询是否多余，要看它还能补回什么信息。</dd>
 </dl>
-<div class="source forstudy"><span>原记录</span><a class="origin" href="pi-v8-three-cases-20261223.html">三题全程复查 ↗</a><a href="#find">筛选实验 ↑</a></div>
+<div class="source forstudy"><a class="origin" href="pi-v8-three-cases-20261223/samples.csv">三版交叉次数 ↗</a><span>原记录</span><a class="origin" href="pi-v8-three-cases-20261223.html">三题全程复查 ↗</a><a href="#find">筛选实验 ↑</a></div>
 </article>
 <article class="study" data-qs="13" data-rank="70" data-stars="4" data-status="有明确结论" id="s5-9">
 <div class="tagrow"><a aria-label="研究条目 47" href="#s5-9">实验 47</a><span class="type">减少相同的空结果</span><div class="rating"><span aria-label="4 星" class="stars">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span><a aria-label="回到星级目录，第 70 名" class="rankback" href="#ranking">总排 70 ↗</a></div><span class="qref"><a data-q="13" href="#qr13" title="读到空结果后，模型能不能把错误的查询改对？">Q13</a></span></div>
