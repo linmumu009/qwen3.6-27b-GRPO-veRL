@@ -277,7 +277,10 @@ class PiWorkspaceTool(BaseTool):
         state = await self._state(agent_data)
         started = time.monotonic()
         try:
-            response, ok = await _workspace_io(self._execute_sync, state.path, parameters)
+            if state.environment_id.startswith("sft/PI04N"):
+                response, ok = await _workspace_io(self._execute_pi04, state.path, parameters)
+            else:
+                response, ok = await _workspace_io(self._execute_sync, state.path, parameters)
         except Exception as exc:
             response = f"{type(exc).__name__}: {exc}"
             ok = False
@@ -377,6 +380,17 @@ class PiWorkspaceTool(BaseTool):
         # veRL releases a BaseTool after every call. The shared workspace is
         # intentionally released once by PiAgentLoop after the whole trajectory.
         del instance_id, kwargs
+
+    def _execute_pi04(self, workspace, parameters):
+        # Keep the same four schemas. Never expose sibling packs or the private parquet via a shell.
+        if self.operation == "bash":
+            from llin_verl.pi04_evidence import read_only_bash
+            return read_only_bash(workspace, parameters.get("command"))
+        if self.operation in ("write", "edit"):
+            path = resolve_workspace_path(workspace, parameters.get("path")).relative_to(workspace.resolve())
+            if path.parts[:1] in (("documents",), ("schema_dictionary.md",), ("logistics.sqlite",)):
+                raise PermissionError("PI input is read-only")
+        return self._execute_sync(workspace, parameters)
 
     def _execute_sync(self, workspace: Path, parameters: dict[str, Any]) -> tuple[str, bool]:
         if self.operation == "bash":

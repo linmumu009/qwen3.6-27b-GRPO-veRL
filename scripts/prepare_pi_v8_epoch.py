@@ -23,6 +23,9 @@ from scripts.prepare_pi_v8_grpo import require
 def prepare_inputs(bundle, out):
     # The launcher has verified the frozen bundle. Never rewrite it or combine the splits.
     out.mkdir(parents=True, exist_ok=False)
+    if (bundle / "validation04.parquet").is_file():
+        from scripts.prepare_pi04 import prepare_dual
+        return prepare_dual(bundle, out)
     seen = set()
     for split, expected in (("train", 800), ("validation", 200)):
         table = pq.read_table(bundle / f"{split}.parquet")
@@ -275,7 +278,12 @@ def check_selection_storage(out, keep):
     selection.mkdir(parents=True, exist_ok=True)
     require(not (selection / "index.json").exists(), "use a fresh selection directory for a new run")
     # A new best must fit alongside its predecessor until the commit point.
-    estimate = 2 * 460 + (keep + 1) * 52
+    changes = selection / "changes"
+    separate = changes.is_dir() and changes.stat().st_dev != selection.stat().st_dev
+    if separate:
+        require(shutil.disk_usage(changes).free >= (keep + 1) * 52 * 2**30,
+                "insufficient reserve for change checkpoints")
+    estimate = 2 * 460 + (0 if separate else (keep + 1) * 52)
     free = shutil.disk_usage(selection).free // 2**30
     if free < estimate:
         advice = (f"PI checkpoint selection needs about {estimate} GiB, {free} GiB available. "
@@ -342,6 +350,8 @@ def main():
     if probe:
         print(f"PI v8 reward probe, {4 * int(os.environ['TOTAL_TRAINING_STEPS'])} training prompts, "
               f"{os.environ.get('PI_V8_PROBE_VALIDATION', '8')} validation prompts, no checkpoints")
+    elif (args.out / "validation_groups.json").exists():
+        print("PI 04 train=800 validation=04:200+01:200 selection=04 initial, periodic and final")
     else:
         print("PI v8 guided train=800 validation=200, validate initial, periodic and final policy")
 

@@ -12,10 +12,11 @@ import time
 from uuid import uuid4
 
 
-def validation_summary(path, step, size=200):
+def validation_summary(path, step, size=200, *, groups=None):
     """Read the same held-out IDs once each. UNKNOWN is a zero, not an exclusion."""
     ids = {}
     correct = 0
+    passed = set()
     with path.open(encoding="utf-8") as f:
         for line in f:
             row = json.loads(line)
@@ -32,6 +33,18 @@ def validation_summary(path, step, size=200):
                 raise ValueError(f"inconsistent validation row at policy {step}")
             ids[key] = (truth["contract"], truth["payload_sha256"])
             correct += int(state == "PASS")
+            if state == "PASS":
+                passed.add(key)
+    if groups is not None:
+        if (set(groups) != {"01", "04"} or any(len(g) != size for g in groups.values())
+                or len(ids) != 2 * size or {k: list(v) for k, v in ids.items()} != {**groups["01"], **groups["04"]}):
+            raise ValueError("dual validation incomplete or changed")
+        correct = len(passed.intersection(groups["04"]))
+        legacy = len(passed.intersection(groups["01"]))
+        print("[PI04_VALIDATION]", step, "04", correct, "01", legacy, "each of", size, flush=True)
+        digest = hashlib.sha256(json.dumps(groups, sort_keys=True).encode()).hexdigest()
+        return dict(step=step, correct=correct, total=size, dataset=digest,
+                    primary="04", correct01=legacy, total01=size)
     if len(ids) != size:
         raise ValueError(f"incomplete validation at policy {step}: {len(ids)} of {size}")
     digest = hashlib.sha256(json.dumps(ids, sort_keys=True).encode()).hexdigest()
@@ -240,7 +253,9 @@ def after_validation(trainer, change_pp=8, keep=3):
     config = trainer.config.trainer
     step = int(trainer.current_param_version)
     root = Path(config.default_local_dir).parent / "selection"
-    result = validation_summary(Path(config.validation_data_dir) / f"{step}.jsonl", step)
+    mapping = root.parent / "inputs/validation_groups.json"
+    groups = json.loads(mapping.read_text(encoding="utf-8")) if mapping.is_file() else None
+    result = validation_summary(Path(config.validation_data_dir) / f"{step}.jsonl", step, groups=groups)
 
     def save(path, full):
         trainer.actor_rollout_wg.save_checkpoint(

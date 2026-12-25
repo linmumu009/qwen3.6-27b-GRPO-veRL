@@ -10,6 +10,7 @@ import re
 import sqlite3
 
 from llin_verl.minimal_grounded_reward import JudgeState, _runtime_events
+from llin_verl import pi04_evidence
 from llin_verl.pi_v8_budget import EXHAUSTED, TIMEOUT
 from llin_verl.pi_reward import extract_final_assistant_answer
 from llin_verl.pi_v8_answers import (LABEL, NUMBER, clean, delta_value, explanation_claims,
@@ -157,7 +158,10 @@ def _judge(solution, truth, info, contract=CONTRACT):
     payload = truth["payload_json"]
     task = json.loads(payload)
     env = truth["environment_id"]
-    named = contract == NAMED_CONTRACT
+    evidence = contract == pi04_evidence.CONTRACT
+    named = contract == NAMED_CONTRACT or evidence
+    if evidence and env != "sft/" + task["task_id"]:
+        return _result("UNKNOWN", "pack_binding_invalid")
     if (truth["contract"] != contract or named != ("delivery" in task)
             or sha(payload) != truth["payload_sha256"]
             or named and info.get("split") != task["split"]
@@ -219,6 +223,9 @@ def _judge(solution, truth, info, contract=CONTRACT):
     hit = bool(budget and info.get("pi_v8_budget_hit"))
     if hit and not (info.get("pi_v8_behavior_valid") and info.get("pi_v8_generated") == budget):
         return _result("UNKNOWN", "unverified_budget_exhaustion")
+    if evidence:
+        state, reason = pi04_evidence.judge(final_message(solution), task, folder, events)
+        return _result(state, EXHAUSTED if hit and state == "FAIL" else reason)
     if named:
         error = answer_error(final_message(solution), task)
         if error:
@@ -290,7 +297,7 @@ def _evidence(task, folder, events, *, claims=(), named=False):
 
 def compute_score(data_source, solution_str, ground_truth, extra_info=None, **kwargs):
     """veRL entry point. No format, tool-count or partial-credit bonuses."""
-    if data_source not in (CONTRACT, NAMED_CONTRACT):
+    if data_source not in (CONTRACT, NAMED_CONTRACT, pi04_evidence.CONTRACT):
         return _result("UNKNOWN", "unexpected_dataset")
     try:
         result = _judge(solution_str, ground_truth, extra_info or {}, data_source)
@@ -312,7 +319,7 @@ def tool_rounds(info):
 
 def with_round_cost(result, info):
     """Opt-in shaping. Strict success and eligibility still drive the group gate."""
-    if result["judge_state"] != "PASS" or result["reward_contract"] == NAMED_CONTRACT:
+    if result["judge_state"] != "PASS" or result["reward_contract"] != CONTRACT:
         return result
     try:
         rounds = tool_rounds(info)
