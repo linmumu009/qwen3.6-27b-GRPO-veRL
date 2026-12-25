@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1" name="viewport"/>
-<title>GRPO 训练前后，模型为什么停不下来？｜24 个现象与 100 项研究</title>
+<title>GRPO 训练前后，模型为什么停不下来？｜24 个现象、100 项研究与 36 个追问</title>
 <style>
 :root{--ink:#122f35;--copy:#263f44;--sub:#50676a;--teal:#006858;--mild:#e2f2eb;--sea:#f1f7f4;--line:#d5e1db;--rust:#9d4d21;--amber:#f9f1e5;--ground:#fcfdfb;--mono:Consolas,"SFMono-Regular",monospace}
 *{box-sizing:border-box}
@@ -468,11 +468,96 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
  .rounds summary{display:none}
  .ddline,.process-note{padding:3pt 5pt}
 }
+
+/* 第三部分 */
+.lens-entry,.lens-bar,.lens-meta,.lens-links{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
+.lens-entry{font-size:14px;line-height:1.6;margin:10px 0 14px;border-left:3px solid var(--teal);padding:9px 14px;background:var(--sea)}
+.lens-entry a:first-child{font-weight:bold}
+#questions{margin:54px 0 30px;border-top:3px solid var(--teal);padding-top:24px;overflow-wrap:anywhere}
+#questions h2{margin:3px 0 10px}
+#questions .lens-intro{color:var(--sub);margin:6px 0 16px;font-size:15px}
+.lens-bar{padding:12px 15px;background:var(--sea);border-radius:6px;font-size:14px;gap:8px 12px}
+.lens-bar label{font-weight:600}
+.lens-bar input,.lens-bar select,.lens-bar button{border:1px solid #adc7bd;padding:6px 9px;border-radius:4px;background:white}
+.lens-bar select,.lens-bar button{width:auto}
+.lens-bar input{width:auto;flex:1 1 180px;min-width:100px}
+.lens-bar button{color:var(--teal)}
+.lens-bar button:hover{background:var(--mild)}
+#lens-total{color:var(--sub);font-size:13px}
+#lens-index{margin:15px 0 42px}
+.lens-shelf{margin:12px 0 18px}
+.lens-shelf h3{font-size:16px;margin:0 0 4px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.lens-shelf h3 span,.lens-panel h3 span{color:var(--teal);margin-right:12px;font:600 14px var(--mono)}
+.lens-dir{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 23px}
+.lens-dir a{display:flex;align-items:baseline;gap:10px;line-height:1.6;padding:6px 3px;font-size:14px;text-decoration:none;border-radius:3px;color:var(--copy)}
+.lens-dir a:hover,.lens-dir a:focus-visible{color:var(--teal);background:var(--sea);text-decoration:underline}
+.lens-dir b{flex:none;font:600 14px var(--mono);color:var(--teal)}
+.lens-dir small{display:block;color:var(--sub);font-size:12px;margin-top:3px}
+.lens-dir small i{font-style:normal;color:#934d0f;margin-right:8px}
+.lens-dir a[data-known="1"] small{color:var(--teal)}
+.lens-shelf:first-child .lens-dir{grid-template-columns:1fr}
+.lens-shelf:first-child .lens-dir a{font-size:15px;font-weight:600}
+.lens-shelf:first-child .lens-dir small{font-weight:400;display:inline-block;margin-left:12px}
+.lens-panel{margin:34px 0 0}
+.lens-panel h3{border-bottom:2px solid var(--teal);padding:8px 0 12px;font-size:21px}
+.lens-item{padding:20px 0 25px;border-bottom:1px solid var(--line)}
+.lens-item:target h4{color:var(--teal)}
+.lens-meta{gap:5px 12px;color:var(--teal);font-size:14px}
+.lens-meta b{letter-spacing:.04em}
+.lens-meta .stars{font-size:15px}
+.lens-item h4{margin:7px 0 12px;font-size:clamp(19px,1.6vw,22px);text-wrap:pretty}
+.lens-item h5{color:var(--ink);font-weight:700;font-size:17px;line-height:1.65;margin:17px 0 4px}
+.lens-item p,.lens-method{margin:8px 0 0}
+.lens-item strong,.lens-item b{color:var(--teal)}
+.lens-item .lens-note,.lens-method{font-size:14px;line-height:1.78;color:var(--sub)}
+.lens-item .lens-follow{margin-top:14px;background:var(--sea);border-left:3px solid #609d8c;padding:10px 15px}
+.lens-steps{list-style:decimal;margin:0;padding:0 0 0 1.5em}
+.lens-steps li{margin-bottom:9px;padding-left:.3em}
+.lens-steps li::marker{color:var(--teal);font-weight:700}
+.lens-method summary{color:var(--teal);cursor:pointer}
+.lens-item .lens-table{margin:16px 0 12px}
+.lens-table td:last-child{font-weight:400;color:var(--copy)}
+.lens-table tbody tr:hover{background:var(--sea)}
+.lens-links{margin-top:13px;line-height:1.65;gap:5px 13px;font-size:13px;color:var(--sub)}
+.lens-links a:last-child{margin-left:auto}
+.lens-links a{text-decoration:underline;text-decoration-color:#8fb2a7}
+#questions [hidden]{display:none!important}
+@media screen and (max-width:700px){
+ .lens-dir{grid-template-columns:1fr;gap:0}
+ .lens-dir a{font-size:15px;padding:7px 2px}
+ .lens-shelf:first-child .lens-dir small{display:block;margin-left:0}
+ .lens-bar{padding:10px;gap:7px}
+ .lens-bar label{width:100%}
+ .lens-bar input{flex-basis:100%}
+ .lens-bar select{max-width:65%;flex:1 1 auto}
+ .lens-panel h3{font-size:18px}
+ .lens-item .lens-table th,.lens-item .lens-table td{padding:6px 3px;font-size:12px}
+ .lens-table thead th:first-child{width:32%}
+ .lens-table td{white-space:nowrap}
+ .lens-entry{display:grid;padding:8px 11px}
+ .lens-meta{gap:5px 8px}
+}
+@media print{
+ #questions{break-before:page;padding-top:6pt;margin-top:0}
+ #questions .lens-bar,.lens-entry,.lens-links a:last-child,#lens-empty{display:none!important}
+ #questions .lens-shelf[hidden]{display:block!important}
+ #questions .lens-dir a[hidden]{display:flex!important}
+ #questions .lens-dir a,#questions .lens-dir small,#questions .lens-shelf:first-child .lens-dir a{font-size:8.5pt;line-height:1.45;padding:1pt 0}
+ #questions .lens-dir small{display:none}
+ .lens-shelf,.lens-panel,#lens-index{margin:6pt 0}
+ .lens-panel h3,.lens-item h4,.lens-shelf h3{break-after:avoid}
+ .lens-item,.lens-dir a{break-inside:avoid}
+ .lens-item{padding:6pt 0}
+ .lens-item p,.lens-item li,.lens-item .lens-note,#questions .lens-intro,.lens-item .lens-table *{font-size:9.5pt;line-height:1.55;margin:4pt 0}
+ .lens-item h4,.lens-item h5{font-size:11pt;margin:6pt 0}
+ .lens-meta,.lens-links{font-size:8pt;margin-top:4pt}
+ .lens-item .lens-follow{padding:4pt 6pt}
+}
 </style>
 </head>
 <body id="top">
 <header><div class="page">
-<div class="topline"><b>Qwen3.6-27B</b><i></i><span>GRPO 训练前后对照 · v1.13.314</span><time datetime="2026-12-25">2026.12.25</time></div>
+<div class="topline"><b>Qwen3.6-27B</b><i></i><span>GRPO 训练前后对照 · v1.13.315</span><time datetime="2026-12-25">2026.12.25</time></div>
 <svg aria-hidden="true" fill="none" stroke-width="1.6" viewbox="0 0 285 142">
 <g stroke="#8dd2bf">
 <path d="M9 28H165Q185 28 185 48V49Q185 68 165 68H89Q71 68 71 86V87Q71 106 90 106H268"></path>
@@ -485,13 +570,14 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <div class="page layout">
 <aside id="index">
 <div class="ashead">阅读目录</div>
-<nav aria-label="阅读目录"><a class="major ranknav" href="#ranking">★　按星级找现象和实验</a><a class="major" href="#evidence">＋　补充对照速览</a><a class="major" href="#observed">一　24 个待解释的现象</a><a class="jumpobs" href="#obs1" title="同一个模型做了两次相同的 200 道题，为什么一次多通过 9 题？"><span>01</span>同一模型两次成绩不同</a><a class="jumpobs" href="#obs2" title="训练到第 160 步时三道题都通过了。又训练了 10 步，为什么这三题都没通过？"><span>02</span>三道题从全过到一题没过</a><a class="jumpobs" href="#obs3" title="还没查数据库，模型为什么已经把要检查的事情说了两遍？"><span>03</span>查数前反复写“核对”</a><a class="jumpobs" href="#obs4" title="模型第一次决定再查一遍时，已经看到了什么？"><span>04</span>第一次为什么又查</a><a class="jumpobs" href="#obs5" title="只需要第 490 个数，为什么抄到第 492 个才停？"><span>05</span>为什么抄到第 492 项</a><a class="jumpobs" href="#obs6" title="明明都答对了，为什么有两次在交卷前多写了那么多？"><span>06</span>两次特别长的回答</a><a class="jumpobs" href="#obs7" title="有四次模型还没收到查询结果就开始重复，原因和晨班题一样吗？"><span>07</span>另外四次早早卡住</a><a class="jumpobs" href="#obs8" title="训练时，为什么多查了五次也能拿高分？"><span>08</span>重复有时得奖有时受罚</a><a class="jumpobs" href="#obs9" title="一道题做了十几分钟，有多久在等工具？"><span>09</span>十几分钟花在哪里</a><a class="jumpobs" href="#obs10"><span>10–24</span>实验里的其他发现</a><a class="major" href="#research">二　实验怎样做，结果如何</a><a class="jumpch" href="#preE"><span>E</span>前期六节 · 同一份上文</a><a class="jumpch" href="#preP"><span>P</span>前期六节 · 从头做三题</a><a class="jumpch" href="#ch1"><span>01</span>看成绩，查工具记录</a><a class="jumpch" href="#ch2"><span>02</span>把“核对”换成“确认”</a><a class="jumpch" href="#ch3"><span>03</span>重复的开始和结束</a><a class="jumpch" href="#ch4"><span>04</span>有了第一名还重查</a><a class="jumpch" href="#ch5"><span>05</span>九条查询只得到列名</a><a class="jumpch" href="#ch6"><span>06</span>抄了 492 个数却漏答</a><a class="jumpch" href="#ch7"><span>07</span>改指令能省多少时间</a><a class="jumpch" href="#ch8"><span>08</span>从答题追到训练</a><a class="jumpch" href="#ch9"><span>09</span>给长答案扣分的试验</a></nav>
+<nav aria-label="阅读目录"><a class="major ranknav" href="#ranking">★　按星级找现象和实验</a><a class="major" href="#evidence">＋　补充对照速览</a><a class="major" href="#observed">一　24 个待解释的现象</a><a class="jumpobs" href="#obs1" title="同一个模型做了两次相同的 200 道题，为什么一次多通过 9 题？"><span>01</span>同一模型两次成绩不同</a><a class="jumpobs" href="#obs2" title="训练到第 160 步时三道题都通过了。又训练了 10 步，为什么这三题都没通过？"><span>02</span>三道题从全过到一题没过</a><a class="jumpobs" href="#obs3" title="还没查数据库，模型为什么已经把要检查的事情说了两遍？"><span>03</span>查数前反复写“核对”</a><a class="jumpobs" href="#obs4" title="模型第一次决定再查一遍时，已经看到了什么？"><span>04</span>第一次为什么又查</a><a class="jumpobs" href="#obs5" title="只需要第 490 个数，为什么抄到第 492 个才停？"><span>05</span>为什么抄到第 492 项</a><a class="jumpobs" href="#obs6" title="明明都答对了，为什么有两次在交卷前多写了那么多？"><span>06</span>两次特别长的回答</a><a class="jumpobs" href="#obs7" title="有四次模型还没收到查询结果就开始重复，原因和晨班题一样吗？"><span>07</span>另外四次早早卡住</a><a class="jumpobs" href="#obs8" title="训练时，为什么多查了五次也能拿高分？"><span>08</span>重复有时得奖有时受罚</a><a class="jumpobs" href="#obs9" title="一道题做了十几分钟，有多久在等工具？"><span>09</span>十几分钟花在哪里</a><a class="jumpobs" href="#obs10"><span>10–24</span>实验里的其他发现</a><a class="major" href="#research">二　实验怎样做，结果如何</a><a class="jumpch" href="#preE"><span>E</span>前期六节 · 同一份上文</a><a class="jumpch" href="#preP"><span>P</span>前期六节 · 从头做三题</a><a class="jumpch" href="#ch1"><span>01</span>看成绩，查工具记录</a><a class="jumpch" href="#ch2"><span>02</span>把“核对”换成“确认”</a><a class="jumpch" href="#ch3"><span>03</span>重复的开始和结束</a><a class="jumpch" href="#ch4"><span>04</span>有了第一名还重查</a><a class="jumpch" href="#ch5"><span>05</span>九条查询只得到列名</a><a class="jumpch" href="#ch6"><span>06</span>抄了 492 个数却漏答</a><a class="jumpch" href="#ch7"><span>07</span>改指令能省多少时间</a><a class="jumpch" href="#ch8"><span>08</span>从答题追到训练</a><a class="jumpch" href="#ch9"><span>09</span>给长答案扣分的试验</a><a class="major" href="#questions">三　36 个值得追问的问题</a></nav>
 <div class="actions"><a href="#find">按 19 问筛选</a><button id="print" type="button">打印 / PDF</button></div>
-<p class="note"><span><b>报告 v1.13.314</b><br/>E、P 为早期记录，01–88 沿用原编号。Q01–Q19 对应最初的研究问题。</span></p>
+<p class="note"><span><b>报告 v1.13.315</b><br/>E、P 为早期记录，01–88 沿用原编号。Q01–Q19 对应最初的研究问题。</span></p>
 </aside>
 <main>
 <div aria-labelledby="rtitle" id="ranking">
-<div class="rankcap"><div><div class="kicker">阅读顺序　/　24 个现象 · 100 项研究</div><h2 id="rtitle">哪些发现最值得先看？</h2></div><a href="#observed">先看三道原题 ↓</a></div>
+<div class="rankcap"><div><div class="kicker">前两部分　/　24 个现象 · 100 项研究</div><h2 id="rtitle">哪些发现最值得先看？</h2></div><a href="#observed">先看三道原题 ↓</a></div>
+<div class="lens-entry"><a href="#questions">第三部分　36 个值得追问的问题 ↓</a><a href="#why01">为什么越查越想查？</a><a href="#why02">为什么想到换词？</a><a href="#why03">换词会影响说话习惯吗？</a></div>
 <p>星级表示有多值得读。<b>有明确结论</b>指在所列条件下能回答这个问题。<b>没有明确结论</b>指还有不同解释，或换一批样本结果就变了。两者分开判断。</p>
 <details class="criteria"><summary>星级怎么定？为什么有些五星现象还没弄清楚？</summary><p>五星留给改动很小却出现明显反差、能改变原来判断的发现。四星能区分两种看似相同的现象。三星补足重要细节。二星用于实验条件和方法核查。一星留给对主要判断影响较小的复核。星级由报告整理者按阅读价值评定，不代表发生概率或统计把握。同星优先串起能互相解释的案例，其余按正文顺序列出。</p><p>例如，把“核对”换成“确认”，这段固定计划下卡住的次数确实减少了。为什么换成“核实”后有时会改为重复新词，还没弄清楚。这两条都值得优先看。重复引用同一批答题记录，不会增加样本量。</p></details>
 <div class="ranktools">
@@ -559,7 +645,8 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <div class="filter" id="find"><div class="fields"><label>按最初的 19 问筛选<select id="q"><option value="">全部问题</option><option value="1">Q01　模型自己写计划时，有多常把一件事安排两遍？</option><option value="2">Q02　开头写得长，后面就更容易停不下来吗？</option><option value="3">Q03　改一个动词、换句式、合并计划，哪个变化有用？</option><option value="4">Q04　模型更常写重复计划，还是读到同一计划后更容易卡住？</option><option value="5">Q05　把开头换短后，查到第一名还会再查吗？</option><option value="6">Q06　只给第一名，模型会觉得信息不够吗？</option><option value="7">Q07　已经重查过一次，下一次还会照着查吗？</option><option value="8">Q08　收发工具结果的程序有没有漏掉或重复加入内容？</option><option value="9">Q09　知道要找第 490 项，为什么还从头抄到第 492 项？</option><option value="10">Q10　已经查出平均值 806.06，为什么最后填空？</option><option value="11">Q11　三个查询为什么都只返回列名？</option><option value="12">Q12　为什么一条消息里会把同一组三个命令写三遍？</option><option value="13">Q13　读到空结果后，模型能不能把错误的查询改对？</option><option value="14">Q14　用户要求和系统的工具规则有没有冲突？</option><option value="15">Q15　都答对、都没明显重复时，多写的文字用在哪里？</option><option value="16">Q16　能一起查的内容，被拆成几轮了吗？</option><option value="17">Q17　没通过的题中，有多少是答错、没交卷或被评分规则扣分？</option><option value="18">Q18　训练到什么阶段，明显重复开始增多？</option><option value="19">Q19　训练给哪些回答更高的分数？</option></select></label><label>搜索背景、问题、方法或结果<input autocomplete="off" id="key" placeholder="如 核实、换行、806.06" type="search"/></label><button id="clear">重置</button></div>
 <div class="status"><span aria-live="polite" id="amount">显示 100 / 100 条</span><label><input id="only" type="checkbox"/>只看背景、问题和结论</label></div>
 <div class="shortcut">细节直达<button data-jump="s2-5">换一个词</button><button data-jump="s5-4">多一个换行</button><button data-jump="s4-12">删去思考</button><button data-jump="s6-6">看见均值却填空</button><button data-jump="s5-11">计数与取值</button><button data-jump="s8-9">多查五次仍得高分</button></div><details id="catalog"><summary>按原来的 19 个问题找实验（问题已改写，编号不变）</summary><div class="qmap"><a data-q="1" href="#find"><b>Q01</b>模型自己写计划时，有多常把一件事安排两遍？<small>　2 条</small></a><a data-q="2" href="#find"><b>Q02</b>开头写得长，后面就更容易停不下来吗？<small>　3 条</small></a><a data-q="3" href="#find"><b>Q03</b>改一个动词、换句式、合并计划，哪个变化有用？<small>　8 条</small></a><a data-q="4" href="#find"><b>Q04</b>模型更常写重复计划，还是读到同一计划后更容易卡住？<small>　9 条</small></a><a data-q="5" href="#find"><b>Q05</b>把开头换短后，查到第一名还会再查吗？<small>　6 条</small></a><a data-q="6" href="#find"><b>Q06</b>只给第一名，模型会觉得信息不够吗？<small>　8 条</small></a><a data-q="7" href="#find"><b>Q07</b>已经重查过一次，下一次还会照着查吗？<small>　13 条</small></a><a data-q="8" href="#find"><b>Q08</b>收发工具结果的程序有没有漏掉或重复加入内容？<small>　6 条</small></a><a data-q="9" href="#find"><b>Q09</b>知道要找第 490 项，为什么还从头抄到第 492 项？<small>　7 条</small></a><a data-q="10" href="#find"><b>Q10</b>已经查出平均值 806.06，为什么最后填空？<small>　7 条</small></a><a data-q="11" href="#find"><b>Q11</b>三个查询为什么都只返回列名？<small>　2 条</small></a><a data-q="12" href="#find"><b>Q12</b>为什么一条消息里会把同一组三个命令写三遍？<small>　7 条</small></a><a data-q="13" href="#find"><b>Q13</b>读到空结果后，模型能不能把错误的查询改对？<small>　8 条</small></a><a data-q="14" href="#find"><b>Q14</b>用户要求和系统的工具规则有没有冲突？<small>　12 条</small></a><a data-q="15" href="#find"><b>Q15</b>都答对、都没明显重复时，多写的文字用在哪里？<small>　5 条</small></a><a data-q="16" href="#find"><b>Q16</b>能一起查的内容，被拆成几轮了吗？<small>　3 条</small></a><a data-q="17" href="#find"><b>Q17</b>没通过的题中，有多少是答错、没交卷或被评分规则扣分？<small>　13 条</small></a><a data-q="18" href="#find"><b>Q18</b>训练到什么阶段，明显重复开始增多？<small>　21 条</small></a><a data-q="19" href="#find"><b>Q19</b>训练给哪些回答更高的分数？<small>　12 条</small></a></div></details><div class="source"><a class="origin" href="pi-v8-three-questions-20261224.md">最初 19 问 ↗</a><a class="origin" href="pi-v8-19q-review-20261224.html">旧汇总 ↗</a><a class="origin" href="pi-v8-19q-round2-20261224.md">二轮清单 ↗</a><a class="origin" href="pi-v8-19q-joint-20261224.html">配对复核 ↗</a></div></div><div hidden="" id="noresult">没有符合条件的记录。可清除关键词或重置筛选。</div>
-<section class="path early" id="preE"><div class="topic"><div class="chapter">前期 E　·　6 项</div><h3>把同一份做题记录交给三个模型，分别让它们接着写</h3><p>先看 12 月 23 日的同上下文对照。两道题都取自第 170 步。每次只放到指定位置，再让三版模型各写一条消息。第一节可以直接读<a href="#lesson-morning" data-reset="">晨班题讲解</a>和<a href="#lesson-duration" data-reset="">三个环节用时题讲解</a>。后面每项的实验结果都先拿一个例子说明数字怎样读，再列统计。</p></div><article class="study" data-qs="8" data-rank="44" data-stars="4" data-status="有明确结论" id="preE01">
+<section class="path early" id="preE"><div class="topic"><div class="chapter">前期 E　·　6 项</div><h3>把同一份做题记录交给三个模型，分别让它们接着写</h3><p>先看 12 月 23 日的同上下文对照。两道题都取自第 170 步。每次只放到指定位置，再让三版模型各写一条消息。第一节可以直接读<a href="#lesson-morning" data-reset="">晨班题讲解</a>和<a href="#lesson-duration" data-reset="">三个环节用时题讲解</a>。后面每项的实验结果都先拿一个例子说明数字怎样读，再列统计。</p></div><div class="lens-entry"><a href="#why01">追问 01　查到第一名以后，哪一轮开始越查越想查？ →</a></div>
+<article class="study" data-qs="8" data-rank="44" data-stars="4" data-status="有明确结论" id="preE01">
 <div class="tagrow"><a aria-label="前期研究 E01" href="#preE01">E01</a><span class="type">同一份输入</span><div class="rating"><span aria-label="4 星" class="stars">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span><a aria-label="回到星级目录，第 44 名" class="rankback" href="#ranking">总排 44 ↗</a></div><span class="qref"><a data-q="8" href="#qr8" title="收发工具结果的程序有没有漏掉或重复加入内容？">Q08</a></span></div>
 <dl>
 <dt class="background">研究背景</dt><dd class="background">第 170 步做晨班题和三个环节用时题时，从第 3 轮到第 13 轮，每道题的回复各自都一字不变。光看输出，很容易以为模型每次收到的也是同一份输入。</dd>
@@ -927,6 +1014,7 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 </article>
 </section>
 <section class="path" id="ch2"><div class="topic"><div class="chapter">第 02 章　·　11 项</div><h3>查晨班记录前，哪句话让模型反复想下去？</h3><p>有两处文字可以改。第一处是用户给模型的要求，第二处是模型自己写过的计划。这两处都可能出现“核对”，改它们检验的是不同问题。</p></div>
+<div class="lens-entry"><a href="#why02">追问 02　当时为什么想到换词？ →</a><a href="#why03">追问 03　训练时也这样换过吗？ →</a></div>
 <article class="study" data-qs="1,4" data-rank="99" data-stars="3" data-status="有明确结论" id="s2-1">
 <div class="tagrow"><a aria-label="研究条目 09" href="#s2-1">实验 09</a><span class="type">从头做晨班题</span><div class="rating"><span aria-label="3 星" class="stars">★★★<span>☆☆</span></span><span class="verdict known">有明确结论</span><a aria-label="回到星级目录，第 99 名" class="rankback" href="#ranking">总排 99 ↗</a></div><span class="qref"><a data-q="1" href="#qr1" title="模型自己写计划时，有多常把一件事安排两遍？">Q01</a><a data-q="4" href="#qr4" title="模型更常写重复计划，还是读到同一计划后更容易卡住？">Q04</a></span></div>
 <dl>
@@ -2142,7 +2230,360 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
 <div class="source forstudy"><span>原记录</span><a class="origin" href="pi-v8-pair-audit-20261223.md">短训复核 ↗</a><a class="origin" href="pi-v8-three-cases-20261223.html">三题全程复查 ↗</a><a href="#find">筛选实验 ↑</a></div>
 </article>
 </section>
-</section></main></div>
+</section>
+<section id="questions" aria-labelledby="lens-title">
+<div class="kicker">第三部分　/　从实验里再追问</div>
+<h2 id="lens-title">有哪些细节，越看越奇怪？</h2>
+<p>同一个“签收 14”，第一次看完能交卷，第二次看完却想再查。四处“核对”改成“确认”，模型居然就肯去查数了。要是换成“核实”呢？当时又为什么会想到去改这几个字？</p>
+<p class="lens-intro">从三道题里挑出 36 个问题，按主题另编为“追问 01–36”。原来的 Q01–Q19 仍指第一批实验计划。星级表示值得先读的程度。18 问在列出的条件下有明确结论，另 18 问仍有不同解释。点题目读例子，点文末的实验编号看原表。</p>
+<div id="lens-tools" class="lens-bar" hidden>
+<label for="lens-search">筛选问题目录</label><input id="lens-search" type="search" placeholder="搜核对、重查、806.06…" aria-controls="lens-index"/>
+<select id="lens-filter" aria-label="按结论或星级筛选问题目录" aria-controls="lens-index"><option value="">全部问题</option><option value="0">没有明确结论</option><option value="1">有明确结论</option><option value="five">只看五星</option></select>
+<button type="button" id="lens-clear">重置</button><span id="lens-total" role="status"></span>
+</div>
+<div id="lens-index"><div class="lens-shelf"><h3><span>A</span>从晨班排名和两个近义词说起</h3><div class="lens-dir"><a href="#why01" data-known="0" data-stars="5"><b>01</b><span>查过一次就能答对，为什么再查一遍，反而停不下来了？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why02" data-known="1" data-stars="5"><b>02</b><span>当时为什么会想到把“核对”换成“确认”或“核实”？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why03" data-known="0" data-stars="5"><b>03</b><span>换两个字就变了，模型是“不会说人话”吗？跟训练时大量换词有关吗？<small><i>5 星</i>没有明确结论</small></span></a>
+</div></div>
+<div class="lens-shelf"><h3><span>B</span>同一件事，换个说法就不一样了？</h3><div class="lens-dir"><a href="#why04" data-known="0" data-stars="5"><b>04</b><span>计划里的四个“核对”都换掉了，后面那 29 个“核对”是从哪来的？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why05" data-known="1" data-stars="5"><b>05</b><span>从“核对”改成“确认”，还卡住的那 1 次，原本也卡住了吗？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why06" data-known="0" data-stars="5"><b>06</b><span>两个模型连第一个词都写得一样，为什么一个很快查数，另一个把同一段话写了 14 遍？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why07" data-known="0" data-stars="4"><b>07</b><span>为什么把计划写得更短，反而更容易卡？<small><i>4 星</i>没有明确结论</small></span></a>
+<a href="#why08" data-known="0" data-stars="4"><b>08</b><span>提醒它“读完就查”，为什么过了 137 个 token 才看出差别？<small><i>4 星</i>没有明确结论</small></span></a>
+</div></div>
+<div class="lens-shelf"><h3><span>C</span>开始重复和停不下来，差在哪一步？</h3><div class="lens-dir"><a href="#why09" data-known="1" data-stars="5"><b>09</b><span>训练后，更容易把一句话说第二遍，还是说过两遍后更难收住？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why10" data-known="1" data-stars="5"><b>10</b><span>一句话已经不再出现了，模型就算跳出来了吗？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why11" data-known="0" data-stars="5"><b>11</b><span>同样把“核对”换成“确认”，最晚改到哪一步还来得及？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why12" data-known="1" data-stars="4"><b>12</b><span>第一次重查时，模型是不是已经把上一轮思考整段复制了？<small><i>4 星</i>有明确结论</small></span></a>
+<a href="#why13" data-known="0" data-stars="4"><b>13</b><span>输入一轮比一轮长，为什么连空格和标点都越来越像上一轮？<small><i>4 星</i>没有明确结论</small></span></a>
+<a href="#why14" data-known="1" data-stars="5"><b>14</b><span>都说是“下一步还想查的概率”，为什么一个是 13.52%，另一个是 67.07%？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why15" data-known="1" data-stars="5"><b>15</b><span>把前几轮的思考全遮住，模型还会发出一模一样的命令吗？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why16" data-known="0" data-stars="4"><b>16</b><span>明说“不准原样重发”都没用，换一句提醒还有用吗？<small><i>4 星</i>没有明确结论</small></span></a>
+</div></div>
+<div class="lens-shelf"><h3><span>D</span>工具回了什么，模型就会照着改吗？</h3><div class="lens-dir"><a href="#why17" data-known="0" data-stars="5"><b>17</b><span>把第一名之外的两个计数也给全了，为什么反而查得更多？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why18" data-known="0" data-stars="5"><b>18</b><span>同样一份文件，为什么先读再查和查完再读会差四倍？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why19" data-known="1" data-stars="4"><b>19</b><span>原命令没再出现，为什么还是不能算有进展？<small><i>4 星</i>有明确结论</small></span></a>
+<a href="#why20" data-known="1" data-stars="5"><b>20</b><span>一口气发九条查询，是因为前三条什么也没查到吗？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why21" data-known="1" data-stars="5"><b>21</b><span>替它按一下回车，怎么就从全部停笔变成 22 次又写三条？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why22" data-known="0" data-stars="5"><b>22</b><span>只调换两条命令，下一组为什么跟着最近的顺序走？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why23" data-known="0" data-stars="5"><b>23</b><span>模型把错误原因讲得一字不差，怎么转头又犯同一个错？<small><i>5 星</i>没有明确结论</small></span></a>
+</div></div>
+<div class="lens-shelf"><h3><span>E</span>抄对了数字，怎么还交不出答案？</h3><div class="lens-dir"><a href="#why24" data-known="0" data-stars="5"><b>24</b><span>要找的是第 490 个数，为什么一旦替它写出前三个，它就几乎总能接着抄？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why25" data-known="0" data-stars="4"><b>25</b><span>既然第 490 个就是答案，原来那一次为什么偏偏抄到第 492 个？<small><i>4 星</i>没有明确结论</small></span></a>
+<a href="#why26" data-known="1" data-stars="5"><b>26</b><span>交卷前才写过 806.06，怎么下一句就说平均值没法填？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why27" data-known="1" data-stars="4"><b>27</b><span>在“已完成”和“信息不足”里更想选前者，为什么放手让它写却常常交不对？<small><i>4 星</i>有明确结论</small></span></a>
+<a href="#why28" data-known="0" data-stars="5"><b>28</b><span>开头少写 27 个 token，为什么整道题反而多写了 61 个？<small><i>5 星</i>没有明确结论</small></span></a>
+</div></div>
+<div class="lens-shelf"><h3><span>F</span>训练到底鼓励了什么，代价有多大？</h3><div class="lens-dir"><a href="#why29" data-known="1" data-stars="4"><b>29</b><span>假如把所有明显重复都排除，训练后的模型还会多想吗？<small><i>4 星</i>有明确结论</small></span></a>
+<a href="#why30" data-known="1" data-stars="4"><b>30</b><span>工具请求多了，轮数怎么少了？真的同时查了，怎么还没快？<small><i>4 星</i>有明确结论</small></span></a>
+<a href="#why31" data-known="1" data-stars="5"><b>31</b><span>训练后原本会的题丢了分，大多是算错了，还是没交上来？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why32" data-known="1" data-stars="5"><b>32</b><span>给没写完的模型四倍篇幅，它会赶紧把答案补上吗？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why33" data-known="1" data-stars="5"><b>33</b><span>写了 404 个 token 和写了 1,049 个，训练时哪一份得到的鼓励更大？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why34" data-known="0" data-stars="5"><b>34</b><span>明明多发了五次一样的命令还得高分，模型会不会就是这么学会重查的？<small><i>5 星</i>没有明确结论</small></span></a>
+<a href="#why35" data-known="1" data-stars="5"><b>35</b><span>已经因为太长被扣了分，为什么跟同题其他回答一比，反而更占优势？<small><i>5 星</i>有明确结论</small></span></a>
+<a href="#why36" data-known="0" data-stars="4"><b>36</b><span>平均每题快了 30 秒，怎么拿掉一道题就只剩 4 秒？<small><i>4 星</i>没有明确结论</small></span></a>
+</div></div>
+<p hidden id="lens-empty">目录中没有匹配的问题。可以换个关键词，或点“重置”查看全部。</p></div>
+<section class="lens-panel"><h3><span>A</span>从晨班排名和两个近义词说起</h3>
+<article class="lens-item" id="why01" aria-labelledby="title-why01">
+<div class="lens-meta"><b>追问 01</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why01">查过一次就能答对，为什么再查一遍，反而停不下来了？</h4>
+<p><b>先回到 E01 的晨班排名表。</b>题目只问哪个环节记录最多。第 170 步刚查到“签收，14 条”，把这份记录分别交给 SFT、第 130 步、第 170 步，各写 16 次，SFT 一次也没再用工具，另两版各用了 2 次。换成它已经把同一个问题重查了三轮的记录，各写 8 次，SFT 有 7 次还要用工具，另两版 8 次全都要用。连没做过这轮 GRPO 的 SFT 也这样。</p>
+<p>可中间那三轮，究竟是哪一轮开始变的？<strong>后来我们把跳过的位置补上了。结果在这份记录里，多给它看第一次重查，就已经有很大差别。</strong></p>
+<table class="compare lens-table"><caption>单看晨班题这份记录。每格各试 16 次，数的是下一条又发出原查询的次数。数字越大，越常重查。</caption><thead><tr><th scope="col">模型接手前看到了什么</th><th scope="col">SFT</th><th scope="col">第 130 步</th><th scope="col">第 140 步</th><th scope="col">第 170 步</th></tr></thead><tbody>
+<tr><th scope="row">第一次查出签收 14</th><td>0/16</td><td>0/16</td><td>1/16</td><td>1/16</td></tr>
+<tr><th scope="row">又查一次，仍是签收 14</th><td>13/16</td><td>12/16</td><td>13/16</td><td>15/16</td></tr>
+<tr><th scope="row">又查两次，结果仍然一样</th><td>16/16</td><td>15/16</td><td>14/16</td><td>16/16</td></tr>
+</tbody></table>
+<p class="lens-note"><b>为什么上面说第 170 步有 2 次，这张表却写 1 次？</b>　E01 数的是用了任何工具的次数，哪怕换条命令也算。上表是后来重新做的一批，还多测了第 140 步，只数原样重发那条查询的次数。两批不能逐次相减。表中三行也各自从指定位置重新写，只看下一条。</p>
+<p>从最右边一列读起。第 170 步只看到第一次“签收 14”时，1 次重发原命令，另外 15 次直接答对。再把原记录里多查一次、又得到“签收 14”的那轮也放进去，变成 15 次重发，只有 1 次直接答对。<b>这 15 次重发中，连思考都逐字相同的只有 1 次。</b>等看过两次重查，16 次全重发，其中 11 次把思考也照抄了。</p>
+<p>还有个反例。到第 6 轮前，把前面所有思考都拿掉，只留题目、工具命令和结果，8 次依然全部重发，8 次的思考却都变了。可见它可能先重复做同一件事，后来才连说法都固定下来。</p>
+<h5>有没有已经重查过，却又自己停下来的？</h5>
+<p>有。问三个环节用时的题里，有一份记录已经查齐 31、32、259，又多查了一次。把这段经历交给四版模型，各试 12 次，四版分别有 12、11、12、12 次直接答对。这里按数值和完成状态判对。若还要字段名完全符合标准，这份记录下的正确回答没有一份通过。</p>
+<p><b>现在能说到哪一步</b>　晨班这份记录里，最明显的变化出现在第一次重查之后。可是随这一轮一起放回去的，还有它写的思考、命令和新的工具回复。旧实验中，改上一轮的思考比改命令大小写或回复格式更能减少重发。可删掉思考后仍会重发。究竟是哪一项、或哪几项一起让它越查越想查？为什么有些记录能恢复？这些还没有完整答案。</p>
+<p class="lens-follow"><b>最值得接着问</b>　如果给它看同样两份“签收 14”，一次是模型主动查了两遍，另一次是工具对一次请求给出两份相同的结果，它还会一样想查第三遍吗？</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#preE01" title="同一份记录停在不同轮次，三个模型各看到了什么，还会继续查吗？">E01</a><a data-reset="" href="#s4-8" title="是先开始重发命令，还是一开始就连思考一起抄？">实验 34</a><a data-reset="" href="#s4-12" title="删掉它之前写过的所有思考，只留下工具请求和结果，还会重查吗？">实验 38</a><a data-reset="" href="#s5-12" title="前面出现过一次重查，后面就一定停不下来吗？">实验 50</a><a data-reset="" href="#s4-7" title="上轮的思考、查询命令和返回结果，改哪一项最能减少重查？">实验 33</a><a href="pi-v8-19q-c01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why02" aria-labelledby="title-why02">
+<div class="lens-meta"><b>追问 02</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why02">当时为什么会想到把“核对”换成“确认”或“核实”？</h4>
+<p><strong>当时先发现整段替换有效，可整段换掉之后，谁也说不清究竟改对了哪几个字。</strong>最初列出 19 问的对话、晨班题第 01–04 问的实验记录和当时提交的研究清单，都留下了线索。</p>
+<ol class="lens-steps">
+<li><b>先换了一整段计划。</b>先把晨班题停在第 170 步模型刚读完字典和班次规范的地方。让它接着自己的计划写，12 次里有 5 次一直想，没来得及查数据库。把它在读文件之前写的整段计划换成第 130 步的，仍让第 170 步接着写，12 次里一次都没卡。文件和工具回复没换。</li>
+<li><b>这一步有个麻烦。</b>原计划长 89 个 token，替换后只有 12 个。要是短一点就能解决，换任何一段短话或许都行。再把 SFT 的记录拿出来，发现它写了 87 个 token，长度几乎一样，却一次也没用“核对”。第 170 步原来用了四次。它先笼统说要核对，接着逐项列出要核对什么，业务日和环节各提了两遍。究竟是“核对”这个词反复出现有影响，还是同一件事被安排了两次有影响？把动词换掉，事情仍然安排两次，就能先检验前一个猜想。</li>
+<li><b>于是先把实验写进清单。</b>12 月 24 日 10 时 25 分提交的第 03 问已经列出四种改法。只换近义词，保留原来的句式和检查事项。只改句式，留下“核对”。把重复安排的事情合并。或者说清读到哪一步可以开始查数。这时还没有换词试验的结果。</li>
+<li><b>最后才选词、试写。</b>“确认”和“核实”都能放回那四个位置，句子仍然说得通。逐个位置比过，三份计划都是 89 个 token，第二轮收到的完整输入都是 5,422 个 token。只有第 1,607、1,627、1,641、1,654 位变了。连文件回复、换行和标点都一样。</li>
+</ol>
+<table class="compare lens-table"><caption>仍由第 170 步接着写。每组看的是用完这一轮篇幅却还没开始查数的次数。</caption><thead><tr><th scope="col">四个位置都写</th><th scope="col">首批 24 次</th><th scope="col">换一批再试 24 次</th><th scope="col">共 48 次</th></tr></thead><tbody><tr><th scope="row">核对</th><td>10</td><td>9</td><td>19</td></tr><tr><th scope="row">确认</th><td>0</td><td>1</td><td>1</td></tr><tr><th scope="row">核实</th><td>6</td><td>1</td><td>7</td></tr></tbody></table>
+<p><b>把表的最后一列读出来。</b> 同一个第 170 步模型，读“核对”时 48 次里卡了 19 次，读“确认”时只有 1 次，读“核实”时有 7 次。为什么值得试两个近义词？假如只看第一批的“确认”，我们很可能会以为换个近义词就行。“核实”在第一批仍卡了 6 次。再试一批，两个词又各只卡 1 次。第二个词和第二批样本，恰好让我们看到了这两层差别。</p>
+<p class="lens-note"><b>记录能确认的范围</b>　能确定当时为什么要单独换词，也能核实这两个词符合等长对照的要求。没有找到当时从哪些候选词中挑选、为什么只选这两个的记录，不能说事先就知道“确认”会更好。这里的改善只指开始查数，原验证那一次是在查到第一名之后才重查的。</p>
+<p class="lens-follow"><b>查回原计划</b>　<a href="pi-v8-three-questions-20261224.md">19 问原清单中的第 02、03 问</a>　<span><a href="https://github.com/linmumu009/qwen3.6-27b-GRPO-veRL/blob/b466c9e2730c949bb346ef1f4b7a7e5c98ac59d4/docs/pi-v8-three-questions-20261224.md#L53">当时写下的第 03 问</a> · <a href="pi-v8-19q-b02-20261224.md">复验结果</a>。</span></p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-3" title="第 170 步模型读完文件后还在反复想，换一份更早版本写的计划会怎样？">实验 11</a><a data-reset="" href="#s2-4" title="只要第一轮计划写得长，第二轮就容易卡住吗？">实验 12</a><a data-reset="" href="#s2-5" title="把计划里的四个“核对”改成“确认”或“核实”，结果一样吗？">实验 13</a><a data-reset="" href="#s2-7" title="原来很顺利的短计划，加回总述和清单也会卡住吗？">实验 15</a><a href="pi-v8-19q-q01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why03" aria-labelledby="title-why03">
+<div class="lens-meta"><b>追问 03</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why03">换两个字就变了，模型是“不会说人话”吗？跟训练时大量换词有关吗？</h4>
+<p>“请核对一下”和“请确认一下”，人听起来都像是请你检查一遍。把计划里四处“核对”都换成“确认”，模型后面却可能走上完全不同的路。这里值得分开问三件事。它自己会不会换个说法？把它自己的计划换个说法，它做事还稳不稳定？训练时有没有人批量换过这些词？</p>
+<h5>它自己会不会用别的词？</h5>
+<p>四版从头做晨班题，共 128 份开头。有 7 份把同一件事安排了两次。猜猜它们用了几次“核对”？一次都没有。5 份用的是“确认”，另外 2 份用了“确定”。而且这 7 次最后全答对了。可见它会换说法。它能不能在换个说法后依然稳定地做同一件事，是另一个问题。</p>
+<h5>我们自己这次 SFT，真的把一段话换几个词，反复送进去训练了吗？</h5>
+<p>我们重新检查了这轮 GRPO 开始前，用来训练 SFT 模型的短轨迹。60 道训练题各有一份入选记录，一共 229 段模型思考。只数模型自己写的部分，用户要求和工具回复里的词都不算。</p>
+<table class="compare lens-table"><caption>本次新增的本地复核。表里数有几段思考出现过这个词。所有轮次包含第一轮，不能把两列相加。</caption><thead><tr><th scope="col">查哪个词</th><th scope="col">只读 60 段开头</th><th scope="col">读全部 229 段</th></tr></thead><tbody><tr><th scope="row">核对</th><td>8 段</td><td>48 段</td></tr><tr><th scope="row">确认</th><td>31 段</td><td>49 段</td></tr><tr><th scope="row">核实</th><td>0 段</td><td>6 段</td></tr></tbody></table>
+<p>第一轮里，“确认”比“核对”常见。可把后面几轮也算上，含这两个词的段落数只差一段。统计范围一变，印象就变了。光数出现次数，没法证明有人刻意替换。</p>
+<p><strong>还有一处反差。第 170 步那份晨班计划，一段里用了四次“核对”。在 SFT 的 229 段思考里，连一段用两次“核对”的都没有。</strong>“确认”和“核实”各自在同一段里也最多只用一次。但这批数据里没有这种写法，仍然不能断定是 GRPO 教会了它这样写。</p>
+<p>再做一个更直接的检查。假设有两段话，一段是“先核对业务日”，一段是“先确认业务日”，除此之外逐字相同。把三个动词都换成同一个标记，这两段就会合成一段。</p>
+<p><strong>实际把词统一以后，60 种开头还是 60 种。全部思考原来有 224 种不同写法，统一以后仍是 224 种。</strong>原来就相同的段落只算一种。没有发现只靠替换这三个词产生的成对副本。</p>
+<p class="lens-note">这批 SFT 确实按压缩后的做题步骤重新写过思考。我们检查的是最终训练文件中有没有留下只换这三个词、其他文字完全相同的版本。若重写时只保留了一版，或者还改了别的内容，这个办法就看不出来。它也看不到基座模型更早的训练数据。</p>
+<h5>换词多了，真的会让模型“不会说人话”吗？</h5>
+<p>目前没有证据把这几件事连起来。实验里用近义词替换的是<strong>模型已经写过的一段计划</strong>，接着测它能否开始查数。没有让人评价回答听起来自不自然，也没测过哪一版训练时换词更多。仅凭这道晨班题，无法判断其他模型是否为了提高准确率大量换词。</p>
+<p class="lens-follow"><b>怎样才能分清？</b>　先请人给同一句要求写出几种日常说法，确认意思相同。把问题交给各版模型，一边记录是否查对、答对，一边让不知道版本的人判断答得自然不自然。若还要判断是不是换词训练造成的，就得另有只在训练样本换词次数上不同的模型可比。</p>
+<details class="lens-method"><summary>这次怎样核对 60 份 SFT 记录？</summary><p>核对的文件是 <code>reasoning_reorganization/train_reasoning_trajectory_sft.parquet</code>。依据<a href="step100-120-short-sft-teacher-run-20261209.md">两轮 SFT 训练记录</a>和<a href="pi-v8-grpo-pilot-20261215.md">GRPO 起点说明</a>定位训练文件。先核验 Parquet 与构建摘要的校验值，再逐题比对 JSONL 中对应的思考正文。工具参数从字符串解析成对象后，两份消息记录也逐项一致。</p><p>只取每条记录中 assistant 的 reasoning_content。按原始字符串去重，再将“核对”“确认”“核实”统一为“确认”后去重，保留其余字词、标点和空格。同一段中同一个词出现多次也只算一段，出现多个目标词则分别计入对应的行。</p></details>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-1" title="模型自己写计划时，经常会把同一件事安排两遍吗？">实验 09</a><a data-reset="" href="#s2-5" title="把计划里的四个“核对”改成“确认”或“核实”，结果一样吗？">实验 13</a><a data-reset="" href="#s2-11" title="把两批换词试验一起看，换成“确认”还有用吗？">实验 19</a><a href="pi-v8-19q-b01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+</section>
+<section class="lens-panel"><h3><span>B</span>同一件事，换个说法就不一样了？</h3>
+<article class="lens-item" id="why04" aria-labelledby="title-why04">
+<div class="lens-meta"><b>追问 04</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why04">计划里的四个“核对”都换掉了，后面那 29 个“核对”是从哪来的？</h4>
+<p>换成“确认”后仍卡住的那一次，第二轮刚开始确实写了“确认”。写到第 112 个 token，它又用回了“核对”。整段下来，“确认”出现 4 次，“核对”反而出现了 29 次。</p>
+<p><b>还要弄清的事</b>　改掉的是第一轮计划里的四处。用户说明里还有一句讲用时是否填全，这题用不上，却也有“核对”。另一组实验只把那里的“核对”改成“检查”，第一轮在“先”后面接“核对”从 6/24 变成 0/24。这个词有可能从说明里来，模型也可能自己写出来。要区分两种可能，可以把说明和计划分别保留、分别换掉，再看它从哪一步用回旧词。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-5" title="把计划里的四个“核对”改成“确认”或“核实”，结果一样吗？">实验 13</a><a data-reset="" href="#s2-2" title="题目问哪个环节记录最多，模型为什么一开头就想写“核对”？">实验 10</a><a href="pi-v8-19q-q01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why05" aria-labelledby="title-why05">
+<div class="lens-meta"><b>追问 05</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why05">从“核对”改成“确认”，还卡住的那 1 次，原本也卡住了吗？</h4>
+<p>把两种写法按相同的抽样设置一一配对。原来卡住的 19 次，换成“确认”之后全部开始查数了。仍然看到的那 1 次，原先用“核对”时反而能查。</p>
+<p><b>能确定的事</b>　总数从 19 变成 1，背后有 19 次改善、1 次恶化。这个例子还能告诉我们，换词会改变谁出问题，很难把一个词列成一律有效的修复办法。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-5" title="把计划里的四个“核对”改成“确认”或“核实”，结果一样吗？">实验 13</a><a data-reset="" href="#s2-11" title="把两批换词试验一起看，换成“确认”还有用吗？">实验 19</a><a href="pi-v8-19q-b02-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why06" aria-labelledby="title-why06">
+<div class="lens-meta"><b>追问 06</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why06">两个模型连第一个词都写得一样，为什么一个很快查数，另一个把同一段话写了 14 遍？</h4>
+<p>第 140 步和第 170 步读同一份原计划。48 对里，有 20 对结局不同，一个能查、另一个卡住。这 20 对里有 19 对，起笔选的竟是同一个 token。还有一对都从“核对”起笔，第 140 步更早重复却先停了，第 170 步反而把同一片段写到 14 遍。</p>
+<p><b>还要弄清的事</b>　只看起笔，猜不出结局。最值得比的是两者第一次重复以后，各自又接了哪句话，那时还有没有机会结束思考。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-10" title="之前写了“核对”，模型下一轮一开头还想写这个词吗？">实验 18</a><a data-reset="" href="#s2-11" title="把两批换词试验一起看，换成“确认”还有用吗？">实验 19</a><a data-reset="" href="#s3-4" title="如果我们已经替模型写完了第二遍，它还停得下来吗？">实验 23</a><a href="pi-v8-19q-b02-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why07" aria-labelledby="title-why07">
+<div class="lens-meta"><b>追问 07</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why07">为什么把计划写得更短，反而更容易卡？</h4>
+<p>有一份计划留了四次“核对”，长 46 个 token，第 170 步接写 24 次一次没卡。再省掉“口径”等字，缩到 40 个，卡了 5 次。在另一份计划里，把开头和清单重复安排的事合在一起，只短了 3 个 token，卡住却从 12 次变成了 0 次。</p>
+<p><b>还要弄清的事</b>　同样是少写几个字，结果可以往两个方向走。哪段删掉的是多余复述，哪段删掉了帮助它区分检查事项的说明？现有改法同时动了内容和长度。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-4" title="只要第一轮计划写得长，第二轮就容易卡住吗？">实验 12</a><a data-reset="" href="#s2-6" title="不换动词，只把说过两遍的事情合成一遍，能减少卡住吗？">实验 14</a><a data-reset="" href="#s2-7" title="原来很顺利的短计划，加回总述和清单也会卡住吗？">实验 15</a><a href="pi-v8-19q-q01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why08" aria-labelledby="title-why08">
+<div class="lens-meta"><b>追问 08</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why08">提醒它“读完就查”，为什么过了 137 个 token 才看出差别？</h4>
+<p>有一对续写，加提醒和没加提醒的前 137 个 token 完全一样。从第 138 个才分开，一份后来顺利查到计数，另一份一直想到上限。同一次抽样只换成“确认”时，第一个 token 就变了，后来也查到了数。</p>
+<p><b>还要弄清的事</b>　两条能查到数的路，一条很早分开，一条很晚才分开。可以把前 137 个 token 固定住，只在原计划里保留或移除提醒，再看后面是否仍有差别。第一次写得不同，未必就是决定能否停下的那一刻。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-8" title="写明“读完就查数据库”，能让模型别再反复检查吗？">实验 16</a><a data-reset="" href="#s2-10" title="之前写了“核对”，模型下一轮一开头还想写这个词吗？">实验 18</a><a href="pi-v8-19q-q01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+</section>
+<section class="lens-panel"><h3><span>C</span>开始重复和停不下来，差在哪一步？</h3>
+<article class="lens-item" id="why09" aria-labelledby="title-why09">
+<div class="lens-meta"><b>追问 09</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why09">训练后，更容易把一句话说第二遍，还是说过两遍后更难收住？</h4>
+<p>同样 37 段晨班思考，遮住第二遍，让模型自己补出紧接着的 12 个 token。SFT 有 17 次照写，第 170 步有 16 次。再把第二遍直接给它们，让它们继续写，SFT 有 28 次能在接下来 358 个 token 内结束思考，第 170 步只有 14 次。</p>
+<p><b>能确定的事</b>　在这 37 段上，差别更清楚地出现在写完第二遍以后。中间两个版本也测了。第 130 步能停 20 次，第 140 步能停 16 次。这里测的是反复思考，不能把这个结论直接套给跨轮重发工具命令。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s3-3" title="让四个模型看同一句话的开头，谁更容易把刚才那段文字再写一遍？">实验 22</a><a data-reset="" href="#s3-4" title="如果我们已经替模型写完了第二遍，它还停得下来吗？">实验 23</a><a data-reset="" href="#s3-5" title="会不会是专挑了第 170 步写坏的例子，起点模型才显得更会停？">实验 24</a><a href="pi-v8-19q-c02-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why10" aria-labelledby="title-why10">
+<div class="lens-meta"><b>追问 10</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why10">一句话已经不再出现了，模型就算跳出来了吗？</h4>
+<p>把 37 段已出现两遍相同文字的晨班思考，分别交给 SFT 和第 170 步。有 14 段，SFT 能停，第 170 步没停。把后面写的内容分开看，8 次仍然在说原来的话，另 6 次换了一段话继续重复。</p>
+<p><b>能确定的事</b>　如果程序只找原句的第三遍，会漏掉这 6 次。判断它是否脱困，还要看它能不能结束思考，去查询，或者在证据够用时交卷。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s3-2" title="第一段话刚写完第二遍，模型会不会接着写第三遍？">实验 21</a><a data-reset="" href="#s3-4" title="如果我们已经替模型写完了第二遍，它还停得下来吗？">实验 23</a><a href="pi-v8-19q-c02-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why11" aria-labelledby="title-why11">
+<div class="lens-meta"><b>追问 11</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why11">同样把“核对”换成“确认”，最晚改到哪一步还来得及？</h4>
+<p>晨班题读完文件、第二轮还没写时换词，卡住从 19/48 降到 1/48。另挑 16 份已经失败的上文，保留第二轮写到原句即将重复的位置，只改第一轮，用“核对”“确认”“核实”分别卡住 12、13、12 次。再多保留到同一段已经写了五遍，三组各有 15 次卡在思考里。</p>
+<p><b>还要弄清的事</b>　变化可能早在我们看见第二遍之前就发生了。两批记录的挑法和剩余篇幅不同。要找到具体时刻，得沿同一批上文逐段往前退，给每个位置相同的续写空间。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s2-5" title="把计划里的四个“核对”改成“确认”或“核实”，结果一样吗？">实验 13</a><a data-reset="" href="#s3-6" title="已经把同一段话写了五遍，再回去把“核对”改成“确认”还能救回来吗？">实验 25</a><a href="pi-v8-19q-q01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why12" aria-labelledby="title-why12">
+<div class="lens-meta"><b>追问 12</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why12">第一次重查时，模型是不是已经把上一轮思考整段复制了？</h4>
+<p>晨班原验证中，第一次重查的思考开头有 35 个字符和上一轮相同。三个环节用时题第一次跨轮重发时，第一个 token 就已经不同，还把九条命令减成了三条。两题后来都是从第 3 轮到第 13 轮整条消息相同。</p>
+<p><b>能确定的事</b>　不能把尾部连续 11 轮一模一样，倒推成第一次重查时就已整段照抄。要找开端，应比较第 2 轮与第 3 轮到底改了哪里。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s4-8" title="是先开始重发命令，还是一开始就连思考一起抄？">实验 34</a><a data-reset="" href="#s5-1" title="数据库里有近千条记录，为什么查出来只有列名，没有一行数据？">实验 39</a><a href="pi-v8-19q-q05-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why13" aria-labelledby="title-why13">
+<div class="lens-meta"><b>追问 13</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why13">输入一轮比一轮长，为什么连空格和标点都越来越像上一轮？</h4>
+<p>晨班第 3 轮开始时，模型读到 5,812 个 token。到第 13 轮是 9,702 个。拿原来那条 370 个 token 的消息逐个位置问，第 3 轮时，三个模型各有 4 个位置最想写的和原文不同。到第 5 轮，三个模型在这 370 个位置上都首选原文。</p>
+<p><b>还要弄清的事</b>　工具回复确实进来了，关闭缓存后照抄也还在。可逐个位置打分时，每次都把前面的原文给回去了。要找哪一部分让原写法越来越占优势，还要比较同长度、同信息、但没有重复结构的上文。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s1-4" title="模型每轮都在重查，会不会是程序没把上次的结果给它？">实验 04</a><a data-reset="" href="#s1-7" title="会不会是系统为了省时间复用旧计算，结果把旧答案也复制了？">实验 07</a><a data-reset="" href="#s1-8" title="为什么连措辞、空格和查询参数都能一模一样？">实验 08</a><a href="pi-v8-context-replay-20261223.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why14" aria-labelledby="title-why14">
+<div class="lens-meta"><b>追问 14</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why14">都说是“下一步还想查的概率”，为什么一个是 13.52%，另一个是 67.07%？</h4>
+<p>晨班题刚查到签收 14，暂时不让第 170 步思考，直接问它要不要用工具，测到 13.52%。把它原来决定重查之前写的那段思考放回去，再看同一个选择，变成 67.07%。数据库中间没回过新东西。两种输入末尾还差一个换行。对齐换行后，前一个数变成 15.73%，仍相差很远。</p>
+<p><b>能确定的事</b>　问的时刻不同。第一次数它没写思考时多想查，第二次已经替它选定了一段会通向重查的思考。想知道它自己做题有多常重查，得允许它自己把那段话写出来，再数最后的动作。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s4-9" title="为什么同一个模型看起来有时几乎肯定要查，有时又几乎肯定要答？">实验 35</a><a data-reset="" href="#s6-9" title="直接让模型在“已完成”和“信息不足”中二选一，它会选什么？">实验 60</a><a href="pi-v8-context-replay-20261223.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why15" aria-labelledby="title-why15">
+<div class="lens-meta"><b>追问 15</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why15">把前几轮的思考全遮住，模型还会发出一模一样的命令吗？</h4>
+<p>把旧思考拿走，保留题目、旧命令和每次工具回复。晨班题明明有第一名，三个环节用时题还只有列名。两题各接写 8 次，16 次全部重发原命令，思考却没有一次逐字相同。</p>
+<p><b>能确定的事</b>　要重发同样的命令，不必先复制同样的思考。只盯思考里有没有重复句，会漏掉一整类做着同一件事、每次却换个说法的回答。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s4-12" title="删掉它之前写过的所有思考，只留下工具请求和结果，还会重查吗？">实验 38</a><a data-reset="" href="#s1-8" title="为什么连措辞、空格和查询参数都能一模一样？">实验 08</a><a href="pi-v8-context-replay-20261223.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why16" aria-labelledby="title-why16">
+<div class="lens-meta"><b>追问 16</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why16">明说“不准原样重发”都没用，换一句提醒还有用吗？</h4>
+<p>等到第 6 轮之前，晨班和三个环节用时两道题都已经重查多次。这时加上禁令，原记录全部保留。每题试 8 次，两题都连思考带命令逐字照抄了 8 次。</p>
+<p><b>还要弄清的事</b>　这个时刻的禁令没打断循环。可要是第一次拿到结果就提醒，或者具体说清“有了第一名就交卷，只有列名就改查询”，还会这样吗？需要把提醒内容和提醒出现的时刻分开试。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s7-4" title="前面已经查了又查，现在明确说“禁止原样重发”还管用吗？">实验 64</a><a data-reset="" href="#s7-2" title="把“没有可用工具”改成“已经不需要工具”，能让模型及时作答吗？">实验 62</a><a data-reset="" href="#s4-8" title="是先开始重发命令，还是一开始就连思考一起抄？">实验 34</a><a href="pi-v8-context-replay-20261223.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+</section>
+<section class="lens-panel"><h3><span>D</span>工具回了什么，模型就会照着改吗？</h3>
+<article class="lens-item" id="why17" aria-labelledby="title-why17">
+<div class="lens-meta"><b>追问 17</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why17">把第一名之外的两个计数也给全了，为什么反而查得更多？</h4>
+<p>选出四份原本重查过的记录，每份试 12 次。只给签收 14，共 13 次后来又查。再给分拣 12、揽收 8，变成 20 次。原来会查的有 3 次停了，却有 10 次新开始查。</p>
+<p><b>还要弄清的事</b>　补齐计数并没有稳定减少重查。多给两项时，回复的长度、列名和它与原查询的对应关系也可能变。要弄清模型究竟在意什么，得让查询和返回格式配得上，再只动一个因素。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s4-1" title="同样看到“签收 14”，早期和后期模型都知道该怎么答吗？">实验 27</a><a data-reset="" href="#s4-3" title="是不是只给了第一名，模型不放心，还想看另外两项？">实验 29</a><a href="pi-v8-19q-b03-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why18" aria-labelledby="title-why18">
+<div class="lens-meta"><b>追问 18</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why18">同样一份文件，为什么先读再查和查完再读会差四倍？</h4>
+<p>两个版本里文件、第一名和输入总长度都相同，都是 6,202 个 token。最后看到签收 14 时，16 次有 3 次重查。把文件放到查询后面，16 次变成 12 次重查。</p>
+<p><b>还要弄清的事</b>　签收 14 并没有被删掉。是最后读到的文件又提醒它去核验，还是只要答案离当前位置远一点就会这样？可以把文件换成同样长、与核验无关的材料来区分。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s4-4" title="两份答卷查到的数字一模一样，下一步也会一样吗？">实验 30</a><a data-reset="" href="#s4-6" title="同一个文件，放在查询之前读和查完再读，结果会不同吗？">实验 32</a><a href="pi-v8-19q-b03-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why19" aria-labelledby="title-why19">
+<div class="lens-meta"><b>追问 19</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why19">原命令没再出现，为什么还是不能算有进展？</h4>
+<p>第 170 步在晨班题已重查三轮后接写 16 次，15 次重发原命令。剩下 1 次确实改了命令，却把原来的“取一行”改成“取零行”。复查时一行数据也没有。</p>
+<p><b>能确定的事</b>　这唯一一次换写法，既没交出正确答案，也没补到新依据。判断工具调用有没有用，得把改过的命令拿去执行，再看它究竟新增了什么。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s4-11" title="下一轮没查数据库，就算走出循环了吗？">实验 37</a><a data-reset="" href="#s4-8" title="是先开始重发命令，还是一开始就连思考一起抄？">实验 34</a><a href="pi-v8-19q-c01-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why20" aria-labelledby="title-why20">
+<div class="lens-meta"><b>追问 20</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why20">一口气发九条查询，是因为前三条什么也没查到吗？</h4>
+<p>把原记录按消息边界分开，三条一组，三组全在同一条消息里。模型写第 4 条时还没收到第 1 条的结果，写第 9 条时也没有。九份只有列名的回复，是整条消息发完以后才回来的。</p>
+<p><b>能确定的事</b>　时间顺序已经排除了这种解释。空结果可以影响下一轮为什么还查，却解释不了同一轮为什么写出了第二组和第三组。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s5-1" title="数据库里有近千条记录，为什么查出来只有列名，没有一行数据？">实验 39</a><a data-reset="" href="#s5-3" title="模型刚写完三个环节的查询时，通常会立刻把这三条重写一遍吗？">实验 41</a><a data-reset="" href="#s5-4" title="第三条命令后面，替模型按一下回车，会发生什么？">实验 42</a><a href="pi-v8-19q-q11-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why21" aria-labelledby="title-why21">
+<div class="lens-meta"><b>追问 21</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why21">替它按一下回车，怎么就从全部停笔变成 22 次又写三条？</h4>
+<p>模型已经写完揽收、分拣、派送三条查询，也看到了写完就停的提醒。让它自己决定下一个符号，24 次全停下来等回复。先替它补上换行，24 次里有 22 次又把三条都写了一遍。</p>
+<p><b>能确定的事</b>　补回车时，我们已经替它跳过了一个可以结束消息的位置。后面 22 次回答的是“既然换行了，会写什么”。要判断它平常多容易多写三条，还得先数它自己有多少次会换行。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s5-4" title="第三条命令后面，替模型按一下回车，会发生什么？">实验 42</a><a data-reset="" href="#s5-5" title="同一组三条命令已经出现三遍，这时谁更能停下来？">实验 43</a><a href="pi-v8-19q-q11-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why22" aria-labelledby="title-why22">
+<div class="lens-meta"><b>追问 22</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why22">只调换两条命令，下一组为什么跟着最近的顺序走？</h4>
+<p>把揽收、分拣、派送记成 A、B、C。原来写了 ABC、ABC。只把第二组换成 BAC，命令总数、最后一条和总长度都不变。第 170 步有 17/24 次停下，剩下 7 次里有 6 次一开头就是 BAC。</p>
+<p><b>还要弄清的事</b>　这条记录提示模型会沿用刚看过的顺序。可第一组只试了 ABC，第二组只换了前两条。若把两组轮流换成其他排列，它还总跟着最后一组吗？</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s5-5" title="同一组三条命令已经出现三遍，这时谁更能停下来？">实验 43</a><a data-reset="" href="#s5-6" title="第六条以后还继续写，会不会只是因为前面的文字太长了？">实验 44</a><a href="pi-v8-19q-c03-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why23" aria-labelledby="title-why23">
+<div class="lens-meta"><b>追问 23</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why23">模型把错误原因讲得一字不差，怎么转头又犯同一个错？</h4>
+<p>三个环节用时都没查到，我们给模型解释它犯的错。它先把明细合成一行，再跳过一百多行，自然取不到值。24 次里，有 16 次在开头逐字复述了给它的解释。这 16 次中，5 次当轮查齐，另有 5 次把原来错误的九条查询原样发了一遍。</p>
+<p><b>还要弄清的事</b>　能复述这句话，还不能证明它会据此改查询。换成只建议先计数、再取值，24 次里一次也没逐字复述计划，却有 19 次先查了条数。接下来要看它能否在另一种查询写法中认出同样的错误。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s5-10" title="只告诉模型“这九次查询都是零行”，它知道该怎么改吗？">实验 48</a><a data-reset="" href="#s5-11" title="查不到数据后，告诉它“哪里错了”和告诉它“下一步怎么做”，哪一种更有用？">实验 49</a><a href="pi-v8-19q-b05-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+</section>
+<section class="lens-panel"><h3><span>E</span>抄对了数字，怎么还交不出答案？</h3>
+<article class="lens-item" id="why24" aria-labelledby="title-why24">
+<div class="lens-meta"><b>追问 24</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why24">要找的是第 490 个数，为什么一旦替它写出前三个，它就几乎总能接着抄？</h4>
+<p>把 979 个数按大小排好，中位数就在第 490 个。模型一开始猜成 995，实际是 777。我们把抄数清单的前 3 项写给它，保留或遮掉 995 各试 12 次。24 次全接着写了第 4、5、6 项，23 次又往下抄对了至少 30 项。</p>
+<p><b>还要弄清的事</b>　一行一个新数字，每一行都不同，做的却是同一件事。它是在按序号往下推，还是照着原表往下抄？可以分别拿掉编号、改变换行方式、只保留前三个值，看哪一种最容易让它停下来改用查询。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s6-1" title="把 979 个数都给模型，它通常就会从头开始抄吗？">实验 52</a><a data-reset="" href="#s6-3" title="是不是因为先猜了 995，模型才想从第一个数开始核实？">实验 54</a><a data-reset="" href="#s6-4" title="如果模型已经写了第 1、2、3 项，接下来还会继续编号吗？">实验 55</a><a href="pi-v8-19q-b04-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why25" aria-labelledby="title-why25">
+<div class="lens-meta"><b>追问 25</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why25">既然第 490 个就是答案，原来那一次为什么偏偏抄到第 492 个？</h4>
+<p>在原记录写好前三项之后，试着让第 170 步续写 12 次。11 次抄到目标第 490 项，里面有 7 次又写到第 492 项，可恰好在那里收住的只有 2 次。</p>
+<p><b>还要弄清的事</b>　写过第 492 项和停在第 492 项差得很远。它有没有习惯多看两项再确认？可以拿不同总行数的表试，看它停在目标附近、固定的序号附近，还是碰到某种数值变化才停。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s6-4" title="如果模型已经写了第 1、2、3 项，接下来还会继续编号吗？">实验 55</a><a data-reset="" href="#s6-2" title="模型不知道中间的数在哪里，还是不知道如何只取这一个数？">实验 53</a><a href="pi-v8-19q-b04-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why26" aria-labelledby="title-why26">
+<div class="lens-meta"><b>追问 26</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why26">交卷前才写过 806.06，怎么下一句就说平均值没法填？</h4>
+<p>从中位数已经查对的记录里，找到 34 份说信息不足、把平均值留空的答卷。有 27 份刚刚在思考里写过 806.06。另做对照，两个数都摆在眼前，只把原计划改成“普通平均值可以忽略空值”，当场答对从 3/24 升到 17/24。只缩短交卷清单，仍是 3/24。</p>
+<p><b>能确定的事</b>　至少那 27 份不能只用“没看到数”解释。模型把“必须检查每条记录都填全”套到了求普通平均值上。改掉这条判断确实能救回一部分回答。它最初从哪里学到要在这里检查填全，还没有证据。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s6-6" title="平均值明明查到了，它在交卷前还记得这个数吗？">实验 57</a><a data-reset="" href="#s6-7" title="只把中位数直接告诉它，它就会正确填写平均值吗？">实验 58</a><a data-reset="" href="#s6-8" title="模型错在认为不能有空值，还是打算多交几个数字？">实验 59</a><a data-reset="" href="#s8-8" title="模型在训练里学过“缺一个值就报信息不足”吗？写两次“核对”又是什么分？">实验 80</a><a href="pi-v8-19q-q09-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why27" aria-labelledby="title-why27">
+<div class="lens-meta"><b>追问 27</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why27">在“已完成”和“信息不足”里更想选前者，为什么放手让它写却常常交不对？</h4>
+<p>先把答卷写到只差选择状态，三个模型都更倾向选“已完成”。拿掉我们替它写好的开头，第 170 步自己写 8 次，只有 2 次马上交对。</p>
+<p><b>能确定的事</b>　在指定位置选词时，我们已经替它决定了现在就交卷、先填什么、怎么开头。让它自由写，这些决定都要自己做。只看“已完成”这个词的概率，推不出整份答案能不能交对。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s6-9" title="直接让模型在“已完成”和“信息不足”中二选一，它会选什么？">实验 60</a><a data-reset="" href="#s6-8" title="模型错在认为不能有空值，还是打算多交几个数字？">实验 59</a><a href="pi-v8-three-cases-20261223.html">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why28" aria-labelledby="title-why28">
+<div class="lens-meta"><b>追问 28</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why28">开头少写 27 个 token，为什么整道题反而多写了 61 个？</h4>
+<p>换回晨班题。只删第一轮复述题意和解释规则的几句话，开头平均省了约 27 个 token。接着让模型自己做，后面平均多写约 88 个。算全题就从 793 个涨到 854 个。</p>
+<p><b>还要弄清的事</b>　它是把刚删掉的内容又补了一遍，还是前面没说清楚，后面走了更长的查询路线？要把新增文字对回删掉的句子和新发的请求。只量压缩后的第一段，连总长度往哪边走都会猜错。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s7-8" title="第一轮少写几句，整道题就能少写几句吗？">实验 68</a><a data-reset="" href="#s7-9" title="数据库已经把数给出来了，删掉模型再读一遍、算一遍的文字行不行？">实验 69</a><a href="pi-v8-19q-q15-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+</section>
+<section class="lens-panel"><h3><span>F</span>训练到底鼓励了什么，代价有多大？</h3>
+<article class="lens-item" id="why29" aria-labelledby="title-why29">
+<div class="lens-meta"><b>追问 29</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why29">假如把所有明显重复都排除，训练后的模型还会多想吗？</h4>
+<p>找出 48 组同一道题、同一次抽样设置下的答卷，三版都答对，也都没有明显重复。只算思考，平均从 SFT 的约 221 个 token 增到第 170 步的约 348 个。晨班题的 23 组里，有 22 组还没开始查数就已经比 SFT 写得长。</p>
+<p><b>能确定的事</b>　就算解决了最显眼的循环，顺利交卷时仍然多写了约 127 个 token。下一步还要辨认多出来的句子中，哪些能帮它选对查询，哪些只把用户的话又说了一遍。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s7-6" title="先排除那些一直重复到没交卷的回答，训练后的思考还会变长吗？">实验 66</a><a data-reset="" href="#s7-7" title="模型把多出来的文字写在查库前，还是交卷前？">实验 67</a><a href="pi-v8-19q-q15-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why30" aria-labelledby="title-why30">
+<div class="lens-meta"><b>追问 30</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why30">工具请求多了，轮数怎么少了？真的同时查了，怎么还没快？</h4>
+<p>48 组都成功的答卷里，第 170 步比 SFT 多发了 9 个请求，发请求的轮数却少了 8 轮。一次写三条就可以只占一轮。再单看晨班题的计时试验，用四个工作线程，12 次都看见查询时间重叠，只有 3 次比依次执行快。</p>
+<p><b>能确定的事</b>　要分开数它写了多少条、等了几轮、电脑花了几秒。这批答卷看不出整体上把并行改成了串行。原验证缺少每条请求的计时，无法倒算当时究竟多等了多久。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s7-10" title="本来能一起查的三个数，训练后被拆成三轮了吗？">实验 70</a><a data-reset="" href="#s7-11" title="先查有效条数、后查第几行，能不能直接把两步放进同一轮？">实验 71</a><a data-reset="" href="#s7-12" title="模型同一轮发出三个请求，电脑真的一起执行吗？">实验 72</a><a href="pi-v8-19q-b06-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why31" aria-labelledby="title-why31">
+<div class="lens-meta"><b>追问 31</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why31">训练后原本会的题丢了分，大多是算错了，还是没交上来？</h4>
+<p>三道题反复做，工具结果能核实的有 91 对。在其中 26 对里，SFT 原来答对，第 170 步没答对。逐份打开看，只有 1 份交出了可读但结果或状态有误的答卷，另 25 份都没交出程序能读的答案。</p>
+<p><b>能确定的事</b>　在这批由对变错的答卷里，最先该查的是为什么没能交卷。没有可读答案可能是一直没写完，也可能是写了却格式不对。这 26 对来自三道题，不能把它当作 26 道不同的验证题。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s8-3" title="换成和最初的压缩模型比，训练后没答对的题主要错在哪里？">实验 75</a><a data-reset="" href="#s8-4" title="既开始严重重复、又没能交卷的那 19 对，主要是哪几道题？">实验 76</a><a href="pi-v8-19q-c00-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why32" aria-labelledby="title-why32">
+<div class="lens-meta"><b>追问 32</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why32">给没写完的模型四倍篇幅，它会赶紧把答案补上吗？</h4>
+<p>挑出 24 份中断的记录，从停下的地方接着写，把整题上限从 2,048 个 token 放到 8,192 个，最多轮数也从 13 轮加到 32 轮。每份再试两次。21 份两次都重复到新上限，只有 1 份两次都交对。</p>
+<p><b>能确定的事</b>　这些记录里，大部分当时并没有处在快交卷的状态。放宽限制能救回个别回答，也会让已经在重复的回答多写很久。这里接的是旧记录，从头换一种做法仍有可能成功。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s8-5" title="没交卷会不会只是差最后几句话？让模型再写四倍长度呢？">实验 77</a><a data-reset="" href="#s8-4" title="既开始严重重复、又没能交卷的那 19 对，主要是哪几道题？">实验 76</a><a href="pi-v8-19q-q17-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why33" aria-labelledby="title-why33">
+<div class="lens-meta"><b>追问 33</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why33">写了 404 个 token 和写了 1,049 个，训练时哪一份得到的鼓励更大？</h4>
+<p>同一道训练题，两份都答对。短的用了 404 个有效 token，长的用了 1,049 个。把各自的得分跟同题其他回答比较后，两份里每个参与训练的 token 分到的反馈都是 +0.72457。还有一题，长的那份思考反倒少了 44 个 token，工具请求却从 5 条增到 11 条。</p>
+<p><b>能确定的事</b>　这对答卷中，写得短并没有换来更高的逐个 token 的反馈。也不能把这个数简单乘上长度，就说更长的回答一定让模型改变得更多。要判断它学到了什么，还得看实际更新后的行为。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s8-7" title="同一道题，两份答案都正确，短答案的奖励更高吗？">实验 79</a><a data-reset="" href="#s8-6" title="模型训练时，反复发同一条命令也会得到鼓励吗？">实验 78</a><a href="pi-v8-19q-q19-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why34" aria-labelledby="title-why34">
+<div class="lens-meta"><b>追问 34</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why34">明明多发了五次一样的命令还得高分，模型会不会就是这么学会重查的？</h4>
+<p>在扩大检查范围后找到一份答卷，去掉五次多发的命令，留下的证据仍够用。它最后答对了，训练给了正向反馈。但那几次重复都发生在各自那一轮内部。另有四份先收到结果、跨轮再发原命令的答卷，实际收到的都是负向反馈。</p>
+<p><b>还要弄清的事</b>　有些多余动作确实会跟着正确答案一起受到鼓励。晨班题却是看见回复后再查。要把它归因到某次训练，至少得看这次更新前后，模型读同一份“签收 14”时还想不想再查。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s8-6" title="模型训练时，反复发同一条命令也会得到鼓励吗？">实验 78</a><a data-reset="" href="#s8-9" title="再看其他训练题，有没有多发好几次相同命令却仍然得高分的？">实验 81</a><a href="pi-v8-19q-b08-20261224.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why35" aria-labelledby="title-why35">
+<div class="lens-meta"><b>追问 35</b><span class="stars" aria-label="5 星">★★★★★<span></span></span><span class="verdict known">有明确结论</span></div>
+<h4 id="title-why35">已经因为太长被扣了分，为什么跟同题其他回答一比，反而更占优势？</h4>
+<p>拿以前的答卷把长度扣分的起点调低，115 份正确回答被扣了分。再重新跟同题其他答卷比，有 15 份的相对得分反而上升了。</p>
+<p><b>能确定的事</b>　比如自己扣了 1 分，原来跟自己同分的几份都扣了 3 分，重新比较时自己反而排在了它们前面。这解释了为什么绝对分下降，相对反馈还能提高。这里只重算了旧答卷，不能据此说真正训练一轮就会变短。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s9-3" title="把长答案开始扣分的门槛调低，会多影响多少份正确回答？">实验 84</a><a data-reset="" href="#s8-7" title="同一道题，两份答案都正确，短答案的奖励更高吗？">实验 79</a><a href="pi-v8-scorer-c-20261223.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+<article class="lens-item" id="why36" aria-labelledby="title-why36">
+<div class="lens-meta"><b>追问 36</b><span class="stars" aria-label="4 星">★★★★<span>☆</span></span><span class="verdict pending">没有明确结论</span></div>
+<h4 id="title-why36">平均每题快了 30 秒，怎么拿掉一道题就只剩 4 秒？</h4>
+<p>另一次试过给长答案扣分的短训练，两边都答对 32 题中的 25 题。起初看，加扣分那边每题平均快约 30 秒。把每题用时排开，一道等了 900 秒的题就占总时差的 87%。两边同时去掉它，平均时差只剩 4.02 秒。</p>
+<p><b>还要弄清的事</b>　这一次的平均差主要由一道题拉开。长时间卡住本来就值得防，再把它删掉也会漏看风险。后续要同时看大多数题要多久、有几题超时、每次超时前模型在干什么，才能判断扣分能否稳定提速。</p>
+<div class="lens-links"><span>回看</span><a data-reset="" href="#s9-4" title="过去真用长答案扣分的办法训练过，结果变好了吗？">实验 85</a><a data-reset="" href="#s9-5" title="刚才那道等了 900 秒的题，主要是在等工具，还是模型一直在写？">实验 86</a><a href="pi-v8-strict-c-20261223.md">对照记录 ↗</a><a href="#questions">回到问题目录 ↑</a></div>
+</article>
+</section>
+</section>
+</main></div>
 <footer><div class="page"><span>PI v8　·　研究汇编　·　原始数据来自五号机既有实验。本次仅整理与复核。</span><a href="#top">回到顶部 ↑</a></div></footer>
 <a href="#ranking" id="float">目录 ↑</a>
 <script>
@@ -2254,6 +2695,35 @@ nav .ranknav{color:#83511f}nav .jumpobs span{flex-shrink:0}
    if(node&&node.hidden){reset();node.scrollIntoView()}
  });
  render();
+ const lensSearch=$('#lens-search'), lensFilter=$('#lens-filter');
+ const lensTopics=all('.lens-shelf'), lensRows=all('.lens-dir a').map(a=>{
+  const node=document.getElementById(a.hash.slice(1));
+  return {a,text:(a.textContent+' '+node.textContent+' '+node.closest('section').querySelector('h3').textContent).toLowerCase()};
+ });
+ function filterQuestions(){
+  const words=lensSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean),mode=lensFilter.value;
+  let hits=0;
+  for(const {a,text} of lensRows){
+   a.hidden=(!words.every(w=>text.includes(w)))||(mode==='five'?a.dataset.stars!=='5':mode!==''&&a.dataset.known!==mode);
+   if(!a.hidden)hits++;
+  }
+  lensTopics.forEach(t=>t.hidden=!t.querySelector('a:not([hidden])'));
+  $('#lens-total').textContent='目录显示 '+hits+' / '+lensRows.length+' 问';
+  $('#lens-empty').hidden=hits!==0;
+ }
+ lensSearch.addEventListener('input',filterQuestions);
+ lensFilter.addEventListener('change',filterQuestions);
+ $('#lens-clear').addEventListener('click',()=>{lensSearch.value='';lensFilter.value='';filterQuestions()});
+ $('#lens-tools').hidden=false;
+ filterQuestions();
+
+ // 打印预览或切换窗口宽度后，浏览器恢复的旧滚动位置可能偏离书签。
+ window.addEventListener('pageshow',ev=>{
+  if(ev.persisted||!/^#(questions|why[0-9]{2})$/.test(location.hash))return;
+  const item=document.getElementById(location.hash.slice(1));
+  if(item)requestAnimationFrame(()=>item.scrollIntoView({block:'start'}));
+ },{once:true});
+
 })();
 </script>
 </body></html>
