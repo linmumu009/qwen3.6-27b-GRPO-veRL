@@ -1,6 +1,8 @@
 """No accelerator or production checkpoint is needed for this selection simulation."""
 import asyncio
 import json
+import pickle
+from dataclasses import dataclass
 from pathlib import Path
 import sys
 from types import SimpleNamespace as NS
@@ -85,13 +87,27 @@ def write_validation(folder, step, correct):
     return p
 
 
+@dataclass(frozen=True)
+class _Index:
+    fqn: str
+
+
+def write_layout(folder, count):
+    entries = {_Index(str(i)): NS(relative_path=f"__{i}_0.distcp", offset=0, length=4)
+               for i in range(count)}
+    for ref in entries.values():
+        (folder / ref.relative_path).write_bytes(b"test")
+    layout = NS(storage_data=entries, state_dict_metadata={k.fqn: None for k in entries})
+    (folder / ".metadata").write_bytes(pickle.dumps(layout))
+
+
 def write_actor(actor, step, contents):
     actor.mkdir()
     for part in contents:
         folder = actor / part / "dist_ckpt"
         folder.mkdir(parents=True)
-        for name in ("__0_0.distcp", "common.pt", ".metadata"):
-            (folder / name).write_bytes(b"test")
+        (folder / "common.pt").write_bytes(b"test")
+        write_layout(folder, 1)
     manifest = dict(global_step=step, save_contents=contents, world_size=1,
                     saved_any_dist_ckpt=True, role="actor")
     (actor / "transformer_config.json").write_text("{}")
@@ -105,6 +121,27 @@ def writer(step, calls):
         if full:
             (path / "data.pt").write_bytes(b"progress")
     return save
+
+
+def test_dcp_uses_storage_index_not_process_count(tmp_path):
+    writer(10, [])(tmp_path, True)
+    actor = tmp_path / "actor"
+    manifest = actor / "ckpt_contents.json"
+    manifest.write_text(json.dumps(dict(json.loads(manifest.read_text()), world_size=16)))
+    for part, count in (("extra", 8), ("model", 32), ("optimizer", 32)):
+        write_layout(actor / part / "dist_ckpt", count)
+    verify_checkpoint(tmp_path, 10, True)
+    extra = actor / "extra/dist_ckpt"
+    shard = extra / "__7_0.distcp"
+    shard.write_bytes(b"abc")
+    with pytest.raises(ValueError, match="shard size"):
+        verify_checkpoint(tmp_path, 10, True)
+    shard.rename(extra / "__9_0.distcp")
+    with pytest.raises(ValueError, match="shards"):
+        verify_checkpoint(tmp_path, 10, True)
+    (extra / ".metadata").write_bytes(b"broken")
+    with pytest.raises(ValueError, match="metadata"):
+        verify_checkpoint(tmp_path, 10, True)
 
 
 def test_history_replay_and_safe_rotation(tmp_path):

@@ -6,6 +6,8 @@ name=$(basename "$PWD")
 [[ "$name" =~ ^pi04-step15-shared16-[0-9]{8}-[0-9]{2}$ ]]
 attempt=${1:-r1}
 [[ "$attempt" =~ ^r[1-9][0-9]*$ ]]
+previous=${2:-}
+code=${PI04_CODE_ROOT:-$PWD}
 exec 9>epoch.lock
 flock -n 9
 [[ ! -e "$attempt.log" && ! -e "$attempt" ]]
@@ -16,7 +18,7 @@ stage preflight
 : "${STEP15_HF:?Step15 export}" "${CAL_IMAGE:?training image}" "${BRIDGE:?Megatron bridge}"
 [[ -f "$BRIDGE/megatron/bridge/__init__.py" && -f "$STEP15_HF/model.safetensors.index.json" ]]
 [[ -d source/verl && -d work/llin_verl && -s bundle/validation01.parquet && -s bundle/validation04.parquet ]]
-sha256sum -c --quiet transfer.sha256
+(cd "$code" && sha256sum -c --quiet transfer.sha256)
 grep -q 'two concurrent packs' live.log
 grep -q 'correct_with_business_evidence.*950.*read_only_refusal.*50' reference.log
 grep -q '^train 800 ' inputs.log
@@ -27,17 +29,36 @@ out=/data/llin/qwen3.6-27b-verl-grpo/runs/$name/$attempt
 selection=/data1/llin/qwen3.6-27b-verl-grpo/runs/$name/$attempt/selection
 changes="$PWD/$attempt/changes"
 [[ ! -e "$out" && ! -e "$selection" ]]
-for spec in /data:500 /data1:950 /data4:220; do
+resume=()
+reserve=950
+if [[ -n "$previous" ]]; then
+  [[ "$previous" =~ ^r[1-9][0-9]*$ && "$previous" != "$attempt" ]]
+  selection=$(realpath -e "$previous/selection")
+  changes=$(realpath -e "$previous/changes")
+  [[ "$selection" == /data1/llin/qwen3.6-27b-verl-grpo/runs/"$name"/r*/selection && "$changes" == "$PWD"/r*/changes ]]
+  version=$(python3 -B -c 'import json,sys; print(json.load(open(sys.argv[1]))["best"]["step"])' "$selection/index.json")
+  [[ "$version" =~ ^[1-9][0-9]*$ ]]
+  test -s "$selection/best/global_step_$version/pi04_resume.json"
+  resume=(-e "PI_V8_RESUME_FROM=/out/selection/best/global_step_$version")
+  reserve=490
+fi
+for spec in /data:500 /data1:$reserve /data4:220; do
   test "$(df -BG --output=avail "${spec%:*}" | tail -1 | tr -dc 0-9)" -gt "${spec#*:}"
 done
-mkdir -p "$changes" "$out/selection" "$selection/changes"
+mkdir -p "$attempt" "$changes" "$out/selection" "$selection/changes"
+if [[ -n "$previous" ]]; then
+  ln -s "$changes" "$attempt/changes"
+  mkdir "$out/validation"
+  cp "$previous/output/validation/"*.jsonl "$out/validation/"
+  cp "$selection/best/global_step_$version/pi04_resume.json" "$attempt/"
+fi
 ln -s "$out" "$attempt/output"
 ln -s "$selection" "$attempt/selection"
 # Fresh veRL source per attempt. The launcher applies run-specific hooks to this copy.
 cp -a source "$attempt/source"
 allocator=/vllm-ascend/vllm_ascend/device_allocator/camem.py
 docker run --rm --network none --cap-drop ALL --entrypoint cat "$CAL_IMAGE" "$allocator" > "$attempt/camem.py"
-python3 -B work/scripts/patch_pi04_shared.py "$attempt/source" "$attempt/camem.py"
+python3 -B "$code/work/scripts/patch_pi04_shared.py" "$attempt/source" "$attempt/camem.py"
 stage starting
 docker run --name "$name-$attempt" --rm --runtime ascend --network none --hostname pi-train --add-host pi-train:127.0.0.1 \
  --ulimit core=0 --shm-size=192g --memory=1650g --cpus=200 --cap-drop ALL --security-opt no-new-privileges \
@@ -45,7 +66,7 @@ docker run --name "$name-$attempt" --rm --runtime ascend --network none --hostna
  -e PI_V8_LAYOUT=shared16 -e PI_V8_ROLLOUT_TP=4 -e PI_V8_CANDIDATES=12 -e PI_V8_EFFICIENCY=off \
  -e VLLM_ASCEND_ENABLE_NZ=0 -v "$PWD/$attempt/camem.py:$allocator:ro" \
  -e PI_V8_CHANGE_PP=8 -e PI_V8_KEEP_CHANGES=3 -e RUN_NAME="$name-$attempt" \
- -v "$PWD/work:/work:ro" -v "$PWD/$attempt/source:/source" -v "$out:/out" \
+ "${resume[@]}" -v "$code/work:/work:ro" -v "$PWD/$attempt/source:/source" -v "$out:/out" \
  -v "$selection:/out/selection" -v "$changes:/out/selection/changes" \
  -v "$STEP15_HF:/model:ro" -v "$PWD/bundle:/bundle:ro" -v "$BRIDGE:/bridge:ro" \
  -v /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro \

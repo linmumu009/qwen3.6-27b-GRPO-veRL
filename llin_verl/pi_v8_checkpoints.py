@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pickle
 import shutil
 import tempfile
 import time
@@ -79,6 +80,57 @@ def select(state, result, change_pp=8, keep=3):
                 change_pp=change_pp, keep=keep)
 
 
+class _Record:
+    """Inert stand-in for torch DCP objects. Only named storage fields are used."""
+
+    def __new__(cls, *args, **kwargs):
+        return object.__new__(cls)
+
+    def __setstate__(self, state):
+        if isinstance(state, dict):
+            self.__dict__.update(state)
+
+
+class _LayoutReader(pickle.Unpickler):
+    def find_class(self, module, name):
+        # Never import or invoke a reducer from a checkpoint.
+        return _Record
+
+
+def _verify_layout(folder, part):
+    """DCP may deduplicate replicas or split a rank over several storage files."""
+    try:
+        with (folder / ".metadata").open("rb") as stream:
+            layout = _LayoutReader(stream).load()
+        extents = {}
+        keys = set()
+        for key, entry in layout.storage_data.items():
+            keys.add(key.fqn)
+            name, start, size = entry.relative_path, entry.offset, entry.length
+            if (type(name) is not str or type(start) is not int or type(size) is not int
+                    or start < 0 or size <= 0):
+                raise ValueError(f"invalid {part} storage record")
+            extents.setdefault(name, []).append((start, start + size))
+        if not keys or keys != set(layout.state_dict_metadata):
+            raise ValueError(f"incomplete {part} storage index")
+    except (EOFError, OSError, pickle.UnpicklingError, AttributeError, TypeError) as exc:
+        raise ValueError(f"invalid {part} checkpoint metadata") from exc
+    shards = {p.name: p for p in folder.glob("*.distcp")}
+    if shards.keys() != extents.keys():
+        raise ValueError(f"missing or unexpected {part} shards")
+    for name, ranges in extents.items():
+        shard = shards[name]
+        if shard.is_symlink() or not shard.is_file():
+            raise ValueError(f"invalid {part} shard {name}")
+        end = 0
+        for start, stop in sorted(ranges):
+            if start < end:
+                raise ValueError(f"overlapping {part} storage ranges in {name}")
+            end = stop
+        if shard.stat().st_size != end:
+            raise ValueError(f"incorrect {part} shard size for {name}")
+
+
 def verify_checkpoint(path, step, full):
     """Check Megatron's final manifest and the synchronous single-host DCP layout."""
     actor = path / "actor"
@@ -95,10 +147,8 @@ def verify_checkpoint(path, step, full):
         files.append(path / "data.pt")
     for part in parts:
         folder = actor / part / "dist_ckpt"
-        shards = list(folder.glob("*.distcp"))
-        if len(shards) < manifest["world_size"]:
-            raise ValueError(f"missing {part} shards")
-        files.extend([folder / ".metadata", folder / "common.pt", *shards])
+        _verify_layout(folder, part)
+        files.append(folder / "common.pt")
     if not all(f.is_file() and f.stat().st_size > 0 for f in files):
         raise ValueError(f"incomplete PI checkpoint at policy {step}")
 
@@ -155,11 +205,22 @@ def resume_cpu_adam(manager, local_path):
     from megatron.core.optimizer.cpu_offloading.hybrid_optimizer import HybridDeviceOptimizer
 
     step = json.loads((Path(local_path) / "ckpt_contents.json").read_text())["global_step"]
+    audited = (Path(local_path).parent / "pi04_resume.json").is_file()
+    hybrids = []
     with ExitStack() as stack:
         for optim in getattr(manager.optimizer, "chained_optimizers", [manager.optimizer]):
             if isinstance(optim.optimizer, HybridDeviceOptimizer):
+                hybrids.append(optim.optimizer)
                 stack.enter_context(_reuse_cpu_adam_slots(optim.optimizer, step))
+        if audited and not (hybrids and manager.should_load_model and manager.should_load_optimizer
+                            and manager.should_load_extra):
+            raise ValueError("PI04 requires model, CPU Adam and RNG restore")
         yield
+    if audited:
+        slots = [s for h in hybrids for s in h.state.values()]
+        if not slots or any(s["step"].item() != step for s in slots):
+            raise ValueError("PI04 Adam slot counter mismatch")
+        print(f"[PI04_LOADED] rank={manager.rank} policy={step} slots={len(slots)} model+Adam+RNG", flush=True)
 
 
 @contextmanager

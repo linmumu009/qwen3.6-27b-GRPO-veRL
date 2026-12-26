@@ -272,18 +272,25 @@ def synchronous_validation_source(source):
     return source
 
 
-def check_selection_storage(out, keep):
+def check_selection_storage(out, keep, resume=None):
     """Budget for the 27B single-host layout, including temporary replacement files."""
     selection = out / "selection"
     selection.mkdir(parents=True, exist_ok=True)
-    require(not (selection / "index.json").exists(), "use a fresh selection directory for a new run")
+    index = selection / "index.json"
+    reuse = resume is not None and resume.parent == selection / "best"
+    if reuse:
+        state = json.loads(index.read_text())
+        require(selection / state["best"]["path"] == resume and state["keep"] == keep
+                and (resume / ".pi-owner").read_text() == state["run"], "wrong best checkpoint owner")
+    else:
+        require(not index.exists(), "use a fresh selection directory for a new run")
     # A new best must fit alongside its predecessor until the commit point.
     changes = selection / "changes"
     separate = changes.is_dir() and changes.stat().st_dev != selection.stat().st_dev
     if separate:
         require(shutil.disk_usage(changes).free >= (keep + 1) * 52 * 2**30,
                 "insufficient reserve for change checkpoints")
-    estimate = 2 * 460 + (0 if separate else (keep + 1) * 52)
+    estimate = (1 if reuse else 2) * 460 + (0 if separate else (keep + 1) * 52)
     free = shutil.disk_usage(selection).free // 2**30
     if free < estimate:
         advice = (f"PI checkpoint selection needs about {estimate} GiB, {free} GiB available. "
@@ -307,6 +314,64 @@ def check_resume(path):
                 "PI actor world_size differs from TRAIN_NPUS. Use the original actor topology or a fresh HF start.")
 
 
+def resume_pi04(source, rollouter, checkpoint, out, change_pp):
+    """Only reuse a validated policy with the same selection, inputs and replayed cursor."""
+    from scripts.recover_pi04 import digest
+    from llin_verl.pi_v8_checkpoints import validation_summary
+
+    audit = json.loads((checkpoint / "pi04_resume.json").read_text())
+    version, batches = audit["step"], audit["batches"]
+    require(type(version) is int and type(batches) is int and 0 < version <= batches < 200
+            and checkpoint == out.parent / "selection/best" / f"global_step_{version}"
+            and audit["consumed"] == 4 * batches and audit["remaining"] == 800 - 4 * batches
+            and audit["seed"] == 20261214 and digest(checkpoint / "data.pt") == audit["cursor_sha256"],
+            "PI04 recovery cursor mismatch")
+    for name in ("train.parquet", "validation.parquet", "validation_groups.json"):
+        require(digest(out / name) == audit["inputs"][name], f"PI04 recovery input changed: {name}")
+    state = json.loads((out.parent / "selection/index.json").read_text())
+    groups = json.loads((out / "validation_groups.json").read_text())
+    result = validation_summary(out.parent / "validation" / f"{version}.jsonl", version, groups=groups)
+    require(state["history"][-1] == result and state["change_pp"] == change_pp
+            and state["best"]["step"] == version, "cannot reuse unverified validation")
+    # This veRL snapshot contains a previous experiment's literal 120/481 offsets.
+    # Replace exactly its two load blocks, leaving sampling and optimization alone.
+    def replace_block(text, anchor, end, replacement):
+        require(text.count(anchor) == 1 and text.count(end, text.index(anchor)) == 1,
+                "unrecognized PI resume source")
+        left = text.index(anchor)
+        right = text.index(end, left)
+        require(left < right and '"/resume/global_step_110"' in text[left:right], "unexpected resume block")
+        updated = text[:left] + replacement + text[right:]
+        compile(updated, "<PI04 resume>", "exec")
+        return updated
+
+    source = replace_block(source, "        # PI resume: 120 consumed batches,",
+                           "        self.last_ckpt_version = self.current_param_version", f'''
+        if global_step_folder != {str(checkpoint)!r} or self.trigger_parameter_sync_step != 1:
+            raise ValueError("wrong PI04 resume path or sync interval")
+        self.global_steps = {batches}
+        self._pi_v8_validated_version = {version}
+''')
+    feed = replace_block(rollouter.read_text(), "        # PI resume: the next unused group",
+                         '        print(f"[FullyAsyncRollouter] Setting global_steps', f'''
+        if (global_step_folder != {str(checkpoint)!r} or self.required_samples != 4 or
+                self.total_rollout_steps != 800 or self.config.async_training.trigger_parameter_sync_step != 1):
+            raise ValueError("wrong PI04 sampler configuration")
+        if not os.path.isfile(os.path.join(global_step_folder, "data.pt")):
+            raise ValueError("missing PI04 cursor")
+        self.global_steps = {4 * batches + 1}
+''')
+    hook = "            self.train_dataloader.load_state_dict(dataloader_state_dict)"
+    require(feed.count(hook) == 1, "unexpected dataloader restore")
+    feed = feed.replace(hook, f'''            if dataloader_state_dict["_snapshot"]["_snapshot_step"] != {4*batches}:
+                raise ValueError("PI04 dataloader cursor mismatch")
+{hook}''')
+    compile(feed, "<PI04 dataloader>", "exec")
+    rollouter.write_text(feed)
+    print(f"[PI04_RESUME] validation reused at {version}, next batch {batches+1}, next group {4*batches+1}")
+    return source
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
@@ -323,7 +388,7 @@ def main():
         require(not args.resume_from and os.environ["TOTAL_TRAINING_STEPS"] in ("1", "2")
                 and os.environ["SAVE_FREQ"] == "-1", "probe must be bounded and checkpoint-free")
     else:
-        check_selection_storage(args.out.parent, args.keep_changes)
+        check_selection_storage(args.out.parent, args.keep_changes, args.resume_from)
     patch_trainer(args.trainer)
     patch_rollouter(args.trainer.with_name("fully_async_rollouter.py"))
     source = scheduled_source(args.trainer.read_text(encoding="utf-8"))
@@ -344,6 +409,9 @@ def main():
     base = args.trainer.parents[2] / "trainer/ppo/ray_trainer.py"
     aggregation = synchronous_validation_source(validation_source(base.read_text(encoding="utf-8")))
     prepare_inputs(args.bundle, args.out)
+    if args.resume_from and (args.out / "validation_groups.json").exists():
+        source = resume_pi04(source, args.trainer.with_name("fully_async_rollouter.py"),
+                             args.resume_from, args.out, args.change_pp)
     args.trainer.write_text(source, encoding="utf-8")
     engine.write_text(writer, encoding="utf-8")
     base.write_text(aggregation, encoding="utf-8")
