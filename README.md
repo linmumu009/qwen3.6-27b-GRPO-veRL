@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.324（2026-12-26）
+
+- 在[实验汇总报告](docs/qwen3.6-experiments-summary-01-1225.html)加入可检索、可导出 CSV 的[逐轮核对表](docs/qwen3.6-experiments-summary-01-1225.html#turn-index)，登记 73 个历史会话的 1,723 轮，标出 88 轮共用前文与 15 轮未见文字答复的记录。补录 [41 项历史试验、重试与对照](docs/qwen3.6-experiments-summary-01-1225.html#ch51)，修订 25 项原记录，区分[分层奖励 run-06](docs/qwen3.6-experiments-summary-01-1225.html#exp-558) 和 [run-07](docs/qwen3.6-experiments-summary-01-1225.html#exp-635) 的中止原因。现共 58 章、667 项。
+
 ## v1.13.323（2026-12-26）
 
 - 再次核对 73 个历史会话的 1,723 轮记录，在[实验汇总报告](docs/qwen3.6-experiments-summary-01-1225.html)补录 23 项历史对照、验收与复算，补充 18 项原记录。新增[首错采集与联合验收](docs/qwen3.6-experiments-summary-01-1225.html#ch46)、[代理与题面变化](docs/qwen3.6-experiments-summary-01-1225.html#ch47)、[知识迁移与规则调用](docs/qwen3.6-experiments-summary-01-1225.html#ch48)、[多选漏判与长列表提示](docs/qwen3.6-experiments-summary-01-1225.html#ch49)、[错题续训与效率奖励](docs/qwen3.6-experiments-summary-01-1225.html#ch50)。现共 50 章、626 项，保留原编号和历次复核筛选。
