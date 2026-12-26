@@ -2,6 +2,10 @@
 
 Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
+## v1.13.325（2026-12-26）
+
+- 新增 [ACL 选题与三档实验建议](docs/acl-grpo-20261226/README.md)和[英文短文初稿](docs/acl-grpo-20261226/short-paper.md)。用 2,048 条训练回答和另 1,024 条自然语言回答分析判分修订对同组训练信号的影响，附匿名计数与[离线复算脚本](docs/acl-grpo-20261226/check.py)。未新增训练或推理。
+
 ## v1.13.324（2026-12-26）
 
 - 在[实验汇总报告](docs/qwen3.6-experiments-summary-01-1225.html)加入可检索、可导出 CSV 的[逐轮核对表](docs/qwen3.6-experiments-summary-01-1225.html#turn-index)，登记 73 个历史会话的 1,723 轮，标出 88 轮共用前文与 15 轮未见文字答复的记录。补录 [41 项历史试验、重试与对照](docs/qwen3.6-experiments-summary-01-1225.html#ch51)，修订 25 项原记录，区分[分层奖励 run-06](docs/qwen3.6-experiments-summary-01-1225.html#exp-558) 和 [run-07](docs/qwen3.6-experiments-summary-01-1225.html#exp-635) 的中止原因。现共 58 章、667 项。
