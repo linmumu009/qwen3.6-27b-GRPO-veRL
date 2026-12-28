@@ -1,0 +1,5 @@
+temperature,model,mixed_before,masked_before,all_P_before,all_F_before,mixed_after,masked_after,all_P_after,all_F_after,PP,PF,PU,FP,FF,FU,UP,UF,UU,old_U0,old_U1,old_U2,old_U3,old_U4,old_U5,old_U6,old_U7,old_U8
+0.6,base,11,6,13,2,7,4,16,5,168,10,0,4,60,0,2,0,12,26,4,1,0,0,0,0,0,1
+0.6,sft,7,23,2,0,16,11,5,0,110,1,0,2,83,0,38,10,12,9,5,9,2,5,1,1,0,0
+1.0,base,12,10,8,2,8,8,12,4,163,5,0,5,63,0,1,3,16,22,6,2,1,0,0,0,1,0
+1.0,sft,1,31,0,0,2,30,0,0,42,2,0,2,128,1,10,14,57,1,9,5,10,4,2,1,0,0

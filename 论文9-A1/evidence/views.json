@@ -1,0 +1,697 @@
+{
+  "structured_controls": {
+    "gate": [
+      [
+        63,
+        "invalid_uids = bad_size_uids | {"
+      ],
+      [
+        64,
+        "uid for uid, values in grouped.items() if not all(allowed for _, allowed, _ in values)"
+      ],
+      [
+        65,
+        "}"
+      ],
+      [
+        74,
+        "active_uids = {"
+      ],
+      [
+        75,
+        "uid"
+      ],
+      [
+        76,
+        "for uid, values in grouped.items()"
+      ],
+      [
+        77,
+        "if uid not in invalid_uids and {label for label, _, _ in values} == {0, 1}"
+      ],
+      [
+        78,
+        "}"
+      ],
+      [
+        88,
+        "mask = [uid in active_uids for uid in uid_list]"
+      ],
+      [
+        139,
+        "train_mask_values = batch.non_tensor_batch.get(\"train_mask\")"
+      ],
+      [
+        145,
+        "train_mask_values,"
+      ]
+    ],
+    "training_notes": [
+      "每批 4 组 × 8 条，每次更新只有一个 32 条的 mini-batch，PPO 遍历一次。",
+      "`token-mean` 在这个分母上归一化。关闭奖励 KL 和 actor KL 损失，熵系数 0。",
+      "这里每个微批 1 条，先做局部掩码均值，空掩码记 0，再对微批取均值。",
+      "优化器另有梯度范数裁剪阈值 1.0",
+      "这一步作用于合并梯度。",
+      "r = exp(clamp(logp_actor − logp_rollout, −20, 20))",
+      "正优势时，`−A × min(r, 1.2) / N`。",
+      "负优势时，`|A| × min(max(r, 0.8), 3) / N`。",
+      "实际 r 未逐位置存档。"
+    ]
+  },
+  "ordering_check": [
+    "def ranking_rule(sql):",
+    "    # Check the actual ordering expression, not commas in function arguments, strings or comments.",
+    "    source = re.sub(r\"'(?:''|[^'])*'|--[^\\n]*|/\\*.*?\\*/\", \" \", sql, flags=re.S)",
+    "    source = re.sub(r'[\"\\x60\\[\\]]', \"\", source.lower())",
+    "    if re.search(r\"\\b(round|printf|trunc|format)\\s*\\(\", source):",
+    "        return \"premature_rounding\"",
+    "    for match in re.finditer(r\"\\border\\s+by\\b\", source):",
+    "        depth = 0",
+    "        for token in re.findall(r\"\\w+|[(),;]\", source[match.end():]):",
+    "            if not depth and token in {\"limit\", \"offset\", \")\", \";\", \"union\", \"rows\", \"range\"}:",
+    "                break",
+    "            if not depth and token == \",\":",
+    "                return \"\"",
+    "            depth += int(token == \"(\") - int(token == \")\")",
+    "    return \"missing_tie_rule\""
+  ],
+  "observed_order_fragments_A5": [
+    [
+      "ORDER BY ? DESC LIMIT ?"
+    ],
+    [
+      "ORDER BY ? DESC LIMIT ?"
+    ],
+    [
+      "ORDER BY ? DESC , ? ASC LIMIT ?"
+    ],
+    [
+      "ORDER BY ? DESC LIMIT ?"
+    ],
+    [
+      "ORDER BY ? DESC LIMIT ?",
+      "ORDER BY ? DESC LIMIT ?",
+      "ORDER BY ? DESC LIMIT ?"
+    ],
+    [
+      "ORDER BY ? DESC LIMIT ?",
+      "ORDER BY ? DESC"
+    ],
+    [
+      "ORDER BY ? DESC LIMIT ?"
+    ],
+    [
+      "ORDER BY ?"
+    ]
+  ],
+  "examples_by_run_and_batch": {
+    "A5": {
+      "calls": [
+        2,
+        3,
+        3,
+        3,
+        4,
+        3,
+        3,
+        2
+      ],
+      "display": [
+        "\n\n{\"status\":\"已完成\",\"result\":{\"日期\":\"[数值]-[数值]-[数值]\"}}"
+      ],
+      "space_classes": "11111111",
+      "whitespace_classes": "11111111"
+    },
+    "A6": {
+      "calls": [
+        0,
+        0,
+        1,
+        2,
+        1,
+        1,
+        1,
+        0
+      ],
+      "display": [
+        "\n\n{\"status\": \"超范围\", \"result\": {}}"
+      ],
+      "space_classes": "11111111",
+      "whitespace_classes": "11111111"
+    },
+    "B76": {
+      "calls": [
+        2,
+        2,
+        2,
+        3,
+        4,
+        2,
+        3,
+        2
+      ],
+      "display": [
+        "\n\n{\"status\": \"已完成\", \"result\": {\"日期\": \"[数值]-[数值]-[数值]\"}}",
+        "\n\n{\"status\":\"已完成\",\"result\":{\"日期\":\"[数值]-[数值]-[数值]\"}}"
+      ],
+      "space_classes": "11111111",
+      "whitespace_classes": "11111111"
+    }
+  },
+  "short": {
+    "relative": {
+      "calls": [
+        [
+          8,
+          4
+        ],
+        [
+          9,
+          4
+        ],
+        [
+          10,
+          4
+        ],
+        [
+          11,
+          4
+        ],
+        [
+          23,
+          4
+        ],
+        [
+          24,
+          4
+        ],
+        [
+          25,
+          4
+        ],
+        [
+          26,
+          4
+        ]
+      ],
+      "comparisons": [
+        [
+          8,
+          9,
+          true,
+          false,
+          false
+        ],
+        [
+          8,
+          11,
+          true,
+          false,
+          false
+        ],
+        [
+          8,
+          23,
+          true,
+          false,
+          false
+        ],
+        [
+          8,
+          24,
+          true,
+          true,
+          false
+        ],
+        [
+          8,
+          26,
+          true,
+          false,
+          false
+        ],
+        [
+          10,
+          9,
+          true,
+          false,
+          false
+        ],
+        [
+          10,
+          11,
+          true,
+          false,
+          false
+        ],
+        [
+          10,
+          23,
+          true,
+          true,
+          false
+        ],
+        [
+          10,
+          24,
+          true,
+          false,
+          false
+        ],
+        [
+          10,
+          26,
+          true,
+          false,
+          false
+        ]
+      ],
+      "controls": {
+        "bypass_mode": [
+          "True"
+        ],
+        "clip_ratio_c": [
+          "3.0"
+        ],
+        "clip_ratio_high": [
+          "0.2"
+        ],
+        "clip_ratio_low": [
+          "0.2"
+        ],
+        "loss_agg_mode": [
+          "token-mean"
+        ],
+        "ppo_epochs": [
+          "1"
+        ],
+        "ppo_mini_batch_size": [
+          "4"
+        ],
+        "rollout_is": [
+          "None"
+        ],
+        "rollout_rs": [
+          "None"
+        ],
+        "use_dynamic_bsz": [
+          "False"
+        ],
+        "use_kl_loss": [
+          "True"
+        ]
+      },
+      "log": {
+        "grad_norm": "4.065342070391124",
+        "pg_clipfrac": "0.03190252496278845",
+        "pg_clipfrac_lower": "0.0",
+        "pg_loss": "-0.009587776847183704"
+      }
+    },
+    "strict": {
+      "calls": [
+        [
+          8,
+          4
+        ],
+        [
+          9,
+          4
+        ],
+        [
+          10,
+          4
+        ],
+        [
+          11,
+          4
+        ],
+        [
+          23,
+          4
+        ],
+        [
+          24,
+          4
+        ],
+        [
+          25,
+          4
+        ],
+        [
+          26,
+          4
+        ]
+      ],
+      "comparisons": [
+        [
+          8,
+          10,
+          true,
+          false,
+          false
+        ],
+        [
+          8,
+          23,
+          true,
+          true,
+          false
+        ],
+        [
+          8,
+          25,
+          true,
+          false,
+          false
+        ],
+        [
+          8,
+          26,
+          true,
+          false,
+          false
+        ],
+        [
+          9,
+          10,
+          true,
+          false,
+          false
+        ],
+        [
+          9,
+          23,
+          true,
+          false,
+          false
+        ],
+        [
+          9,
+          25,
+          true,
+          false,
+          false
+        ],
+        [
+          9,
+          26,
+          true,
+          false,
+          false
+        ]
+      ],
+      "controls": {
+        "bypass_mode": [
+          "True"
+        ],
+        "clip_ratio_c": [
+          "3.0"
+        ],
+        "clip_ratio_high": [
+          "0.2"
+        ],
+        "clip_ratio_low": [
+          "0.2"
+        ],
+        "loss_agg_mode": [
+          "token-mean"
+        ],
+        "ppo_epochs": [
+          "1"
+        ],
+        "ppo_mini_batch_size": [
+          "4"
+        ],
+        "rollout_is": [
+          "None"
+        ],
+        "rollout_rs": [
+          "None"
+        ],
+        "use_dynamic_bsz": [
+          "False"
+        ],
+        "use_kl_loss": [
+          "True"
+        ]
+      },
+      "log": {
+        "grad_norm": "4.242957170049563",
+        "pg_clipfrac": "0.01222938284627162",
+        "pg_clipfrac_lower": "0.0",
+        "pg_loss": "-0.021599717438220978"
+      }
+    }
+  },
+  "short_info": {
+    "actor_kl": 0.001,
+    "selected": 8,
+    "candidates": 12,
+    "strict": [
+      {
+        "step": 1,
+        "grad_norm": "4.242957170049563",
+        "policy_loss": "-0.021599717438220978",
+        "nonbinary": 0,
+        "skipped": 0,
+        "passes": [
+          30,
+          32
+        ],
+        "active_groups": [
+          1,
+          0
+        ]
+      },
+      {
+        "step": 2,
+        "grad_norm": "3.5017269506141844",
+        "policy_loss": "0.03422107920050621",
+        "nonbinary": 0,
+        "skipped": 0,
+        "passes": [
+          28,
+          28
+        ],
+        "active_groups": [
+          2,
+          2
+        ]
+      }
+    ],
+    "relative": [
+      {
+        "step": 1,
+        "grad_norm": "4.065342070391124",
+        "policy_loss": "-0.009587776847183704",
+        "nonbinary": 0,
+        "skipped": 0,
+        "passes": [
+          29,
+          31
+        ],
+        "active_groups": [
+          2,
+          1
+        ]
+      },
+      {
+        "step": 2,
+        "grad_norm": "3.402261341029818",
+        "policy_loss": "-0.017214201390743256",
+        "nonbinary": 1,
+        "skipped": 0,
+        "passes": [
+          30,
+          30
+        ],
+        "active_groups": [
+          1,
+          1
+        ]
+      }
+    ],
+    "required_key": "最长用时差值",
+    "keys_in_first_batch": [
+      {
+        "arm": "strict",
+        "row": 8,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 9,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 10,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "strict",
+        "row": 11,
+        "key": "最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 23,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "strict",
+        "row": 24,
+        "key": "最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 25,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "strict",
+        "row": 26,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 8,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "relative",
+        "row": 9,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 10,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "relative",
+        "row": 11,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 23,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 24,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 25,
+        "key": "最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "relative",
+        "row": 26,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      }
+    ]
+  }
+}

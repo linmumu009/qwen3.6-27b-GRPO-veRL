@@ -1,0 +1,556 @@
+\documentclass[11pt]{article}
+\usepackage[review]{acl}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage{fontspec}
+\usepackage{microtype}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\IfFontExistsTF{SimSun}{\newfontfamily\chinesefont{SimSun}}{%
+  \IfFontExistsTF{Noto Serif CJK SC}{\newfontfamily\chinesefont{Noto Serif CJK SC}}%
+  {\newfontfamily\chinesefont{FandolSong-Regular.otf}}}
+\newcommand{\zh}[1]{\mbox{{\chinesefont #1}}}
+\definecolor{pass}{HTML}{116A66}
+\definecolor{fail}{HTML}{A3451D}
+\newcommand{\pass}[1]{\textcolor{pass}{#1}}
+\newcommand{\fail}[1]{\textcolor{fail}{#1}}
+\newcommand{\eps}{\epsilon}
+\newcommand{\pos}[1]{\left(#1\right)_{+}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\Err}{\mathcal E}
+\hypersetup{pdftitle={Three Scores or a Thousand? How Reward Spacing Shapes GRPO Advantage Recovery},pdfauthor={Anonymous}}
+\title{Three Scores or a Thousand?\\How Reward Spacing Shapes GRPO Advantage Recovery}
+\author{Anonymous}
+\begin{document}
+\maketitle
+\suppressfloats[t]
+\begin{abstract}
+A verifier can inspect a tool call even when its verdict arrives after the final answer. How closely can final answers alone recover the resulting group relative policy optimization (GRPO) advantages? We derive bounds from archived verdict counts that separate the direction of a contrast from its magnitude. In 336 active groups of structured Chinese answers, the three scores $\{0,10^{-6},1\}$ permit smaller mean relative squared error than every uniform grid of 16 to 1,001 scores spanning $[0,1]$. On 80 free-text groups the mean error ordering reverses. Both orderings persist on 35 matched tasks. The small gap allows a weak contrast to survive normalization at reduced magnitude. Uniform grids better express several distinct pass rates. For groups of eight, at most 259 shared real scores suffice to attain the continuous optimum for every answer partition. We analyze existing records without rescoring or training.
+\end{abstract}
+
+\section{Introduction}
+
+\begin{figure}[t]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+\textbf{A3} \quad Same value, different keys & Pass & Fail\\[2pt]
+\zh{派送最长用时差值} & \pass{\textbf{6}} & 0\\
+\zh{派送}\fail{\zh{的}}\zh{最长用时差值} & 0 & \fail{\textbf{2}}\\
+\midrule
+\textbf{C122} \quad Same date, different spacing & Pass & Fail\\[2pt]
+\texttt{"\zh{日期}":"v1"} \quad compact & \pass{\textbf{1}} & \fail{\textbf{6}}\\
+\texttt{"\zh{日期}":\ "v1"} \quad spaced & 0 & \fail{\textbf{1}}\\
+\bottomrule
+\end{tabular*}
+\caption{Two prompts from one training run. Counts use complete final strings before redaction. We show the differing keys for A3 and excerpts of the two spacing patterns for C122. The masked date is the same in all eight responses.}
+\label{fig:contrast}
+\end{figure}
+
+A Chinese database agent gave the same difference in maximum delivery time eight times. Six responses passed. The other two included the linking particle \zh{的} (\emph{de}) in a field name and failed the format check. That character separated all positive and negative advantages in the first optimizer step (Figure~\ref{fig:contrast}, A3). In two pass--fail pairs even the tool calls and returns matched exactly.
+
+On a later request, the \zh{日期} (\emph{date}) field gave the same day eight times. Seven queries failed a check for a tie-breaking rule. The only pass shared its final text with six failures. The remaining response used different spacing (C122). Given the verdict counts, a reader could use that spacing to distinguish two slightly different pass rates. How small a training signal could that difference support?
+
+Group relative policy optimization (GRPO) centers and scales rewards within each prompt \citep{shao2024}. When score gaps dwarf the stabilizer, a binary contrast has almost fixed magnitude. For C122, any uniform grid spanning $[0,1]$ with up to 883,887 levels, endpoints included, is too coarse to improve on the zero vector. Yet a set of just three scores can improve on zero. Two of the three scores differ by exactly the stabilizer added to the standard deviation.
+
+Terminal rewards can reflect evidence absent from the final text. Even with the original verdicts in hand, how much of this supervision could a verifier reproduce if it had to score identical answers identically? Neither the count of conflicting verdicts nor the directions of the resulting advantages capture the effect of normalization.
+
+We study two archives of Chinese database tasks with binary rewards. From historical counts we bound the best relative squared error on the advantages of eight responses per prompt, then average over prompts. No responses receive new scores.
+
+Three uneven scores win on the structured archive, uniform grids on the earlier free-text archive. This reversal survives matching on task and database. In both archives weak contrasts benefit on average from smaller magnitude, stronger ones from finer distinctions. We also show how a finite set of real scores can always attain the continuous optimum for groups of eight.
+
+\section{Two records of tool use}
+\label{sec:records}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrr@{}}
+\toprule
+& & &\multicolumn{4}{c}{Prompt groups} & \multicolumn{2}{c}{Active responses} & \multicolumn{2}{c}{Exact answers}\\
+\cmidrule(lr){4-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+Archive & Batches & Steps & All P & All F & Any U & Active & Pass & Fail & Cells & Conflicts\\
+\midrule
+Structured & 184 & 170 & 223 & 29 & 148 & 336 & 1,820 & 868 & 1,282 & 137\\
+Free text & 65 & 51 & 31 & 36 & 113 & 80 & 403 & 237 & 580 & 13\\
+\bottomrule
+\end{tabular*}
+\caption{Training records. P, F and U mean pass, fail and unresolved. An active group has all binary verdicts and at least one of each kind. We count distinct final strings (cells) within active groups and sum over prompts. A conflict is an active group containing a string with both verdicts.}
+\label{tab:records}
+\end{table*}
+
+\paragraph{What was checked.}
+The agent, based on Qwen3.6-27B \citep{qwen2026}, answers Chinese requests about read-only databases. Tasks include comparing durations, computing percentiles and identifying a day with the highest value. A response can fail because of its delivery format, an action or the evidence supporting its answer. For example, a query that returns the right value on the supplied data can fail on a counterexample database. Two responses that display the same result can therefore receive opposite verdicts.
+
+\paragraph{What entered training.}
+Each batch has four prompts and eight responses per prompt. An unresolved verdict blocks the group. A group of eight passes or eight failures supplies no contrast either. The trainer skips the actor update if no group is active. The original gate and step logs agree for all 249 batches (Table~\ref{tab:records}). We use original verdicts from the retained structured path (three segments) and the first 65 batches of the earlier free-text run.
+
+\paragraph{What counts as the same answer.}
+We compare the exact suffix after the last closing reasoning tag, preserving whitespace. In the structured record this is typically a JSON object. Earlier responses could report the result in prose. Equal strings for a given prompt form a \emph{cell}. We compare before masking values. Each unavailable answer gets its own singleton, allowing every possible distinction in those cases. Among active responses, 21 of 2,688 structured and 18 of 640 free-text responses lack a comparable suffix. We also report a structured view that ignores whitespace outside JSON strings while preserving key order, punctuation, escapes and number spellings. Appendix~\ref{app:archive} gives the extraction rules.
+
+\paragraph{What the oracle knows.}
+We allow access to the prompt, reference, database and even each cell's historical pass frequency. Scores must be equal within a cell, even if the tool evidence differs. Trajectory, row order and private tie breakers cannot distinguish identical answers. The set is shared. Each prompt may use any subset of it. Thus the answer-only oracle gives an optimistic limit on this record. A learned verifier could fail to exploit regularities that are visible in hindsight.
+
+\section{Direction and magnitude}
+\label{sec:geometry}
+
+Let $y_i\in\{0,1\}$ denote the historical verdicts in an active group of size $n$, with $p$ passes and $f=n-p$ failures. For scores $q$, write $s_q$ for their sample standard deviation and define
+\begin{equation}
+ B(q)=\frac{q-\bar q\mathbf 1}{s_q+\eps},
+ \quad A=B(y),\quad \eps=10^{-6}.
+ \label{eq:norm}
+\end{equation}
+Here $\eps$ is the recorded additive stabilizer. For a finite score set $S\subseteq[0,1]$ or the full interval, our target is
+\begin{equation}
+ \Err(S)=\min_{q}\frac{\|B(q)-A\|^2}{\|A\|^2},
+ \label{eq:target}
+\end{equation}
+where scores belong to $S$ and are constant within each cell. The zero vector, obtained from any constant score, gives error one. Each coordinate represents one response before token weighting, policy clipping or differentiation.
+
+For a nonconstant $q$, let $\rho$ be its correlation with $y$ and $t=\|B(q)\|/\|A\|$. Its error is
+\begin{align}
+ L(q)&=1+t^2-2\rho t \notag\\
+     &=1-\rho^2+(t-\rho)^2,\label{eq:split}\\
+ t&=\frac{s_q}{s_q+\eps}\frac{s_y+\eps}{s_y}.\notag
+\end{align}
+At fixed positive correlation, the best magnitude ratio is $\rho$. In particular, a weak positive correlation makes a full-length contrast worse than zero whenever $t>2\rho$.
+
+\subsection{Two benchmarks that allow rescaling}
+
+In cell $j$ let $a_j,b_j$ count passes and failures. Projection onto vectors constant within cells replaces each historical advantage by its cell mean. The resulting relative squared residual and the largest attainable correlation are
+\begin{equation}
+ R=\frac{n}{pf}\sum_j\frac{a_jb_j}{a_j+b_j},
+ \qquad c=\sqrt{1-R}.
+ \label{eq:proj}
+\end{equation}
+We set the correlation bound to zero if there is no split. Real-valued scores in $[0,1]$ can attain the projection exactly. Let $z$ be the projected vector and $s_z$ its sample standard deviation. Since $s_z\le s_A<1$, the scores
+\begin{equation}
+ q_i=\frac pn+\frac{\eps}{1-s_z}z_i
+ \label{eq:project}
+\end{equation}
+lie between the group and cell pass rates and give $B(q)=z$. Thus $\Err([0,1])=R$.
+
+Now allow just two real levels whose values can be chosen separately for each prompt. Let $M$ be the largest correlation for a binary split of whole cells, or zero if no positive correlation is possible. Projecting onto the two parts of a split and applying Eq.~\ref{eq:project} attains its best magnitude. Consequently the minimum error with two adjustable levels is
+\begin{equation}
+ T=1-M^2.
+ \label{eq:two}
+\end{equation}
+The direction cost $T-R$ vanishes exactly when the empirical cell pass rates take at most two distinct values. This follows from uniqueness of the projection. Two adjustable levels are a diagnostic. They need not be the same two numbers across prompts.
+
+\subsection{What fixed endpoints cost}
+
+For the binary endpoints alone, write $B_\star=\Err(\{0,1\})$. Both $M$ and $B_\star$ follow from the original cell counts. Sort cells by decreasing pass rate, combine ties and accumulate response and pass counts $(k,h)$. Thus $k$ counts responses and $h$ counts passes among them. Use only the interior vertices of this polygon. With $u=k(n-k)$ and $D=nh-pk$,
+\begin{equation}
+ M=\max_{(k,h)}\frac{D}{\sqrt{pfu}},
+ \label{eq:mcc}
+\end{equation}
+with an empty maximum set to zero. This is the classical two-class tree split. Squared correlation is the fraction of Gini impurity removed by the split \citep{fisher1958,hastie2009}.
+
+For fixed endpoints, magnitude also depends on $k$. Put $S_j=\sqrt{nj(n-j)/(n-1)}+n\eps$ and $r_k=S_p/S_k$. The same vertices suffice for
+\begin{equation}
+ B_\star=1-\max\left\{0,\max_{(k,h)}
+ \frac{r_k(2D-u r_k)}{pf}\right\}.
+ \label{eq:hard}
+\end{equation}
+Appendix~\ref{app:proof} proves the reduction including the stabilizer. Neither calculation requires listing binary assignments.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Archive & $R$ & $T$ & $B_\star$ & Scale share\\
+\midrule
+Structured & 29.54 & 30.34 & 34.59 & 84.05\\
+Free text & 8.04 & 9.11 & 11.10 & 65.23\\
+\bottomrule
+\end{tabular*}
+\caption{Mean minimum relative squared errors (\%) using exact final answers. The scale share is the percentage of the gap from fixed binary endpoints to arbitrary scores closed by adjusting just the two levels.}
+\label{tab:scale}
+\end{table}
+
+Table~\ref{tab:scale} separates the costs. We take an unweighted mean across active prompts, denoted by a bar. On structured responses,
+\[
+ \frac{\overline{B_\star}-\overline T}
+      {\overline{B_\star}-\overline R}=84.05\%.
+\]
+The numerator changes the available scale while retaining the restriction to binary directions. In 76 groups with multiple distinct strings, every nonzero fixed binary contrast is worse than zero. In 75 of these $M>0$, so changing the scale alone suffices to improve on zero. In the last, B82, the two strings have one pass and one failure, and three passes and three failures respectively. Neither carries any contrast. Seven more groups have only one string.
+
+\paragraph{How close must the scores be?}
+C122 in Figure~\ref{fig:contrast} has two cells, of sizes seven and one. Here $s_y=1/\sqrt8$ and $M=c=1/7$. If two scores differ by $\delta>0$, then $s_q=\delta s_y$. Even with the better orientation the condition $t<2/7$ requires
+\begin{equation}
+ \delta<\frac{2\eps}{5s_y+7\eps}.
+ \label{eq:gap}
+\end{equation}
+Equality gives the same error as zero. The optimum has $\delta=\eps/(6s_y+7\eps)$. A gap of $\eps$ improves on zero, whereas a grid of $K$ equal intervals needs $K\ge883{,}887$ to do so. The visible difference is only spacing. Whether that spacing should receive any credit is a separate question.
+
+\section{Three scores versus uniform grids}
+\label{sec:bounds}
+
+We compare two fixed sets, common to all prompts,
+\[
+ H=\{0,\eps,1\},\qquad
+ G_K=\{0,1/K,\ldots,1\}.
+\]
+Both contain the historical endpoints. Adding levels cannot hurt a nested set. Here neither contains the other for $15\le K\le1000$. With eight responses, 15 intervals suffice to express the best direction. Even 1,000 intervals give a minimum gap a thousand times the stabilizer.
+
+\subsection{What uniform spacing makes possible}
+
+\paragraph{Theorem 1.}
+\emph{For every active group and $K\ge1$, let $\tau_K=(1+K\sqrt n\,\eps)^{-1}$. Then}
+\begin{equation}
+ \Err(G_K)\ \ge\
+ \min\{1,R+\pos{\tau_K-c}^2\}.
+ \label{eq:gridlo}
+\end{equation}
+\emph{For $n=8$, $\eps=10^{-6}$ and every $K\ge15$,}
+\begin{equation}
+ \Err(G_K)\ \le\ Q=\min\{1,2-2c\}.
+ \label{eq:gridhi}
+\end{equation}
+
+\paragraph{Proof.}
+For any nonconstant vector of grid scores, at least $n-1$ unordered response pairs differ by at least $1/K$. The pairwise formula for sample variance gives $s_q\ge1/(K\sqrt n)$, hence $t\ge\tau_K$. In Eq.~\ref{eq:split}, substituting the correlation bound $c$ gives $R+(t-c)^2$ as a lower bound. Allowing a constant gives Eq.~\ref{eq:gridlo}.
+
+For the upper bound, the cases $R=0$ and $R=1$ follow from the binary endpoints and a constant, respectively. Otherwise let $m$ be the least common multiple of the cell sizes. Since they sum to eight, $m\le15$. Sizes at most four divide 12. With a largest cell of five the remaining sizes sum to three. A larger cell leaves at most two responses.
+
+The cell pass rates have denominator dividing $m$. Consequently their direction can be represented on the grid at scale
+\[
+ C=m\lfloor K/m\rfloor/K>1/2.
+\]
+Indeed, multiplying a rate by $C$ yields an integer multiple of $1/K$. The centered rates have standard deviation $cs_y$, so the available magnitude ratio is
+\[
+ t=\frac{Cc(s_y+\eps)}{Ccs_y+\eps}\le1.
+\]
+A mixed cell contributes at least $1/2$ to the sum in Eq.~\ref{eq:proj}. Thus $R\ge1/4$ and $c\le\sqrt3/2$. Together with $s_y\ge1/\sqrt8$, these imply $C[(1-c)s_y+\eps]\ge\eps$, or $t\ge c$. At correlation $c$, the error on $[c,1]$ is at most $2-2c$. The constant option completes the proof. \hfill$\square$
+
+Equation~\ref{eq:gridlo} at $K=1000$ and Eq.~\ref{eq:gridhi} bound \emph{every} grid in the stated range. This uses monotonicity of the lower bound alone. The intervening grids do not have to contain one another. They can express the best direction but their shortest nonzero contrast still has $t\ge0.9971$.
+
+\subsection{What the small gap buys}
+
+Three scores offer two different ways to express a contrast. Using only the two low scores shrinks its magnitude. Including the score $1$ makes the direction almost binary. We bound the two possibilities separately. Write
+\[
+ \ell=1/\sqrt8,\qquad U=\sqrt{2/7},
+\]
+the smallest and largest nonzero sample standard deviations of eight binary entries. Define
+\[
+ a=\frac{\ell}{1+\ell},\qquad
+ b=(1+\eps/\ell)\frac{U}{1+U}.
+\]
+Thus $a\approx0.2612$ and $b\approx0.3483$.
+
+\paragraph{Theorem 2.}
+\emph{For the three scores $H$ and groups of eight, put}
+\begin{align*}
+ d&=\min\{1,M+2\eps U/\ell\},\\
+ v&=(1+\eps/((1-\eps)\ell))^{-1},\\
+ F(M)&=\min\{2aM-a^2,\,2bM-b^2\}.
+\end{align*}
+\emph{The minimum error satisfies}
+\begin{align}
+ \Err(H)&\ge\min\{1,L_{\rm low},L_{\rm high}\},
+ \label{eq:threeLo}\\
+ L_{\rm low}&=1-M^2+\dist(M,[a,b])^2,\notag\\
+ L_{\rm high}&=1-d^2+\pos{v-d}^2,\notag\\
+ \Err(H)&\le\min\{B_\star,1-F(M)\}.
+ \label{eq:threeHi}
+\end{align}
+
+\paragraph{Proof.}
+A nonconstant contrast using only $0,\eps$ has correlation at most $M$ and $t\in[a,b]$. Minimizing Eq.~\ref{eq:split} over this interval gives $L_{\rm low}$. Taking the best binary direction gives improvement $2Mt-t^2$ over zero. By concavity this is at least the smaller endpoint value $F(M)$. When $M=0$ a constant suffices for the bound. The endpoints $0,1$ remain available.
+
+For a contrast containing 1 and at least one lower level, separate the indicator of the high level from the rest. After centering, the indicator has norm at least $\sqrt7\,\ell$ and the remainder at most $\sqrt7\,\eps U$. Normalizing two nonzero vectors to unit length changes their distance to at most twice their original distance divided by the first norm. Thus the correlation is at most $d$. The gap to 1 is at least $1-\eps$, so $s_q\ge(1-\eps)\ell$ and $t\ge v$. This gives $L_{\rm high}$. A constant supplies the last case. \hfill$\square$
+
+\paragraph{An aggregate certificate.}
+For population means we use a looser upper bound that requires only a sum of correlations and a count in addition to the binary mean. Let $W$ contain the groups with $B_\star=1$ and $0<M<1/2$. A chord of the concave function $F$ on $[0,1/2]$ gives
+\begin{align}
+ \overline{\Err(H)}&\le\overline{B_\star}-\frac{\Delta}{N},\label{eq:sum}\\
+ \Delta&=2(a-a^2+b^2)\sum_{i\in W}M_i-|W|b^2.\notag
+\end{align}
+Here $N$ counts active prompts in the population. Outside $W$ we use only $H\supseteq\{0,1\}$. For $W$ the bound can be conservative even when a particular small gap is beneficial, as in C122.
+
+\section{The ordering reverses}
+\label{sec:results}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+Population & Archive & $N$ & $|W|$ & $\sum_W M$ & Three scores & 16--1,001 uniform & Lower error\\
+\midrule
+All active & Structured & 336 & 75 & 24.3434 & $[31.65,32.75]$ & $[33.53,33.56]$ & Three\\
+           & Free text & 80 & 2 & 0.9546 & $[10.13,10.66]$ & $[9.64,9.67]$ & Uniform\\
+\midrule
+Matched tasks & Structured & 35 & 9 & 2.8619 & $[39.28,40.53]$ & $[41.54,41.58]$ & Three\\
+              & Free text & 35 & 1 & 0.4667 & $[17.12,18.09]$ & $[15.54,15.60]$ & Uniform\\
+All answers available & Structured & 26 & 7 & 2.3411 & $[43.80,45.23]$ & $[46.72,46.76]$ & Three\\
+                      & Free text & 26 & 1 & 0.4667 & $[23.05,24.35]$ & $[20.93,21.00]$ & Uniform\\
+\bottomrule
+\end{tabular*}
+\caption{Bounds on the \emph{mean minimum} relative squared error (\%), rounded outwards. The uniform column encloses every individual grid in the range. Intervals are mathematical bounds, with no sampling interpretation. The last four rows use matched tasks, first all jointly active pairs and then pairs with all 16 answers available. Sums for Eq.~\ref{eq:sum} are shown rounded.}
+\label{tab:bounds}
+\end{table*}
+
+\paragraph{Two strict comparisons.}
+On the 336 structured prompts, even the upper bound for the three scores is below the lower bound for every grid in our range (Table~\ref{tab:bounds}). The difference is at least 0.78 percentage points. On the 80 free-text prompts, the uniform grids have at least a 0.46 point advantage. Both inequalities compare the optima on the same responses within an archive. The only observed training scores were binary.
+
+\paragraph{The same tasks.}
+The archives draw on related inventories of 800 tasks each. We find 237 distinct shared tasks with matching task and environment identifiers, goals, expected results, database snapshots and business specifications. Instructions and data dictionaries differ. Of the 237 pairs, 90 were inactive on both sides, 72 active only on the structured side and 40 only on the free-text side. The remaining 35 pairs cover five database snapshots. Fifteen tasks concern percentiles, eleven peak days, six differences, two multiple metrics and one a single metric.
+
+Seventeen of the 35 structured groups have a conflict and ten of their free-text counterparts do. All ten are among the same seventeen. In both archives the ordering of the two score sets persists on the matched tasks. It also persists after excluding the nine pairs with any missing suffix. Matching holds the requested computation fixed. The responses, checks and training histories can still differ.
+
+The reversal also holds if we start with the 237 matches and include each side's active prompts separately. For the 107 structured groups the three-score upper bound is 32.63\%, below the grid lower bound of 33.25\%. For the 75 free-text groups the grid upper bound is 10.32\%, below the three-score lower bound of 10.80\%. These denominators need not cover the same tasks.
+
+\subsection{Which prompts drive the difference?}
+\label{sec:mix}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\toprule
+Best split & Archive & Groups & $T>R$ & $\overline R$ & $\overline T$ & Three scores & 16--1,001 uniform\\
+\midrule
+$0<M\le1/2$ & Structured & 75 & 5 & 87.92 & 88.08 & $[88.73,91.73]$ & $[100,100]$\\
+             & Free text & 3 & 2 & 71.32 & 76.47 & $[78.35,88.09]$ & $[92.17,92.35]$\\
+\midrule
+$1/2<M<1$ & Structured & 54 & 35 & 46.86 & 51.65 & $[58.90,61.55]$ & $[54.94,55.10]$\\
+          & Free text & 10 & 7 & 42.93 & 49.90 & $[57.55,58.83]$ & $[49.49,49.64]$\\
+\bottomrule
+\end{tabular*}
+\caption{The ordering within each correlation range agrees across archives. The last two columns use the bounds of Table~\ref{tab:bounds}. $T>R$ counts groups with at least three distinct cell pass rates. At $M=0$ or $1$ all sets tie.}
+\label{tab:strata}
+\end{table*}
+
+The two archives agree at both extremes. When $M=1$ all cells are pure and the binary endpoints already suffice. When $M=0$ even real-valued scores cannot help. The structured record has 199 groups of the first kind and eight of the second. The free-text record has 67 and zero. In particular, 56 free-text groups have eight distinguishable responses under our singleton convention, compared with just two structured groups. Perfect reconstruction of such groups says little about generalization.
+
+For the remaining prompts we separate weak and strong binary directions at $M=1/2$, the break-even correlation for a unit-length contrast (Eq.~\ref{eq:split}). The bounds separate within each range in both archives (Table~\ref{tab:strata}). The three scores win on average for weak directions. Uniform grids win on average for strong directions. The structured record has 75 weak groups against 54 strong ones. The earlier record has three against ten. Thus both the mix of directions and the sizes of the gaps matter.
+
+For all 75 weak structured groups even $c$, the best unrestricted correlation, is too small for a uniform grid in our range to improve on zero. For 70 of them the direction of the best binary split already attains $c$. In the stronger range, by contrast, 35 of 54 structured and seven of ten free-text groups have more than two different pass rates. Fine spacing at ordinary reward scales can then offer a better direction. The split at one half describes these conditional means. It is not a pointwise decision rule.
+
+\subsection{Two matched peak-day questions}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrlll@{}}
+\toprule
+Task & Group & Exact cells $(a_j,b_j)$ & $R$ & $M^2$ & Three scores & Uniform grids\\
+\midrule
+I & F50 & $(2,0),(1,1),3\times(0,1),(1,0)$ & $1/4$ & $3/5$ & $\ge45.07$ & $\le26.80$\\
+  & B209 & $(1,2),(1,3),(1,0)$ & $34/45$ & $5/21$ & $\le81.34$ & $=100$\\
+\midrule
+II & F232 & $(1,2),(2,1),(0,2)$ & $32/45$ & $49/225$ & $\le82.45$ & $\ge92.24$\\
+   & C14 & $(3,0),(2,2),(0,1)$ & $8/15$ & $9/25$ & $\ge70.33$ & $\le63.38$\\
+\bottomrule
+\end{tabular*}
+\caption{Two aligned tasks with opposite patterns. F denotes free text. B and C are structured segments. Each ordered pair counts passes and failures for one literal answer. The last columns are one-sided bounds on minimum error (\%) from Theorems 1 and 2, rounded outwards.}
+\label{tab:examples}
+\end{table*}
+
+Consider the first task in Table~\ref{tab:examples}. In the free-text record F50, only one string has both verdicts. Of the remaining responses three pass and three fail. The three cell pass rates are $0,1/2,1$. A uniform grid can express the middle rate relative to both extremes. In B209, the structured responses all report the same date. One answer differs from another by a leading newline alone. Among the two repeated strings, the pass rates are just $1/3$ and $1/4$. Even with the separate singleton, $c=\sqrt{11/45}$, so a nearly full-length contrast is too large.
+
+The second task reverses the comparison even though it asks for the same kind of result. F232 has two repeated strings whose verdicts split in opposite proportions and a third string that always fails. C14 has three passes in one cell, an even split in another and one failure reporting a different date. This time the small gap helps on the free-text side and the grid wins on the structured side. These examples illustrate both directions. We attach no intrinsic meaning to whitespace.
+
+\section{How far do the inequalities extend?}
+\label{sec:scope}
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Structured population & Active & Conflicts & $|W|$ & $\sum_W M$ & Three scores & 16--1,001 uniform\\
+\midrule
+No missing tie-rule failure & 255 & 59 & 32 & 10.8748 & $[17.29,17.83]$ & $[18.27,18.29]$\\
+Outside peak-day requests & 287 & 89 & 39 & 13.6003 & $[22.40,23.23]$ & $[23.40,23.43]$\\
+Ignoring JSON layout & 336 & 147 & 33 & 11.4928 & $[36.23,36.94]$ & $[37.13,37.17]$\\
+Superseded continuations & 50 & 23 & 10 & 2.8160 & $[34.66,36.52]$ & $[35.43,35.50]$\\
+\bottomrule
+\end{tabular*}
+\caption{Additional structured records and views. Each of the first three rows changes one restriction from the first row of Table~\ref{tab:bounds}. The final row uses responses outside the retained path. Its bounds overlap and leave the ordering unresolved.}
+\label{tab:scope}
+\end{table*}
+
+\paragraph{Task concentration.}
+The structured path contains 49 active peak-day prompts. In 48 the same final string has opposite verdicts. The historical verifier checks for a secondary ordering expression, which a date alone cannot establish. Failure of this syntactic check does not prove a database actually contains a tie. We separate these prompts from the rest and also consider a separate exclusion based directly on the missing tie-rule code. Neither exclusion alone removes the strict inequality (Table~\ref{tab:scope}).
+
+\paragraph{Removing layout.}
+Ignoring only JSON whitespace outside strings leaves 64 active groups with a single lexical answer, up from seven with a single exact answer. No set of scores can reconstruct a contrast in these groups. Nonetheless the bounds for the two sets still separate in the aggregate.
+
+There is a direct consequence for the training gate. In batch 148 all complete groups have a single lexical answer each. The sole active prompt, C111, received eight refusals saying \zh{超范围} (\emph{out of scope}). Seven passed. One failed for an action on a read-only request. This code does not establish that a write occurred. Batch 157 has two active prompts, each with a single lexical date. These batches produced steps 137 and 146. If incomplete trajectories remain blocked, no verifier confined to lexical answers can keep either batch active, even if originally unanimous groups can reenter. This concerns eligibility on stored responses only.
+
+\paragraph{An inconclusive comparison.}
+Checkpoint restarts replaced responses to 88 prompts. Among the 50 earlier active groups the mean error intervals overlap. The bounds leave the comparison open. Shared history and inputs preclude treating these records as independent replications.
+
+\section{Can one finite set recover the continuous optimum?}
+\label{sec:universal}
+
+Could one shared set express the best direction at exactly the right magnitude for every prompt? The answer depends on how precisely we can specify each score.
+
+\paragraph{Theorem 3.}
+\emph{For any fixed $\eps>0$, there is a set of at most 259 real scores in $[0,1]$, including both endpoints, that attains $R$ for every active group of eight, under every answer partition. For $\eps=10^{-6}$ and $0<R<1$, no finite uniform grid spanning $[0,1]$ attains $R$ exactly.}
+
+\paragraph{Proof.}
+Write $r_j=a_j/(a_j+b_j)$ for the cell rates. By uniqueness of the projection, achieving $R$ requires the standardized vector to equal $z$ in Eq.~\ref{eq:project}. As $s_z=cs_A$, this fixes all raw score differences. Up to an additive constant the scores must be
+\begin{equation}
+ q_j=\frac{\eps\,r_j}{\eps+(1-c)s_y}.
+ \label{eq:spacing}
+\end{equation}
+In this equation $q_j$ denotes the score of the whole cell. Subtracting the smallest score preserves all contrasts and keeps scores in $[0,1]$.
+
+For counting purposes merge pure pass cells together and do the same for pure failures. Keep their two total counts, together with the multiset of mixed cell types $(a_j,b_j)$. This information determines Eq.~\ref{eq:spacing}. Let $J'$ count the distinct mixed types present plus the number of pure sides present. At most $J'-1$ nonzero values are needed after translation.
+
+For a formal variable $x$, the generating function for these count records is
+\[
+ D(x)=(1-x)^{-2}\prod_{j=2}^8(1-x^j)^{-(j-1)}.
+\]
+The first factor counts the two pure totals. Each mixed cell of size $j$ has $j-1$ possible types. To count occurrences of a given type \emph{at least once}, remove one copy. Thus summing $J'-1$ over records of size eight and adding zero gives the upper bound
+\begin{align*}
+ 1+[x^8]D(x)\bigg(2x+\sum_{j=2}^8(j-1)x^j-1\bigg)\\
+ =1+200+235-177=259.
+\end{align*}
+Here $[x^8]$ extracts a coefficient. The two inactive pure records contribute zero. Perfectly separated active groups supply both endpoints. Taking the union over these records gives a single set independent of either archive.
+
+For the second claim, $s_y^2=pf/56$ is rational but $s_y$ is irrational for each $p=1,\ldots,7$. Also $(cs_y)^2$ is rational by Eq.~\ref{eq:proj}. If $(1-c)s_y$ were rational and positive, expanding the square of $s_y-(1-c)s_y$ would force $s_y$ to be rational. Hence a positive gap between distinct rates in Eq.~\ref{eq:spacing} gives an irrational score difference for rational $\eps>0$. Every uniform grid difference is rational. \hfill$\square$
+
+This is an upper bound on the required number of real values. It does not bound the bits needed to store them. If each of these scores is rounded by at most $\delta$, the extra error above $R$ is at most
+\begin{equation}
+ \frac{n}{(n-1)s_A^2}\left(\frac{\delta}{\eps}\right)^2.
+ \label{eq:round}
+\end{equation}
+For a uniform grid one may take $\delta=1/(2K)$. As $K$ grows at fixed $\eps$ the error tends to $R$. If the stabilizer tends to zero first, the limiting error is $Q$ (Appendix~\ref{app:proof}). The finite gaps in Table~\ref{tab:bounds} come from the available magnitudes, independently of exact irrationality.
+
+\section{Related work}
+
+\paragraph{Outcome supervision.}
+Work on process and outcome supervision compares the information in intermediate judgments and final returns \citep{uesato2022,lightman2024}. The theoretical comparison of \citet{jia2025} allows a trajectory and its cumulative reward. Here the verifier loses the trajectory. Tool rewards can explicitly check calls and arguments \citep{qian2025}, and a correct execution result on one database can conceal query errors \citep{zhong2020}. Chinese text-to-SQL tasks include comparison and aggregation \citep{wang2020}. We study which distinctions in their supervision remain visible in answer text.
+
+\paragraph{Scale in GRPO.}
+Research examines normalization, success probabilities and optimization dynamics \citep{liu2025,mroueh2026}. \citet{ding2026} distinguishes small credible gaps from reward jitter and studies their scale under normalization. Our small gap serves a different purpose. It lets a verifier attenuate the response-level contrast when the visible text carries only partial information. Research on verification errors considers how incorrect judgments affect learning \citep{xu2025,egashira2026}. Our reference is what was recorded, irrespective of semantic correctness.
+
+\paragraph{Classical components.}
+The conflicting cells are equivalent points in classification \citep{lin2020}. Ordering categories by class proportion is the classical split for two-class trees \citep[Section~9.2.4]{hastie2009}. The cumulative counts also describe an empirical ROC curve \citep{fawcett2006}, and the split correlation is the Matthews coefficient \citep{boughorbel2017}. The design of finite value sets also arises in quantization \citep{gray1998}. Here the error is evaluated after joint normalization of an entire group, so the distortion due to one score depends on all the others.
+
+\section{Conclusion}
+
+Adding intermediate scores can improve the direction of a contrast while leaving its magnitude almost fixed. In two records of the same task family, the ordering of three uneven scores and fine uniform grids reverses even on matched tasks. Counting score levels alone misses the relevant scale. To audit how much recorded supervision could survive the loss of tool evidence, one needs both the distinctions left in the answers and the gaps available relative to the normalization constant.
+
+\section*{Limitations}
+
+The oracle uses archived frequencies separately for each prompt. Unique strings can give low error without transferable evidence. Only 13 free-text groups have conflicting answers. The records informed our examples and score sets. Matching cannot isolate a causal effect of format.
+
+We assume real arithmetic and an additive stabilizer. Floating-point rounding or a variance floor can alter the bounds. We study response vectors before token weighting, differentiation and clipping. The results establish neither semantic correctness nor consequences for parameter updates or training quality.
+
+\section*{Ethical considerations}
+
+We use existing model outputs and withhold operational values, identifying information, full inputs and tool logs. Masking follows equality checks. Diagnostic codes describe historical verification decisions and cannot establish harmful actions on their own.
+
+\section*{Acknowledgments}
+
+OpenAI Codex assisted with framing, mathematical analysis, archival checks, literature search, internal critique, writing and typesetting. The training records predate this analysis.
+
+\bibliography{references}
+
+\appendix
+
+\section{Derivations}
+\label{app:proof}
+
+\paragraph{Projection.}
+Since $s_y=\sqrt{pf/(n(n-1))}$, $A_i=(ny_i-p)/S_p$ and $\|A\|^2=npf/S_p^2$. In a cell with $a_j$ passes and $b_j$ failures, the sum of squared distances to the mean is
+\[
+ \left(\frac n{S_p}\right)^2\frac{a_j b_j}{a_j+b_j}.
+\]
+Summing and dividing by $\|A\|^2$ gives Eq.~\ref{eq:proj}. For every centered cell-constant unit vector, its inner product with $A$ is the same as with $z$. Thus $\|z\|/\|A\|=c$ bounds correlation, with equality in the direction of $z$ when nonzero. If $\lambda=\eps/(1-s_z)$, then $\lambda\le s_y+\eps$ and
+\[
+ q_i=\frac pn+\frac{\lambda}{s_y+\eps}
+ \left(\frac{a_j}{a_j+b_j}-\frac pn\right)
+\]
+for $i$ in cell $j$. This is a convex combination. Since $\lambda s_z+\eps=\lambda$, Eq.~\ref{eq:project} recovers $z$ after standardization. Projecting onto two parts instead of all cells proves Eq.~\ref{eq:two} because the centered subspace is then a line.
+
+\paragraph{Ordered vertices.}
+For a split $(k,h)$, the centered inner product with $y$ is $h-pk/n$ and the centered norm product is $\sqrt{pfu}/n$. Complementation reverses the sign. Two-class Gini impurity equals twice the population variance. The fraction removed by the split equals the squared correlation.
+
+Allow fractional inclusion of cells for the moment. For any fixed $k$, moving mass from a lower pass rate to a higher one increases $h$ until the ordered boundary is reached. The boundary is piecewise linear with whole-cell vertices, even with ties combined. A positive correlation threshold $z_0$ requires
+\[
+ D\ge z_0\sqrt{pfk(n-k)}.
+\]
+On a segment, the excess of the affine upper bound on $D$ over the concave right side is convex. Therefore a strict improvement over a threshold occurs at a vertex if it occurs anywhere. The outer endpoints have zero excess. This proves Eq.~\ref{eq:mcc}, including the case of no positive correlation.
+
+\paragraph{Binary endpoints.}
+For scores restricted to 0 and 1 the magnitude ratio is $r_k\sqrt{u/(pf)}$. Substituting into Eq.~\ref{eq:split} gives error $1-r_k(2D-u r_k)/(pf)$. At any target $0\le d_0<1$ the error is at most $d_0$ precisely when
+\begin{equation}
+ 2D\ge S_p\frac{u}{S_k}+(1-d_0)pf\frac{S_k}{S_p}.
+ \label{eq:binarytest}
+\end{equation}
+The right side is concave in $k$. Both $\sqrt{\alpha u}+\beta$ and $u/(\sqrt{\alpha u}+\beta)$ are increasing concave functions of $u$ for $\alpha=n/(n-1)$ and $\beta=n\eps$. The second has derivative
+\[
+ \frac{\sqrt{\alpha u}/2+\beta}{(\sqrt{\alpha u}+\beta)^2}.
+\]
+This decreases with $u$. Compose with $k(n-k)$. As above, the maximum excess is attained at a vertex. The outer endpoints have negative excess. This proves Eq.~\ref{eq:hard} since zero gives error one. At $d_0=1$, strict concavity in the interior puts any nonzero tie with an optimal zero at an internal vertex. In the free-text record, F111 has $p=4$ and vertex $(4,3)$. It attains equality at $d_0=1$, so it is excluded from $W$ by $M=1/2$.
+
+\paragraph{Precision of stored levels.}
+Centering is a contraction. On centered vectors, Eq.~\ref{eq:norm} is the radial map $x\mapsto x/(\eps+\|x\|/\sqrt{n-1})$. Its radial and tangential derivatives both have magnitude at most $1/\eps$, including the limit at zero. Rounding a shared set of scores consistently within cells by at most $\delta$ therefore perturbs the projected vector by at most $\sqrt n\,\delta/\eps$. This perturbation remains cell-constant and hence is perpendicular to the original projection residual. Its squared norm divided by $\|A\|^2=(n-1)s_A^2$ bounds the extra error, giving Eq.~\ref{eq:round}.
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\toprule
+Segment & Batches & Steps & Active & Pass & Fail & Cells & Conflicts & $\overline R$ (\%) & $\overline T$ (\%)\\
+\midrule
+A & 1--55 & 50 & 106 & 573 & 275 & 346 & 46 & 32.99 & 33.50\\
+B & 56--120 & 60 & 116 & 618 & 310 & 453 & 51 & 31.05 & 31.98\\
+C & 121--184 & 60 & 114 & 629 & 283 & 483 & 40 & 24.78 & 25.74\\
+F & 1--65 & 51 & 80 & 403 & 237 & 580 & 13 & 8.04 & 9.11\\
+\bottomrule
+\end{tabular*}
+\caption{Segment accounting. Steps are optimizer updates. Pass and fail counts cover active responses only. A--C form a single structured training path. F is a separate earlier record.}
+\label{tab:segments}
+\end{table*}
+
+\paragraph{Why the order of limits matters.}
+Let $\Err_\eps$ indicate that both target and reconstruction use the same stabilizer. Fix a group and its cells. For each positive $\eps$, density of uniform grids and continuity at the attainable optimum give
+\[
+ \lim_{\eps\downarrow0}\lim_{K\to\infty}\Err_\eps(G_K)=R.
+\]
+At fixed finite $K$, all nonconstant grid scores have $t\to1$ as $\eps\downarrow0$. There are finitely many vectors, so the limiting minimum is zero's error or the best unit-length error, whichever is smaller. As $K$ grows the best available correlation tends to $c$, by approximating the cell pass rates. Hence
+\[
+ \lim_{K\to\infty}\lim_{\eps\downarrow0}\Err_\eps(G_K)=Q.
+\]
+The limits differ strictly whenever $0<R<1$. For $c\le1/2$ the difference is $c^2$ and for $c\ge1/2$ it is $(1-c)^2$. For eight responses the joint limits follow too. If $K\to\infty$ and $\eps\downarrow0$, Eq.~\ref{eq:round} gives $R$ when $K\eps\to\infty$. Equations~\ref{eq:gridlo} and~\ref{eq:gridhi} give $Q$ when $K\eps\to0$, since the proof of the upper bound holds for every sufficiently small positive $\eps$.
+
+\paragraph{Constants for the three scores.}
+For binary indicators the minimum and maximum standard deviations are $\ell$ and $U$. Contrasts at the low levels have $s_q/\eps\in[\ell,U]$, giving $t\in[a,b]$. Numerically $a\approx0.261204$, $b\approx0.348332$. For centered vectors $x$ and $x+e$ both nonzero, the triangle and reverse triangle inequalities give
+\[
+ \left\|\frac{x+e}{\|x+e\|}-\frac{x}{\|x\|}\right\|
+ \le\frac{2\|e\|}{\|x\|}.
+\]
+This gives the high-level correlation bound by taking the inner product with $A/\|A\|$. Finally $F(0)=-b^2$ and $F(1/2)=a-a^2$ since $0<a<b<1/2$. Joining these endpoints gives Eq.~\ref{eq:sum}. For the weak free-text subset only two of the three groups contribute to that sum. The third is F111.
+
+\paragraph{Counting the levels in Theorem~3.}
+For $D(x)$ in Section~\ref{sec:universal}, the coefficients of order zero through eight are
+\[
+ 1,\ 2,\ 4,\ 8,\ 16,\ 30,\ 56,\ 100,\ 177.
+\]
+These follow directly by logarithmic differentiation. With $d_i=[x^i]D(x)$, $w_1=2$ and $w_j=j-1$ for $2\le j\le8$, the recursion is
+\[
+ i d_i=\sum_{h=1}^i d_{i-h}\sum_{j\mid h}j w_j.
+\]
+Removing one occurrence of a type of size $j$ leaves a record of size $8-j$, with $j=1$ for each pure side. Distinct types can share a rate, so the count can overestimate the number of scores needed.
+
+\section{Archive and audit details}
+\label{app:archive}
+
+\paragraph{Reproduction.}
+Run \texttt{python -I -B -X utf8 views.py} in the anonymous supplement. Use the original verdicts in \texttt{views.csv}, grouped by run and prompt number. The scopes for the main comparisons are \texttt{retained} and \texttt{text}. A, B and C refer to the three retained segments (Table~\ref{tab:segments}). The earlier responses from batches 56--65 in A and 121--132 in B are in the superseded population only. The step records in \texttt{steps.csv} use batch numbers, distinct from updated step numbers. The archived gate and early return appear in \texttt{control.json}. The records in \texttt{segments.csv} and \texttt{free\_signals.jsonl} permit a check against stored response-level advantages. The recorded values agree with the gate and Eq.~\ref{eq:norm} within $6\times10^{-7}$.
+
+\paragraph{Identifying cells.}
+Group responses by exact full input within each batch, using the original row order within groups. The final answer follows the last \texttt{</think>} marker, including leading newlines. A comparable suffix must contain non-whitespace text and no \texttt{<tool\_}, \texttt{</tool\_} or \texttt{<think>} marker. Equal nonzero digits in the answer code denote equal original strings within a group. Each zero denotes a separate singleton. Masked suffixes are provided in \texttt{terminal.jsonl} and \texttt{free\_signals.jsonl}.
+
+The lexical codes in \texttt{layout.csv} omit only spaces, line feeds, carriage returns and tabs between JSON tokens after checking readability. An additional 23 active responses without readable JSON were singletons already. The matching key in \texttt{paired.csv} links the task records across output contracts. Empty links indicate no retained match. We use the original, unmodified answers and verdicts on each side.
+
+\paragraph{Checking the examples.}
+A3 has verdicts \texttt{PFPPPPPF} and answer code \texttt{12111112}. Slots 1, 2 and 5 share an identical tool exchange. Slot 2 fails, as does slot 8. In C122 the strings are \texttt{FFFPFFFF} and \texttt{11111211}. Seven of the eight C122 responses fail the historical ordering check, which searches for a top-level comma in an ordering clause after checking for premature rounding. A syntax check alone cannot establish a correct tie-breaking key.
+
+For Table~\ref{tab:examples}, F50 has verdicts \texttt{PFPFFFPP}, cells \texttt{12234516} and vertices $(3,3),(5,4)$. B209 has \texttt{FFFPFFPP}, \texttt{12112223} and $(1,1),(4,2)$.
+
+\paragraph{Checking the aggregate bounds.}
+Within each group use Eq.~\ref{eq:proj} and the cumulative frequencies in Eqs.~\ref{eq:mcc} and~\ref{eq:hard}. The exact mean of $T$ is $13381/44100$ for the structured record and $45893/504000$ for free text. Average the lower bounds in Eqs.~\ref{eq:gridlo} and~\ref{eq:threeLo} and the upper bound in Eq.~\ref{eq:gridhi} over the indicated active groups. For the three-score upper bound, use Eq.~\ref{eq:sum} before rounding. No assignment of scores to archived responses, grid sweep, permutation, SQL execution or model inference enters the analysis.
+
+\paragraph{Checking batch eligibility.}
+With a fixed set of blocked groups, a batch admits a nonconstant score contrast exactly when at least one unblocked group has two or more cells. Under the incomplete-trajectory block alone, four structured batches fail this test in the lexical view. Batches 75 and 183 already skipped. In batch 148, C109 is blocked and C110--C112 each have one lexical answer. In batch 157, C145 and C147 are blocked and C146 and C148 each have one lexical answer. The two recorded updates had 1,372 and 6,394 active positions respectively. Exact text permits a distinction in both. A different rule could also change which groups are blocked.
+\end{document}

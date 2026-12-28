@@ -1,0 +1,13 @@
+# TeX intermediates, screenshots and private preflight previews stay local.
+/manuscript/build/
+/manuscript/tmp/
+/tmp/
+*.aux
+*.bbl
+*.blg
+*.log
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.out
+__pycache__/

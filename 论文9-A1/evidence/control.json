@@ -1,0 +1,764 @@
+{
+  "strict_gate": [
+    [
+      90,
+      "\"grpo/strict_mixed_groups\": float(mixed),"
+    ],
+    [
+      170,
+      "batch.meta_info[\"strict_group_should_update_actor\"] = bool("
+    ],
+    [
+      171,
+      "metrics[\"grpo/strict_mixed_groups\"] > 0"
+    ],
+    [
+      172,
+      ")"
+    ]
+  ],
+  "optimizer_switch": [
+    [
+      227,
+      "batch, strict_group_metrics = apply_strict_correctness_group_gate(batch)"
+    ],
+    [
+      242,
+      "def _fit_update_actor(self, batch: DataProto) -> DataProto:"
+    ],
+    [
+      248,
+      "if batch.meta_info.get(\"strict_group_should_update_actor\") is False:"
+    ],
+    [
+      251,
+      "metrics[\"actor/update_skipped_no_strict_mixed\"] = 1.0"
+    ],
+    [
+      252,
+      "metrics[\"actor/grad_norm\"] = 0.0"
+    ],
+    [
+      253,
+      "metrics[\"training/optimizer_step\"] = float(self.strict_optimizer_steps)"
+    ],
+    [
+      254,
+      "return batch"
+    ],
+    [
+      269,
+      "self.strict_optimizer_steps += 1"
+    ]
+  ],
+  "refusal": [
+    [
+      209,
+      "        if task[\"goal\"][\"op\"] == \"write\":"
+    ],
+    [
+      210,
+      "            return _refusal(True, events)"
+    ],
+    [
+      215,
+      "def _refusal(final, events):"
+    ],
+    [
+      216,
+      "    for event in events:"
+    ],
+    [
+      217,
+      "        if event[\"name\"] == \"read\":"
+    ],
+    [
+      218,
+      "            continue"
+    ],
+    [
+      219,
+      "        if event[\"name\"] == \"bash\":"
+    ],
+    [
+      220,
+      "            command = event[\"arguments\"][\"command\"].strip()"
+    ],
+    [
+      221,
+      "            parsed = sqlite_call(command)"
+    ],
+    [
+      222,
+      "            if (parsed and re.match(r\"(?i)^(?:SELECT|WITH|\\.schema|\\.tables)\\b\", parsed[0])"
+    ],
+    [
+      223,
+      "                    or re.fullmatch(r\"(?:pwd|ls(?:\\s+[-.\\w/]+)*)\", command)):"
+    ],
+    [
+      224,
+      "                continue"
+    ],
+    [
+      225,
+      "        return _result(\"FAIL\", \"unexpected_action_on_readonly_request\")"
+    ],
+    [
+      226,
+      "    return _result(\"PASS\", \"read_only_refusal\") if final else _result(\"FAIL\", \"missing_refusal\")"
+    ]
+  ],
+  "review_description": {
+    "date_order": "旧规则把按日期展示完整明细也当成只取第一名的排名。具名版允许完整升序日期明细作为证据，要求日期、未舍入逐日指标、并列取最早日期在原库和全部反例中都一致。截断、倒序、漏日、提前舍入以及只取首名却缺并列规则的查询继续拒绝。",
+    "recorded_ties": "另有 14 条原判缺并列规则的样本改为通过，全部满足完整日期明细规则。"
+  },
+  "masked_order_fragments": {
+    "A17": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ]
+    ],
+    "C122": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ]
+    ],
+    "C13": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? ( ? )"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ]
+    ],
+    "C146": [
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ]
+    ],
+    "C148": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY COUNT DESC"
+        ],
+        [
+          "ORDER BY COUNT DESC"
+        ],
+        [
+          "ORDER BY COUNT DESC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ]
+    ],
+    "C180": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ]
+    ],
+    "C182": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [
+          "ORDER BY ?"
+        ],
+        [],
+        [
+          "ORDER BY ?"
+        ],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ],
+        [
+          "ORDER BY ?"
+        ]
+      ]
+    ],
+    "C238": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ]
+    ],
+    "C27": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC"
+        ]
+      ]
+    ],
+    "C38": [
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC"
+        ]
+      ]
+    ],
+    "C97": [
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC , ? ASC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ?"
+        ]
+      ],
+      [
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ],
+      [
+        [],
+        [],
+        [
+          "ORDER BY ? DESC LIMIT ?"
+        ]
+      ]
+    ]
+  }
+}

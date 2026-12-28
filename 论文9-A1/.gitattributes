@@ -1,0 +1,4 @@
+# Preserve archival fingerprints on Windows and Unix checkouts.
+* text=auto eol=lf
+*.pdf binary
+*.zip binary

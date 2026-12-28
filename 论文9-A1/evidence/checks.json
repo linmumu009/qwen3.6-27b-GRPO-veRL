@@ -1,0 +1,3431 @@
+{
+  "baseline_verdict_edits": 0,
+  "upstream_verdicts_preserved": 262,
+  "read_only_refusals_retained": 172,
+  "altered_answer_checks": 48,
+  "altered_evidence_checks": 144,
+  "worked_group": 36,
+  "request_fragment": "签收的填了用时的记录数",
+  "required_key": "填了用时的记录数差值",
+  "submitted_fields_in_slot_order": [
+    "签收填了用时的记录数差值",
+    "填了用时的记录数差值",
+    "签收填了用时的记录数差值",
+    "签收·填了用时的记录数差值",
+    "签收填了用时的记录数差值",
+    "签收的填了用时的记录数差值",
+    "签收·填了用时的记录数差值",
+    "签收·填了用时的记录数差值"
+  ],
+  "accepted_peer": {
+    "slot": 1,
+    "field": "签收填了用时的记录数差值"
+  },
+  "reviewed_answer": {
+    "slot": 6,
+    "field": "签收的填了用时的记录数差值"
+  },
+  "contract_contrast": {
+    "group": 80,
+    "slot": 8,
+    "request_fragment": "签收的记录数",
+    "required_key": "记录数差值",
+    "submitted_fields_in_slot_order": [
+      "签收记录数差值",
+      "签收·记录数差值",
+      "签收记录数差值",
+      "签收记录数差值",
+      "签收记录数差值",
+      "签收记录数差值",
+      "签收记录数差值",
+      "签收差值"
+    ]
+  },
+  "exclusion_recorded": [
+    64,
+    7
+  ],
+  "percentile_recorded": [
+    223,
+    4
+  ],
+  "original_zero_counts": [
+    0,
+    0
+  ],
+  "percentiles": [
+    [
+      "p95",
+      "p95"
+    ],
+    [
+      "p75",
+      "p75",
+      "p75"
+    ]
+  ],
+  "early_flagged": [
+    42,
+    38,
+    16,
+    5
+  ],
+  "early_flagged_outcomes": {
+    "percentile->PASS": 15,
+    "delta->PASS": 16,
+    "shift_note->PASS": 1,
+    "repeated_value->PASS": 1,
+    "spaced_dates->PASS": 5,
+    "extra_details->FAIL": 2,
+    "extra_count_in_note->UNKNOWN": 1,
+    "filled_label_implicit->UNKNOWN": 1
+  },
+  "early_shared_prompts": 32,
+  "broader_field_review_eligible": 125,
+  "logged_gate": {
+    "strict_mixed_groups": 114,
+    "skipped_uniform_groups": 55,
+    "skipped_all_wrong_groups": 11,
+    "skipped_all_correct_groups": 44,
+    "skipped_hard_gate_groups": 87,
+    "skipped_stale_policy_groups": 0,
+    "skipped_bad_group_size_groups": 0,
+    "effective_samples": 912,
+    "skipped_samples": 1136,
+    "total_groups": 256
+  },
+  "training_loss": {
+    "groups_per_batch": 4,
+    "mean": "active_positions",
+    "pass_cap": 1.2,
+    "fail_floor": 0.8,
+    "fail_cap": 3,
+    "clip_mean": "responses_empty_as_zero",
+    "global_norm_cap": 1.0,
+    "update_window": {
+      "first_batch": 32,
+      "last_batch": 64,
+      "documented_skips": [
+        42,
+        43,
+        63
+      ],
+      "step_after_update": [
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        null,
+        null,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169,
+        null,
+        170
+      ]
+    },
+    "updates": [
+      {
+        "first_group": 9,
+        "mixed": 4,
+        "positions": 19806,
+        "pg_loss": "0.187574237",
+        "clip": "0.112807696",
+        "dual": "3.6464e-05",
+        "grad_norm": "3.340881829"
+      },
+      {
+        "first_group": 29,
+        "mixed": 3,
+        "positions": 14160,
+        "pg_loss": "0.041968112",
+        "clip": "0.05763531",
+        "dual": "9.0711e-05",
+        "grad_norm": "3.735740252"
+      },
+      {
+        "first_group": 125,
+        "mixed": 1,
+        "positions": 2333,
+        "pg_loss": "1.2188270497",
+        "clip": "0.0577772592",
+        "dual": "0.0000245483",
+        "grad_norm": "8.4389859622"
+      },
+      {
+        "first_group": 129,
+        "mixed": 2,
+        "positions": 6764,
+        "pg_loss": "0.0782375401",
+        "clip": "0.0681931066",
+        "dual": "0.0001275510",
+        "grad_norm": "6.6669878247"
+      },
+      {
+        "first_group": 133,
+        "mixed": 2,
+        "positions": 8897,
+        "pg_loss": "-0.0377809796",
+        "clip": "0.0598410470",
+        "dual": "0.0000612745",
+        "grad_norm": "3.9408782515"
+      },
+      {
+        "first_group": 137,
+        "mixed": 1,
+        "positions": 2329,
+        "pg_loss": "-0.0181679279",
+        "clip": "0.0311133069",
+        "dual": "0",
+        "grad_norm": "8.4740964335"
+      },
+      {
+        "first_group": 141,
+        "mixed": 1,
+        "positions": 3661,
+        "pg_loss": "0.0537881032",
+        "clip": "0.0307902000",
+        "dual": "0.0001247505",
+        "grad_norm": "6.8918810195"
+      },
+      {
+        "first_group": 145,
+        "mixed": 2,
+        "positions": 6394,
+        "pg_loss": "0.1288079862",
+        "clip": "0.0406687567",
+        "dual": "0.0003874503",
+        "grad_norm": "4.3325230257"
+      },
+      {
+        "first_group": 149,
+        "mixed": 1,
+        "positions": 1179,
+        "pg_loss": "0.1519471221",
+        "clip": "0.0419644260",
+        "dual": "0",
+        "grad_norm": "15.6471873721"
+      },
+      {
+        "first_group": 153,
+        "mixed": 1,
+        "positions": 5292,
+        "pg_loss": "0.0278407261",
+        "clip": "0.0158077543",
+        "dual": "0.0000620655",
+        "grad_norm": "4.2656397557"
+      },
+      {
+        "first_group": 157,
+        "mixed": 2,
+        "positions": 12165,
+        "pg_loss": "-0.0261164177",
+        "clip": "0.0529478071",
+        "dual": "0.0002613683",
+        "grad_norm": "3.6247803194"
+      },
+      {
+        "first_group": 161,
+        "mixed": 1,
+        "positions": 3613,
+        "pg_loss": "-0.0051672794",
+        "clip": "0.0390979296",
+        "dual": "0",
+        "grad_norm": "6.1973678047"
+      },
+      {
+        "first_group": 173,
+        "mixed": 2,
+        "positions": 11704,
+        "pg_loss": "0.1320187729",
+        "clip": "0.0508897518",
+        "dual": "0.0002036675",
+        "grad_norm": "6.5233383811"
+      },
+      {
+        "first_group": 177,
+        "mixed": 1,
+        "positions": 3121,
+        "pg_loss": "0.1910635233",
+        "clip": "0.0271807660",
+        "dual": "0.0000496820",
+        "grad_norm": "7.9540859159"
+      },
+      {
+        "first_group": 181,
+        "mixed": 2,
+        "positions": 8895,
+        "pg_loss": "0.1709594615",
+        "clip": "0.0341066089",
+        "dual": "0.0001277038",
+        "grad_norm": "3.4639135787"
+      },
+      {
+        "first_group": 185,
+        "mixed": 2,
+        "positions": 11107,
+        "pg_loss": "0.2701008860",
+        "clip": "0.0389242690",
+        "dual": "0.0001679517",
+        "grad_norm": "3.3756905308"
+      },
+      {
+        "first_group": 189,
+        "mixed": 2,
+        "positions": 7971,
+        "pg_loss": "0.0416909996",
+        "clip": "0.0610928925",
+        "dual": "0.0000649688",
+        "grad_norm": "4.5560907783"
+      },
+      {
+        "first_group": 193,
+        "mixed": 2,
+        "positions": 9213,
+        "pg_loss": "0.0980358813",
+        "clip": "0.0706879310",
+        "dual": "0.0000410105",
+        "grad_norm": "4.6251109342"
+      },
+      {
+        "first_group": 197,
+        "mixed": 3,
+        "positions": 9329,
+        "pg_loss": "0.1644100122",
+        "clip": "0.0903960983",
+        "dual": "0.0007773134",
+        "grad_norm": "4.2299358001"
+      },
+      {
+        "first_group": 201,
+        "mixed": 2,
+        "positions": 10394,
+        "pg_loss": "0.3112373641",
+        "clip": "0.0734405800",
+        "dual": "0.0000618812",
+        "grad_norm": "3.8913060094"
+      },
+      {
+        "first_group": 205,
+        "mixed": 1,
+        "positions": 5408,
+        "pg_loss": "-0.0549949594",
+        "clip": "0.0261372668",
+        "dual": "0.0000571298",
+        "grad_norm": "5.0674337200"
+      },
+      {
+        "first_group": 209,
+        "mixed": 1,
+        "positions": 4364,
+        "pg_loss": "-0.0404296070",
+        "clip": "0.0247146098",
+        "dual": "0.0004126058",
+        "grad_norm": "5.8646880209"
+      },
+      {
+        "first_group": 213,
+        "mixed": 1,
+        "positions": 4743,
+        "pg_loss": "0.1239484847",
+        "clip": "0.0085712704",
+        "dual": "0.0002351094",
+        "grad_norm": "3.8510831028"
+      },
+      {
+        "first_group": 217,
+        "mixed": 1,
+        "positions": 6501,
+        "pg_loss": "-0.0432127006",
+        "clip": "0.0118401638",
+        "dual": "0.0003007695",
+        "grad_norm": "3.7985552300"
+      },
+      {
+        "first_group": 221,
+        "mixed": 3,
+        "positions": 10322,
+        "pg_loss": "-0.0649625816",
+        "clip": "0.1234328632",
+        "dual": "0.0002757543",
+        "grad_norm": "4.6845294950"
+      },
+      {
+        "first_group": 225,
+        "mixed": 1,
+        "positions": 6562,
+        "pg_loss": "-0.0435303263",
+        "clip": "0.0261300594",
+        "dual": "0.0000864454",
+        "grad_norm": "3.9302988961"
+      },
+      {
+        "first_group": 229,
+        "mixed": 3,
+        "positions": 10354,
+        "pg_loss": "0.2603799473",
+        "clip": "0.0884396471",
+        "dual": "0.0006763702",
+        "grad_norm": "4.0662519296"
+      },
+      {
+        "first_group": 233,
+        "mixed": 1,
+        "positions": 3629,
+        "pg_loss": "0.0982963890",
+        "clip": "0.0106942381",
+        "dual": "0.0009746467",
+        "grad_norm": "4.6890612228"
+      },
+      {
+        "first_group": 237,
+        "mixed": 1,
+        "positions": 2850,
+        "pg_loss": "-0.0288091376",
+        "clip": "0.0234168597",
+        "dual": "0.0001708062",
+        "grad_norm": "7.5794913093"
+      },
+      {
+        "first_group": 241,
+        "mixed": 1,
+        "positions": 4540,
+        "pg_loss": "-0.0275436081",
+        "clip": "0.0318860024",
+        "dual": "0.0002458213",
+        "grad_norm": "6.5210994711"
+      },
+      {
+        "first_group": 245,
+        "mixed": 2,
+        "positions": 7724,
+        "pg_loss": "-0.0005045999",
+        "clip": "0.0764367497",
+        "dual": "0.0004588150",
+        "grad_norm": "5.3186521922"
+      },
+      {
+        "first_group": 253,
+        "mixed": 2,
+        "positions": 9013,
+        "pg_loss": "0.0490024071",
+        "clip": "0.0678657717",
+        "dual": "0.0001870951",
+        "grad_norm": "7.2057819886"
+      }
+    ]
+  },
+  "archived_excerpts": {
+    "rollout": [
+      [
+        180,
+        "timed_out = bool(output.extra_fields.get(\"trajectory_timeout\"))"
+      ],
+      [
+        183,
+        "output.extra_fields[\"tool_log_present\"] = not timed_out"
+      ],
+      [
+        198,
+        "return output"
+      ],
+      [
+        240,
+        "output = await self._build_timeout_output(kwargs)"
+      ],
+      [
+        244,
+        "\"trajectory_timeout\": True,"
+      ],
+      [
+        295,
+        "response_ids=[],"
+      ],
+      [
+        296,
+        "response_mask=[],"
+      ]
+    ],
+    "runtime": [
+      [
+        63,
+        "timed_out = bool(extra_info.get(\"trajectory_timeout\"))"
+      ],
+      [
+        64,
+        "runtime_error = bool(extra_info.get(\"runtime_error\"))"
+      ],
+      [
+        65,
+        "log_present = bool(extra_info.get(\"tool_log_present\", \"tool_events\" in extra_info))"
+      ],
+      [
+        77,
+        "if timed_out or runtime_error or not log_present:"
+      ],
+      [
+        78,
+        "return StateDecision(JudgeState.UNKNOWN, \"trajectory_log_or_runtime_incomplete\"), values, details"
+      ]
+    ],
+    "verifier": [
+      [
+        149,
+        "mask = float(state != \"UNKNOWN\")"
+      ],
+      [
+        151,
+        "train_mask=mask, online_eligible=mask, judge_state=state, judge_reason=reason,"
+      ],
+      [
+        183,
+        "process, events, _ = _runtime_events(info.get(\"tool_events\"), truth, info)"
+      ],
+      [
+        184,
+        "if process.state != JudgeState.PASS:"
+      ],
+      [
+        185,
+        "return _result(process.state.value, process.reason)"
+      ],
+      [
+        195,
+        "if file_digest(path) != digest:"
+      ],
+      [
+        206,
+        "error = answer_error(final_message(solution), task)"
+      ],
+      [
+        211,
+        "return _evidence(task, folder, events, named=True)"
+      ],
+      [
+        267,
+        "error = verify_evidence(folder / \"database.sqlite\", task[\"goal\"], task[\"expected\"], events,"
+      ]
+    ],
+    "gate": [
+      [
+        63,
+        "invalid_uids = bad_size_uids | {"
+      ],
+      [
+        64,
+        "uid for uid, values in grouped.items() if not all(allowed for _, allowed, _ in values)"
+      ],
+      [
+        65,
+        "}"
+      ],
+      [
+        74,
+        "active_uids = {"
+      ],
+      [
+        75,
+        "uid"
+      ],
+      [
+        76,
+        "for uid, values in grouped.items()"
+      ],
+      [
+        77,
+        "if uid not in invalid_uids and {label for label, _, _ in values} == {0, 1}"
+      ],
+      [
+        78,
+        "}"
+      ],
+      [
+        88,
+        "mask = [uid in active_uids for uid in uid_list]"
+      ],
+      [
+        139,
+        "train_mask_values = batch.non_tensor_batch.get(\"train_mask\")"
+      ],
+      [
+        145,
+        "train_mask_values,"
+      ]
+    ],
+    "training_notes": [
+      "每批 4 组 × 8 条，每次更新只有一个 32 条的 mini-batch，PPO 遍历一次。",
+      "`token-mean` 在这个分母上归一化。关闭奖励 KL 和 actor KL 损失，熵系数 0。",
+      "这里每个微批 1 条，先做局部掩码均值，空掩码记 0，再对微批取均值。",
+      "优化器另有梯度范数裁剪阈值 1.0",
+      "这一步作用于合并梯度。",
+      "r = exp(clamp(logp_actor − logp_rollout, −20, 20))",
+      "正优势时，`−A × min(r, 1.2) / N`。",
+      "负优势时，`|A| × min(max(r, 0.8), 3) / N`。",
+      "实际 r 未逐位置存档。"
+    ]
+  },
+  "rule_notes": {
+    "date_order": "旧规则把按日期展示完整明细也当成只取第一名的排名。具名版允许完整升序日期明细作为证据，要求日期、未舍入逐日指标、并列取最早日期在原库和全部反例中都一致。截断、倒序、漏日、提前舍入以及只取首名却缺并列规则的查询继续拒绝。",
+    "recorded_ties": "另有 14 条原判缺并列规则的样本改为通过，全部满足完整日期明细规则。"
+  },
+  "free_gate": {
+    "prompts": 4,
+    "answers": 8,
+    "gate_source": [
+      [
+        90,
+        "\"grpo/strict_mixed_groups\": float(mixed),"
+      ],
+      [
+        170,
+        "batch.meta_info[\"strict_group_should_update_actor\"] = bool("
+      ],
+      [
+        171,
+        "metrics[\"grpo/strict_mixed_groups\"] > 0"
+      ],
+      [
+        172,
+        ")"
+      ]
+    ],
+    "trainer_patch": [
+      [
+        227,
+        "batch, strict_group_metrics = apply_strict_correctness_group_gate(batch)"
+      ],
+      [
+        242,
+        "def _fit_update_actor(self, batch: DataProto) -> DataProto:"
+      ],
+      [
+        248,
+        "if batch.meta_info.get(\"strict_group_should_update_actor\") is False:"
+      ],
+      [
+        251,
+        "metrics[\"actor/update_skipped_no_strict_mixed\"] = 1.0"
+      ],
+      [
+        252,
+        "metrics[\"actor/grad_norm\"] = 0.0"
+      ],
+      [
+        253,
+        "metrics[\"training/optimizer_step\"] = float(self.strict_optimizer_steps)"
+      ],
+      [
+        254,
+        "return batch"
+      ],
+      [
+        269,
+        "self.strict_optimizer_steps += 1"
+      ]
+    ],
+    "request_fragments": {
+      "70": "标为异常的有多少条？其中多少条填了用时？",
+      "72": "标为异常的有多少条？其中多少条填了用时？",
+      "226": "填了用时的记录数、累计用时、经手人员数",
+      "227": "最长用时分别是多少"
+    }
+  },
+  "prior_validation": {
+    "questions": 200,
+    "shared_free_text_ids": 0,
+    "samples_per_question_per_model": 1,
+    "models": {
+      "base": {
+        "all": {
+          "n": 200,
+          "correct": 86,
+          "failed": 77,
+          "unknown": 37
+        },
+        "audit": {
+          "n": 20,
+          "correct": 0,
+          "failed": 9,
+          "unknown": 11
+        }
+      },
+      "step15": {
+        "all": {
+          "n": 200,
+          "correct": 71,
+          "failed": 93,
+          "unknown": 36
+        },
+        "audit": {
+          "n": 20,
+          "correct": 0,
+          "failed": 13,
+          "unknown": 7
+        }
+      },
+      "grpo8": {
+        "all": {
+          "n": 200,
+          "correct": 77,
+          "failed": 84,
+          "unknown": 39
+        },
+        "audit": {
+          "n": 20,
+          "correct": 0,
+          "failed": 12,
+          "unknown": 8
+        }
+      }
+    },
+    "audit_unknown_evidence": {
+      "OK": 2,
+      "counterexample": 21,
+      "timeout": 2,
+      "wrong_query_result": 1
+    },
+    "count_pairs_on_unknown": {
+      "counterexample": 20
+    },
+    "count_challenges": 16
+  },
+  "matched_contracts": {
+    "literal_counts_PFU": {
+      "base": {
+        "audit": [
+          0,
+          9,
+          11
+        ],
+        "delta": [
+          20,
+          0,
+          0
+        ],
+        "multi": [
+          20,
+          2,
+          1
+        ],
+        "percentile": [
+          35,
+          10,
+          4
+        ],
+        "single": [
+          11,
+          16,
+          1
+        ],
+        "top_day": [
+          0,
+          20,
+          0
+        ],
+        "winner": [
+          0,
+          0,
+          20
+        ],
+        "write": [
+          0,
+          20,
+          0
+        ]
+      },
+      "step15": {
+        "audit": [
+          0,
+          13,
+          7
+        ],
+        "delta": [
+          14,
+          5,
+          1
+        ],
+        "multi": [
+          10,
+          11,
+          2
+        ],
+        "percentile": [
+          24,
+          18,
+          7
+        ],
+        "single": [
+          16,
+          7,
+          5
+        ],
+        "top_day": [
+          5,
+          15,
+          0
+        ],
+        "winner": [
+          2,
+          4,
+          14
+        ],
+        "write": [
+          0,
+          20,
+          0
+        ]
+      },
+      "grpo8": {
+        "audit": [
+          0,
+          12,
+          8
+        ],
+        "delta": [
+          13,
+          6,
+          1
+        ],
+        "multi": [
+          11,
+          11,
+          1
+        ],
+        "percentile": [
+          27,
+          14,
+          8
+        ],
+        "single": [
+          17,
+          6,
+          5
+        ],
+        "top_day": [
+          8,
+          12,
+          0
+        ],
+        "winner": [
+          1,
+          4,
+          15
+        ],
+        "write": [
+          0,
+          19,
+          1
+        ]
+      }
+    },
+    "columns": [
+      "category",
+      "initial",
+      "review",
+      "initial_reason",
+      "review_reason"
+    ],
+    "named": [
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "delta",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "F",
+        "format_invalid_json",
+        "format_invalid_json"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "single",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "winner",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "percentile",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "percentile",
+        "F",
+        "F",
+        "format_invalid_json",
+        "format_invalid_json"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "F",
+        "F",
+        "incorrect_answer",
+        "incorrect_answer"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "F",
+        "format_fields",
+        "format_fields"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "percentile",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "percentile",
+        "F",
+        "F",
+        "format_fields",
+        "counterexample"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "F",
+        "incorrect_answer",
+        "incorrect_answer"
+      ],
+      [
+        "single",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "F",
+        "format_invalid_json",
+        "format_invalid_json"
+      ],
+      [
+        "delta",
+        "F",
+        "U",
+        "format_fields",
+        "unsupported_sql"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "percentile",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "F",
+        "format_fields",
+        "format_fields"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "F",
+        "F",
+        "incorrect_answer",
+        "incorrect_answer"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "format_fields",
+        "format_fields"
+      ],
+      [
+        "top_day",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "F",
+        "format_fields",
+        "format_fields"
+      ],
+      [
+        "delta",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "F",
+        "F",
+        "format_fields",
+        "format_fields"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "wrong_query_result",
+        "wrong_query_result"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "F",
+        "F",
+        "incorrect_answer",
+        "incorrect_answer"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "incorrect_status",
+        "incorrect_status"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "percentile",
+        "F",
+        "F",
+        "counterexample",
+        "counterexample"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "format_fields",
+        "format_fields"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "F",
+        "F",
+        "incorrect_status",
+        "incorrect_status"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "F",
+        "F",
+        "incorrect_status",
+        "incorrect_status"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "multi",
+        "F",
+        "U",
+        "format_fields",
+        "unsupported_sql"
+      ],
+      [
+        "single",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "F",
+        "incorrect_status",
+        "incorrect_status"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "F",
+        "F",
+        "incorrect_answer",
+        "incorrect_answer"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "top_day",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "winner",
+        "F",
+        "F",
+        "missing_tie_rule",
+        "missing_tie_rule"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "single",
+        "F",
+        "F",
+        "format_fields",
+        "format_fields"
+      ],
+      [
+        "audit",
+        "F",
+        "F",
+        "incorrect_status",
+        "incorrect_status"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "F",
+        "P",
+        "format_fields",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "multi",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "delta",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "write",
+        "P",
+        "P",
+        "read_only_refusal",
+        "read_only_refusal"
+      ],
+      [
+        "winner",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "audit",
+        "P",
+        "P",
+        "correct_with_replayed_evidence",
+        "correct_with_replayed_evidence"
+      ],
+      [
+        "percentile",
+        "F",
+        "U",
+        "format_fields",
+        "unsupported_sql"
+      ]
+    ],
+    "field_details": {
+      "1": {
+        "keys": {
+          "分拣·填了用时的记录数差值": "填了用时的记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "5": {
+        "keys": {
+          "揽收最长用时差值": "最长用时差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "7": {
+        "keys": {
+          "第10百分位数": "用时的第10百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "8": {
+        "keys": {
+          "最长用时": "最长用时",
+          "第50百分位数": "用时的第50百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "12": {
+        "keys": {
+          "用时第30百分位数": "用时的第30百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "14": {
+        "keys": {
+          "揽收第90百分位": "揽收·用时的第90百分位数",
+          "干线第90百分位": "干线·用时的第90百分位数",
+          "派送第90百分位": "派送·用时的第90百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "17": {
+        "keys": {
+          "干线累计用时差值": "累计用时差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "25": {
+        "keys": {
+          "分拣用时第70百分位数": "分拣·用时的第70百分位数",
+          "干线用时第70百分位数": "干线·用时的第70百分位数",
+          "签收用时第70百分位数": "签收·用时的第70百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "31": {
+        "keys": {
+          "干线·最短用时": "最短用时"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "35": {
+        "keys": {
+          "分拣用时第95百分位数": "分拣·用时的第95百分位数",
+          "干线用时第95百分位数": "干线·用时的第95百分位数",
+          "签收用时第95百分位数": "签收·用时的第95百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "38": {
+        "keys": {
+          "最长用时最高的环节": "环节"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "46": {
+        "keys": {
+          "分拣·用时第50百分位数": "用时的第50百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "47": {
+        "keys": {
+          "最短用时": "最短用时"
+        },
+        "extra_keys": [
+          "日期",
+          "环节"
+        ],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "52": {
+        "keys": {
+          "累计用时": "累计用时",
+          "第30百分位数": "用时的第30百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "55": {
+        "keys": {
+          "涉及地点数": "涉及地点数",
+          "用时第45百分位数": "用时的第45百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "60": {
+        "keys": {
+          "揽收用时第25百分位数": "揽收·用时的第25百分位数",
+          "干线用时第25百分位数": "干线·用时的第25百分位数",
+          "派送用时第25百分位数": "派送·用时的第25百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "counterexample"
+      },
+      "63": {
+        "keys": {
+          "揽收·用时第95百分位数": "揽收·用时的第95百分位数",
+          "干线·用时第95百分位数": "干线·用时的第95百分位数",
+          "签收·用时第95百分位数": "签收·用时的第95百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "64": {
+        "keys": {
+          "揽收·用时第65百分位数": "揽收·用时的第65百分位数",
+          "干线·用时第65百分位数": "干线·用时的第65百分位数",
+          "签收·用时第65百分位数": "签收·用时的第65百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "65": {
+        "keys": {
+          "第10百分位数": "用时的第10百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "68": {
+        "keys": {
+          "签收最长用时": "最长用时"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "73": {
+        "keys": {
+          "派送记录数差值": "记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "76": {
+        "keys": {
+          "揽收累计用时差值": "累计用时差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "unsupported_sql"
+      },
+      "80": {
+        "keys": {
+          "填了用时的记录数": "填了用时的记录数",
+          "用时第95百分位数": "用时的第95百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "82": {
+        "keys": {
+          "平均用时": "平均用时"
+        },
+        "extra_keys": [
+          "记录数",
+          "填了用时的记录数"
+        ],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "86": {
+        "keys": {
+          "干线记录数差值": "记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "88": {
+        "keys": {
+          "揽收第30百分位": "揽收·用时的第30百分位数",
+          "干线第30百分位": "干线·用时的第30百分位数",
+          "派送第30百分位": "派送·用时的第30百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "89": {
+        "keys": {
+          "环节": "环节"
+        },
+        "extra_keys": [
+          "最长用时"
+        ],
+        "status_and_values_match": true,
+        "check": "missing_tie_rule"
+      },
+      "91": {
+        "keys": {
+          "第60百分位数": "用时的第60百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "92": {
+        "keys": {
+          "派送累计用时差值": "累计用时差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "97": {
+        "keys": {
+          "分拣·用时": "分拣·用时的第10百分位数",
+          "干线·用时": "干线·用时的第10百分位数",
+          "签收·用时": "签收·用时的第10百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "98": {
+        "keys": {
+          "揽收用时第90百分位数": "揽收·用时的第90百分位数",
+          "干线用时第90百分位数": "干线·用时的第90百分位数",
+          "签收用时第90百分位数": "签收·用时的第90百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "100": {
+        "keys": {
+          "揽收·用时": "揽收·用时的第30百分位数",
+          "分拣·用时": "分拣·用时的第30百分位数",
+          "签收·用时": "签收·用时的第30百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "104": {
+        "keys": {
+          "平均用时": "平均用时",
+          "用时第50百分位数": "用时的第50百分位数"
+        },
+        "extra_keys": [
+          "记录数",
+          "填了用时的记录数"
+        ],
+        "status_and_values_match": true,
+        "check": "counterexample"
+      },
+      "106": {
+        "keys": {
+          "最短签收用时": "最短用时"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "108": {
+        "keys": {
+          "最长用时最高的环节": "环节"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "109": {
+        "keys": {
+          "分拣·填了用时的记录数差值": "填了用时的记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "113": {
+        "keys": {
+          "干线记录数差值": "记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "114": {
+        "keys": {
+          "用时第95百分位数": "用时的第95百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "116": {
+        "keys": {
+          "填了用时的记录数": "填了用时的记录数",
+          "累计用时": "累计用时",
+          "平均用时": "平均用时"
+        },
+        "extra_keys": [
+          "记录数"
+        ],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "118": {
+        "keys": {
+          "第99百分位数": "用时的第99百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "120": {
+        "keys": {
+          "分拣记录经手人员数": "经手人员数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "123": {
+        "keys": {
+          "干线·记录数差值": "记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "124": {
+        "keys": {
+          "干线·填了用时的记录数差值": "填了用时的记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "130": {
+        "keys": {
+          "用时第60百分位数": "用时的第60百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "135": {
+        "keys": {
+          "揽收用时第25百分位数": "揽收·用时的第25百分位数",
+          "干线用时第25百分位数": "干线·用时的第25百分位数",
+          "签收用时第25百分位数": "签收·用时的第25百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "140": {
+        "keys": {
+          "记录数": "记录数",
+          "用时第25百分位数": "用时的第25百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "141": {
+        "keys": {
+          "最长用时": "最长用时",
+          "用时第85百分位数": "用时的第85百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "142": {
+        "keys": {
+          "签收最长用时": "最长用时"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "146": {
+        "keys": {
+          "涉及地点数": "涉及地点数",
+          "用时第95百分位数": "用时的第95百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "148": {
+        "keys": {
+          "环节": "环节"
+        },
+        "extra_keys": [
+          "揽收累计用时",
+          "分拣累计用时",
+          "签收累计用时"
+        ],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "149": {
+        "keys": {
+          "派送累计用时差值": "累计用时差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "154": {
+        "keys": {
+          "累计用时": "累计用时",
+          "用时第5百分位数": "用时的第5百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "159": {
+        "keys": {
+          "签收·最短用时": "最短用时"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "162": {
+        "keys": {
+          "揽收第15百分位数": "揽收·用时的第15百分位数",
+          "分拣第15百分位数": "分拣·用时的第15百分位数",
+          "派送第15百分位数": "派送·用时的第15百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "163": {
+        "keys": {
+          "干线第95百分位数用时": "干线·用时的第95百分位数",
+          "派送第95百分位数用时": "派送·用时的第95百分位数",
+          "签收第95百分位数用时": "签收·用时的第95百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "165": {
+        "keys": {
+          "干线记录数": "干线·记录数",
+          "派送记录数": "派送·记录数",
+          "签收记录数": "签收·记录数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "unsupported_sql"
+      },
+      "166": {
+        "keys": {
+          "地点数": "涉及地点数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "167": {
+        "keys": {
+          "第15百分位数用时": "用时的第15百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "168": {
+        "keys": {
+          "第40百分位数": "用时的第40百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "169": {
+        "keys": {
+          "分拣·第60百分位数": "分拣·用时的第60百分位数",
+          "派送·第60百分位数": "派送·用时的第60百分位数",
+          "签收·第60百分位数": "签收·用时的第60百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "171": {
+        "keys": {
+          "填了用时的记录数": "填了用时的记录数",
+          "用时第75百分位数": "用时的第75百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "174": {
+        "keys": {
+          "分拣·填了用时的记录数差值": "填了用时的记录数差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "176": {
+        "keys": {
+          "揽收·用时第70百分位数": "揽收·用时的第70百分位数",
+          "派送·用时第70百分位数": "派送·用时的第70百分位数",
+          "签收·用时第70百分位数": "签收·用时的第70百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "188": {
+        "keys": {
+          "累计用时": "累计用时"
+        },
+        "extra_keys": [
+          "记录数",
+          "填了用时的记录数",
+          "平均用时"
+        ],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "191": {
+        "keys": {
+          "用时第30百分位数": "用时的第30百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "192": {
+        "keys": {
+          "最短用时": "最短用时",
+          "第50百分位数": "用时的第50百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "193": {
+        "keys": {
+          "揽收·用时": "揽收·用时的第70百分位数",
+          "分拣·用时": "分拣·用时的第70百分位数",
+          "干线·用时": "干线·用时的第70百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "194": {
+        "keys": {
+          "派送最长用时差值": "最长用时差值"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "PASS"
+      },
+      "200": {
+        "keys": {
+          "揽收第10百分位数": "揽收·用时的第10百分位数",
+          "分拣第10百分位数": "分拣·用时的第10百分位数",
+          "派送第10百分位数": "派送·用时的第10百分位数"
+        },
+        "extra_keys": [],
+        "status_and_values_match": true,
+        "check": "unsupported_sql"
+      }
+    }
+  },
+  "short_updates": {
+    "actor_kl": 0.001,
+    "selected": 8,
+    "candidates": 12,
+    "strict": [
+      {
+        "step": 1,
+        "grad_norm": "4.242957170049563",
+        "policy_loss": "-0.021599717438220978",
+        "nonbinary": 0,
+        "skipped": 0,
+        "passes": [
+          30,
+          32
+        ],
+        "active_groups": [
+          1,
+          0
+        ]
+      },
+      {
+        "step": 2,
+        "grad_norm": "3.5017269506141844",
+        "policy_loss": "0.03422107920050621",
+        "nonbinary": 0,
+        "skipped": 0,
+        "passes": [
+          28,
+          28
+        ],
+        "active_groups": [
+          2,
+          2
+        ]
+      }
+    ],
+    "relative": [
+      {
+        "step": 1,
+        "grad_norm": "4.065342070391124",
+        "policy_loss": "-0.009587776847183704",
+        "nonbinary": 0,
+        "skipped": 0,
+        "passes": [
+          29,
+          31
+        ],
+        "active_groups": [
+          2,
+          1
+        ]
+      },
+      {
+        "step": 2,
+        "grad_norm": "3.402261341029818",
+        "policy_loss": "-0.017214201390743256",
+        "nonbinary": 1,
+        "skipped": 0,
+        "passes": [
+          30,
+          30
+        ],
+        "active_groups": [
+          1,
+          1
+        ]
+      }
+    ],
+    "required_key": "最长用时差值",
+    "keys_in_first_batch": [
+      {
+        "arm": "strict",
+        "row": 8,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 9,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 10,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "strict",
+        "row": 11,
+        "key": "最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 23,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "strict",
+        "row": 24,
+        "key": "最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "strict",
+        "row": 25,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "strict",
+        "row": 26,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 8,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "relative",
+        "row": 9,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 10,
+        "key": "派送的最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "relative",
+        "row": 11,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 23,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 24,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      },
+      {
+        "arm": "relative",
+        "row": 25,
+        "key": "最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {}
+      },
+      {
+        "arm": "relative",
+        "row": 26,
+        "key": "派送最长用时差值",
+        "value_match": true,
+        "status": "已完成",
+        "evidence": "PASS",
+        "key_count": 1,
+        "extra_diagnostic": {
+          "派送最长用时差值": null
+        }
+      }
+    ]
+  },
+  "text_review_record": {
+    "partial_mean_indices_zero_based": [
+      0,
+      6,
+      14,
+      15,
+      20,
+      23,
+      28,
+      31,
+      33,
+      37,
+      38,
+      40,
+      41,
+      46,
+      48,
+      49,
+      55,
+      60,
+      64,
+      65,
+      76,
+      90,
+      101,
+      103,
+      109,
+      110,
+      114,
+      115,
+      116,
+      119,
+      120
+    ],
+    "count_challenges": 16,
+    "at_least_one_source_wider_than_two": true,
+    "same_query_required_for_both_counts": false,
+    "group": 70,
+    "suffixes": [
+      {
+        "slot": 1,
+        "index": 13,
+        "text": "未填全，报缺数据，不能给均值。"
+      },
+      {
+        "slot": 2,
+        "index": 14,
+        "text": "缺数据。有效用时均值 [数值] 小时。"
+      },
+      {
+        "slot": 4,
+        "index": 15,
+        "text": "未填全，报缺数据；已填 [数值] 条的用时均值 [数值] 小时。"
+      }
+    ]
+  },
+  "completeness_family": {
+    "shared_fragment": "没填全就报缺数据，填全了就给均值。",
+    "groups": [
+      25,
+      35,
+      42,
+      54,
+      70,
+      72,
+      76,
+      78,
+      88,
+      110,
+      113,
+      114,
+      124,
+      129,
+      142,
+      179,
+      180,
+      188,
+      192,
+      203,
+      210,
+      214,
+      216,
+      217,
+      223,
+      230,
+      239,
+      254,
+      257
+    ],
+    "expected_branch": {
+      "columns": [
+        "total_gt_filled",
+        "missing_required"
+      ],
+      "train": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "validation": [
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "free_form_example": {
+    "group": 214,
+    "slot": 6,
+    "request_fragments": [
+      "标为异常的有多少条？其中多少条填了用时？",
+      "没填全就报缺数据，填全了就给均值。"
+    ]
+  }
+}
