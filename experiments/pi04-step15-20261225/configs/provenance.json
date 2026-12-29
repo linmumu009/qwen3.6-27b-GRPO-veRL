@@ -1,0 +1,23 @@
+{
+  "dataset_digest": "566bf87d864ec468a7ec1afe505f64a48b2be51ab1a964496e76531de39e68de",
+  "best": 50,
+  "final": 196,
+  "changes": [
+    130,
+    180,
+    190
+  ],
+  "sha256": {
+    "bundle/train.parquet": "b6046e9c91bec4503063b53b6f3ac3886f3758d2367723b45c5d26fccdd4d464",
+    "bundle/validation04.parquet": "4d7907314e09bcf56950a602b42fdb8351cc959186477eaf2938744f41591587",
+    "bundle/validation01.parquet": "8a7b7de987e7d5da184bd447de8af547a4a247885baad86346a98aca253620a9",
+    "r3.log": "709ec6ed57d20878a091f2515e9a1fdb271ee1d9e20590112774daaa8ad29a37",
+    "r3/output/inputs/train.parquet": "b6046e9c91bec4503063b53b6f3ac3886f3758d2367723b45c5d26fccdd4d464",
+    "r3/output/inputs/validation.parquet": "c8485b329659f01edad3f7971d7f97beaeb178f15ae2d51f4a458f2948bce2a0",
+    "r3/output/inputs/validation_groups.json": "174ae7b8c88df753cdc9389ac20fd52b0a8febcc7bfe4964be220aee0910288b",
+    "r4.log": "623bb1994715d8a9d441771c3635cb05a9e48e3a5d287a758cd16eab2ab114ac",
+    "r4/output/inputs/train.parquet": "b6046e9c91bec4503063b53b6f3ac3886f3758d2367723b45c5d26fccdd4d464",
+    "r4/output/inputs/validation.parquet": "c8485b329659f01edad3f7971d7f97beaeb178f15ae2d51f4a458f2948bce2a0",
+    "r4/output/inputs/validation_groups.json": "174ae7b8c88df753cdc9389ac20fd52b0a8febcc7bfe4964be220aee0910288b"
+  }
+}

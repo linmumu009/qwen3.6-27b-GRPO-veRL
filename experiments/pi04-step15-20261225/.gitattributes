@@ -1,0 +1,11 @@
+*.py text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+*.png binary
+*.zip binary
+*.parquet binary
+inputs/manifest.json -text
+inputs/pi_tool_schema.json -text
+inputs/pi_workspace_tools.yaml -text
+SHA256SUMS text eol=lf
