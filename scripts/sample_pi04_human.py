@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 import copy
 import gzip
 import hashlib
@@ -45,11 +46,12 @@ def key(tid, sample):
     return f"{tid}-{sample:02d}"
 
 
-def seed(tid, sample, turn):
-    # Unique across task, sample and turn, including retries of the same slot.
+def seed(tid, sample, turn, draw=0):
+    # Disjoint blocks for new draws. Transport retries reuse the same seed.
     ensure(re.fullmatch(r"PI04N1000T\d{4}", tid) and 0 <= sample < SAMPLES and 0 <= turn < 13,
            "invalid slot")
-    return 20261229 + (int(tid[-4:]) * SAMPLES + sample) * 16 + turn
+    ensure(type(draw) is int and draw >= 0, "invalid draw")
+    return 20261229 + ((draw * 10000 + int(tid[-4:])) * SAMPLES + sample) * 16 + turn
 
 
 def tasks(bundle):
@@ -97,7 +99,8 @@ def read_record(path):
 class Transport:
     """One logical request. Preserve raw actions before continuous-token merging."""
 
-    def __init__(self, engine, tokenizer, tid, sample):
+    def __init__(self, engine, tokenizer, tid, sample, draw=0):
+        self.draw = draw
         self.engine, self.tokenizer = engine, tokenizer
         self.tid, self.sample = tid, sample
         self.turns = []
@@ -107,7 +110,7 @@ class Transport:
         from vllm import SamplingParams
         from vllm.sampling_params import RequestOutputKind
         number = len(self.turns)
-        opts = dict(sampling_params, seed=seed(self.tid, self.sample, number))
+        opts = dict(sampling_params, seed=seed(self.tid, self.sample, number, self.draw))
         params = SamplingParams(**opts, logprobs=0, detokenize=False,
                                 output_kind=RequestOutputKind.DELTA)
         physical = f"{request_id}-{number}"
@@ -191,12 +194,15 @@ def make_factory(tokenizer):
 
 def validate(rec, row, sample):
     tid = row["extra_info"]["task_id"]
+    ensure(rec["termination"] in ("stopped", "timeout", "turn_limit", "budget")
+           and rec["timeout"] == (rec["termination"] == "timeout"), "termination mismatch")
     ensure(rec["task_id"] == tid and rec["sample"] == sample and rec["id"] == key(tid, sample)
            and rec["config"] == CONFIG and rec["prompt"] == row["prompt"]
            and rec["environment_id"] == "sft/" + tid and rec["human_score"] is None, "slot mismatch")
     ids, probs = [], []
     for i, turn in enumerate(rec["turns"]):
-        ensure(turn["params"]["seed"] == seed(tid, sample, i) and turn["turn"] == i + 1
+        ensure(turn["params"]["seed"] == seed(tid, sample, i, rec.get("draw", 0))
+               and turn["turn"] == i + 1
                and len(turn["token_ids"]) == len(turn["logprobs"]) and turn["input_ids"]
                and all(math.isfinite(p) for p in turn["logprobs"]), "raw alignment")
         ids.extend(turn["token_ids"])
@@ -217,11 +223,11 @@ def validate(rec, row, sample):
            "cross-request evidence")
 
 
-async def collect(engine, tokenizer, factory, schema, row, sample, replica):
+async def collect(engine, tokenizer, factory, schema, row, sample, replica, draw=0):
     from llin_verl.pi_workspace_tools import WORKSPACES
     meta = row["extra_info"]
     tid = meta["task_id"]
-    server = Transport(engine, tokenizer, tid, sample)
+    server = Transport(engine, tokenizer, tid, sample, draw)
     req = uuid4().hex
     start = time.time()
     try:
@@ -243,6 +249,8 @@ async def collect(engine, tokenizer, factory, schema, row, sample, replica):
                    events=info["pi_tool_events"], wrapper_events=info["pi_runtime_wrapper_events"],
                    telemetry={k: v for k,v in info.items() if k.startswith("trajectory_")},
                    termination=reason, timeout=timeout, human_score=None)
+        if draw:
+            rec["draw"] = draw
         validate(rec, row, sample)
         return rec
     finally:
@@ -275,11 +283,99 @@ def slots(rows, replica):
                 yield tid, sample, path, lock
 
 
-async def run(replica, concurrency):
+def stage_original(job):
+    """Read the immutable source. Copy good records without reserializing them."""
+    source, root, item = job
+    relative = Path(item["path"])
+    data = (source / relative).read_bytes()
+    ensure(hashlib.sha256(data).hexdigest() == item["sha256"], "original hash mismatch")
+    rec = json.loads(gzip.decompress(data))
+    reason = rec["termination"]
+    ensure(all(rec[k] == item[k] for k in ("id", "task_id", "sample", "human_score"))
+           and rec["config"] == CONFIG and not rec.get("draw") and rec["human_score"] is None
+           and reason in ("stopped", "timeout", "turn_limit", "budget")
+           and rec["timeout"] == (reason == "timeout"), "unexpected original record")
+    if reason != "timeout":
+        dest = root / relative if reason == "stopped" else root / "original_limits" / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            ensure(dest.read_bytes() == data, "changed retained record")
+        else:
+            atomic(dest, data)
+    return reason
+
+
+def prepare_refill(rows, source, root):
+    index = (source / "review_index.jsonl").read_bytes()
+    digest = hashlib.sha256(index).hexdigest()
+    summary = json.loads((source / "summary.json").read_bytes())
+    ensure(source.resolve() != root.resolve() and digest == summary["review_sha256"]
+           and summary["config"] == CONFIG, "source mismatch")
+    items = [json.loads(line) for line in index.splitlines()]
+    expected = {(tid, s) for tid in rows for s in range(SAMPLES)}
+    ensure(len(items) == len(expected) and {(i["task_id"], i["sample"]) for i in items} == expected,
+           "source coverage mismatch")
+    for item in items:
+        tid, s = item["task_id"], item["sample"]
+        ensure(item["path"] == f"records/{tid}/{s:02d}.json.gz" and item["id"] == key(tid, s),
+               "source path mismatch")
+    plan = root / "refill.json"
+    if plan.exists():
+        ensure(json.loads(plan.read_bytes())["review_sha256"] == digest, "changed source")
+    else:
+        ensure(not (root / "attempts").exists() and not (root / "plan.json").exists(),
+               "refill needs a dedicated directory")
+    with ProcessPoolExecutor(max_workers=8) as pool:
+        reasons = list(pool.map(stage_original, ((source, root, i) for i in items), chunksize=32))
+    counts = Counter(reasons)
+    ensure(counts == summary["counts"], "source count mismatch")
+    replace = {item["id"]: reason for item, reason in zip(items, reasons) if reason != "stopped"}
+    manifest = dict(review_sha256=digest, counts=counts, replace=replace)
+    atomic(plan, (dump(manifest) + "\n").encode())
+    print("PI04_REFILL", dump(counts), len(replace), flush=True)
+
+
+def next_draw(root, tid, sample):
+    folder = root / "attempts" / tid / f"{sample:02d}"
+    draw = 1
+    while (folder / f"{draw}.json.gz").exists():
+        draw += 1
+    return draw
+
+
+async def fill_slot(path, tid, sample, generate, refill, done):
+    # Keep the per-slot lock across all draws. A truncated draw is evidence,
+    # never a committed replacement or an invitation to select by answer.
+    draw = next_draw(OUT, tid, sample) if refill else 0
+    while True:
+        for attempt in range(2):
+            try:
+                rec = await generate(draw)
+                break
+            except Exception:
+                print("PI04_ERROR", tid, sample, draw, attempt, flush=True)
+                traceback.print_exc()
+                if attempt:
+                    raise
+                await asyncio.sleep(2)
+        if not refill or rec["termination"] == "stopped":
+            await asyncio.to_thread(save_record, path, rec)
+            return rec
+        folder = OUT / "attempts" / tid / f"{sample:02d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(save_record, folder / f"{draw}.json.gz", rec)
+        done["retry_" + rec["termination"]] += 1
+        print("PI04_RETRY", key(tid, sample), draw, rec["termination"], flush=True)
+        draw += 1
+
+
+async def run(replica, concurrency, refill=False):
     from transformers import AutoTokenizer
     from vllm import AsyncEngineArgs, AsyncLLMEngine
     from llin_verl.pi_workspace_tools import WORKSPACES
     rows = tasks(BUNDLE)
+    ensure((OUT / "refill.json").exists() == refill, "refill mode mismatch")
+    targets = json.loads((OUT / "refill.json").read_bytes())["replace"] if refill else None
     tokenizer = AutoTokenizer.from_pretrained(MODEL, local_files_only=True)
     factory, schema = make_factory(tokenizer)
     args = AsyncEngineArgs(model=MODEL, tokenizer=MODEL, dtype="bfloat16", tensor_parallel_size=4,
@@ -296,17 +392,10 @@ async def run(replica, concurrency):
     async def work():
         for tid, sample, path, lock in jobs:
             with lock:
-                for attempt in range(2):
-                    try:
-                        rec = await collect(engine, tokenizer, factory, schema, rows[tid], sample, replica)
-                        await asyncio.to_thread(save_record, path, rec)
-                        break
-                    except Exception:
-                        print("PI04_ERROR", tid, sample, attempt, flush=True)
-                        traceback.print_exc()
-                        if attempt:
-                            raise
-                        await asyncio.sleep(2)
+                ensure(targets is None or key(tid, sample) in targets, "missing original success")
+                async def generate(draw):
+                    return await collect(engine, tokenizer, factory, schema, rows[tid], sample, replica, draw)
+                rec = await fill_slot(path, tid, sample, generate, refill, done)
                 n = rec["generated"]
                 done.update(records=1, tokens=n, tools=len(rec["events"]))
                 done[rec["termination"]] += 1
@@ -320,9 +409,16 @@ async def run(replica, concurrency):
         engine.shutdown()
 
 
-def export(rows, root):
+def export(rows, root, source=None):
     """Publish a blind review index only after a full, slot-by-slot audit."""
     counts, requests = Counter(), set()
+    ensure((root / "refill.json").exists() == (source is not None), "export mode mismatch")
+    retries, alternate, replacements = Counter(), [], []
+    if source is not None:
+        plan = json.loads((root / "refill.json").read_bytes())
+        raw = (source / "review_index.jsonl").read_bytes()
+        ensure(hashlib.sha256(raw).hexdigest() == plan["review_sha256"], "changed source index")
+        originals = {i["id"]: i for i in map(json.loads, raw.splitlines())}
     index = root / "review_index.jsonl"
     tmp = root / (".index-" + uuid4().hex)
     with tmp.open("x", encoding="utf-8") as f:
@@ -334,14 +430,49 @@ def export(rows, root):
                 ensure(rec["request_id"] not in requests, "duplicate request")
                 requests.add(rec["request_id"])
                 counts[rec["termination"]] += 1
-                f.write(dump(dict(id=rec["id"], task_id=tid, sample=sample, human_score=None,
-                                  path=path.relative_to(root).as_posix(),
-                                  sha256=hashlib.sha256(path.read_bytes()).hexdigest())) + "\n")
+                item = dict(id=rec["id"], task_id=tid, sample=sample, human_score=None,
+                            path=path.relative_to(root).as_posix(),
+                            sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+                if source is not None:
+                    uid = rec["id"]
+                    before = originals[uid]
+                    reason = plan["replace"].get(uid)
+                    ensure(rec["termination"] == "stopped", "unfinished slot")
+                    if reason is None:
+                        ensure(before == item, "original success changed")
+                    else:
+                        ensure(rec.get("draw", 0) > 0 and before["sha256"] != item["sha256"],
+                               "missing replacement")
+                        for draw in range(1, rec["draw"]):
+                            failed = read_record(root / "attempts" / tid / f"{sample:02d}" / f"{draw}.json.gz")
+                            validate(failed, row, sample)
+                            ensure(failed["draw"] == draw and failed["termination"] != "stopped",
+                                   "invalid retry chain")
+                            retries[failed["termination"]] += 1
+                        replacements.append(dump(dict(id=uid, original=reason, draw=rec["draw"],
+                                                      old_sha256=before["sha256"], new_sha256=item["sha256"])))
+                    if reason in ("budget", "turn_limit"):
+                        old = dict(before, path="original_limits/" + before["path"])
+                        ensure(hashlib.sha256((root / old["path"]).read_bytes()).hexdigest() == old["sha256"],
+                               "changed original limit")
+                        alternate.append(dump(old))
+                    else:
+                        alternate.append(dump(item))
+                f.write(dump(item) + "\n")
     ensure(len(requests) == len(rows)*SAMPLES == len(list((root/"records").glob("*/*.json.gz"))),
            "coverage mismatch")
-    os.replace(tmp, index)
     summary = dict(config=CONFIG, tasks=len(rows), records=len(requests), counts=counts,
-                   review_sha256=hashlib.sha256(index.read_bytes()).hexdigest())
+                   review_sha256=hashlib.sha256(tmp.read_bytes()).hexdigest())
+    if source is not None:
+        ensure(len(replacements) == len(plan["replace"]) and
+               sum(retries.values()) == len(list((root / "attempts").glob("*/*/*.json.gz"))),
+               "incomplete refill history")
+        alt = ("\n".join(alternate) + "\n").encode()
+        atomic(root / "review_index_timeout_only.jsonl", alt)
+        atomic(root / "replacements.jsonl", "".join(s + "\n" for s in replacements).encode())
+        summary.update(source_review_sha256=plan["review_sha256"], replaced=len(replacements),
+                       retries=retries, timeout_only_sha256=hashlib.sha256(alt).hexdigest())
+    os.replace(tmp, index)
     atomic(root/"summary.json", (dump(summary)+"\n").encode())
     print(dump(summary))
 
@@ -349,14 +480,20 @@ def export(rows, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["sample", "export", "check"])
+    parser.add_argument("--refill", action="store_true")
     parser.add_argument("--replica", type=int, choices=range(4), default=0)
     parser.add_argument("--concurrency", type=int, choices=[32, 64, 96, 128], default=128)
     args = parser.parse_args()
     os.umask(0o077)
+    source = Path("/original") if args.refill else None
     if args.action == "export":
-        export(tasks(BUNDLE), OUT)
+        export(tasks(BUNDLE), OUT, source)
     elif args.action == "check":
         rows = tasks(BUNDLE)
+        if source is not None:
+            prepare_refill(rows, source, OUT)
+        else:
+            ensure(not (OUT / "refill.json").exists(), "refill mode mismatch")
         atomic(OUT / "plan.json", (dump(dict(config=CONFIG, tasks=list(rows))) + "\n").encode())
     else:
-        asyncio.run(run(args.replica, args.concurrency))
+        asyncio.run(run(args.replica, args.concurrency, args.refill))

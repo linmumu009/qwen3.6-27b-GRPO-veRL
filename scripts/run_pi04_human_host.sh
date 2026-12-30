@@ -6,6 +6,9 @@ root=$PWD
 prior=$1
 model=$2
 image=$3
+original=${4:-}
+mode=()
+audit_mount=()
 name=$(basename "$root")
 [[ "$name" =~ ^pi04-sft15-800x32-[0-9]{8}-[0-9]{2}$ && "$image" == sha256:* ]]
 exec 9>"$root/collector.lock"
@@ -27,6 +30,14 @@ sha256sum sample_pi04_human.py "$prior/work/llin_verl/pi_agent_loop.py" \
  "$prior/work/llin_verl/pi_workspace_tools.py" "$model/tokenizer.json" \
  "$model/chat_template.jinja" "$prior/bundle/"pi_* > inputs.new
 echo "$model $image" >> inputs.new
+if [[ -n "$original" ]]; then
+  [[ "$(realpath "$original")" != "$(realpath "$root")" ]]
+  grep -q ' completed_800x32$' "$original/status"
+  cmp <(tail -n +2 inputs.new) <(tail -n +2 "$original/inputs.lock")
+  mode=(--refill)
+  audit_mount=(-v "$original/results:/original:ro")
+  sha256sum "$original/results/review_index.jsonl" >> inputs.new
+fi
 if [[ -s inputs.lock ]]; then cmp inputs.new inputs.lock; else cp inputs.new inputs.lock; fi
 common=(--rm --network none --cap-drop ALL --security-opt no-new-privileges --ulimit core=0
  -v "$root/sample_pi04_human.py:/collect.py:ro" -v "$root/results:/results"
@@ -36,9 +47,11 @@ common=(--rm --network none --cap-drop ALL --security-opt no-new-privileges --ul
  -v "$prior/bundle/sandbox:/bundle/sandbox:ro" -e OMP_NUM_THREADS=1 -e MKL_NUM_THREADS=1)
 audit(){
   docker run "${common[@]}" --runtime runc --cpus=16 --memory=32g \
-    -e TORCH_DEVICE_BACKEND_AUTOLOAD=0 --entrypoint python3 "$image" -Bu /collect.py "$1"
+    "${audit_mount[@]}" -e TORCH_DEVICE_BACKEND_AUTOLOAD=0 --entrypoint python3 "$image" \
+    -Bu /collect.py "$1" "${mode[@]}"
 }
 audit check
+[[ "$(npu-smi info | grep -c 'No running processes found in NPU')" -eq 8 ]]
 stage starting
 run_replica(){
   local i=$1 seq=$2 attempt=$3 first=$((4*$1)) chips
@@ -56,7 +69,7 @@ run_replica(){
     -v /usr/local/Ascend/add-ons:/usr/local/Ascend/add-ons:ro \
     -v /etc/ascend_install.info:/etc/ascend_install.info:ro -v /etc/hccn.conf:/etc/hccn.conf:ro \
     -w /work "$image" bash -ec 'export PYTHONPATH="/work:/source:/work/runtime:/vllm:$PYTHONPATH"
-    exec python3 -Bu /collect.py sample --replica "$1" --concurrency "$2"' bash "$i" "$seq" \
+    exec python3 -Bu /collect.py sample --replica "$1" --concurrency "$2" "${@:3}"' bash "$i" "$seq" "${mode[@]}" \
     >"logs/dp$i-$stamp-$attempt.log" 2>&1
 }
 worker(){

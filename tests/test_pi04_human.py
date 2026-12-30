@@ -28,6 +28,62 @@ def test_distinct_seeds():
     seeds = {collect.seed(f"PI04N1000T{i:04d}", s, t)
              for i in range(1, 1001) for s in range(32) for t in range(13)}
     assert len(seeds) == 1000 * 32 * 13
+    assert max(seeds) < collect.seed(TID, 0, 0, 1)
+    assert collect.seed("PI04N1000T9999", 31, 12, 1) < collect.seed(TID, 0, 0, 2)
+
+
+def test_refill_resume_and_both_indexes(tmp_path, monkeypatch):
+    source, root = tmp_path / "source", tmp_path / "results"
+    base = source / "records" / TID
+    base.mkdir(parents=True)
+    root.mkdir()
+    monkeypatch.setattr(collect, "OUT", root)
+    rows = {TID: ROW}
+    for s in range(32):
+        rec = example(s)
+        if s < 3:
+            rec.update(termination=["timeout", "budget", "turn_limit"][s], timeout=s == 0)
+        collect.save_record(base / f"{s:02d}.json.gz", rec)
+    collect.export(rows, source)
+    original = (source / "review_index.jsonl").read_bytes()
+    collect.prepare_refill(rows, source, root)
+    assert len(list((root / "records" / TID).glob("*.json.gz"))) == 29
+    with pytest.raises(FileNotFoundError):
+        collect.export(rows, root, source)
+    assert not (root / "summary.json").exists()
+    for s in range(3):
+        path = root / "records" / TID / f"{s:02d}.json.gz"
+        async def draw_record(draw):
+            rec = example(s)
+            rec.update(draw=draw, request_id=f"new-{s}-{draw}", events=[])
+            rec["turns"][0]["params"]["seed"] = collect.seed(TID, s, 0, draw)
+            if draw == 1:
+                rec.update(timeout=True, termination="timeout")
+            if draw == 2:
+                rec.update(termination="budget")
+            return rec
+        if s == 0:
+            failed = root / "attempts" / TID / "00"
+            failed.mkdir(parents=True)
+            collect.save_record(failed / "1.json.gz", asyncio.run(draw_record(1)))
+            assert collect.next_draw(root, TID, 0) == 2
+        asyncio.run(collect.fill_slot(path, TID, s, draw_record, True, collect.Counter()))
+        assert collect.read_record(path)["draw"] == 3
+    collect.prepare_refill(rows, source, root)
+    collect.export(rows, root, source)
+    assert (source / "review_index.jsonl").read_bytes() == original
+    summary = json.loads((root / "summary.json").read_bytes())
+    assert summary["counts"] == {"stopped": 32}
+    assert summary["replaced"] == 3 and summary["retries"] == {"timeout": 3, "budget": 3}
+    final = list(map(json.loads, (root / "review_index.jsonl").read_bytes().splitlines()))
+    alt = list(map(json.loads, (root / "review_index_timeout_only.jsonl").read_bytes().splitlines()))
+    assert [i for i in range(32) if alt[i] != final[i]] == [1, 2]
+    assert [collect.read_record(root / i["path"])["termination"] for i in alt[:3]] == [
+        "stopped", "budget", "turn_limit"]
+    assert final[3:] == list(map(json.loads, original.splitlines()))[3:]
+    (base / "04.json.gz").write_bytes(b"corrupted")
+    with pytest.raises(ValueError, match="original hash mismatch"):
+        collect.prepare_refill(rows, source, root)
 
 
 def test_alignment_and_binding():
