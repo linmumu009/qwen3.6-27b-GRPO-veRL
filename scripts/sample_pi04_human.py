@@ -23,7 +23,17 @@ WEIGHTS = "db450f0fbca9315c3bff34efd56da38992cbaee36be32ae496310957f7b1fe7a"
 SAMPLES = 32
 BUDGET = 4096
 MODEL = "/model"
-PARAMS = dict(temperature=0.6, top_p=0.95, top_k=-1, repetition_penalty=1.0)
+
+
+def sampling_options(env):
+    temperature = float(env.get("PI04_TEMPERATURE", "0.6"))
+    base = int(env.get("PI04_SEED_BASE", "20261229"))
+    if not math.isfinite(temperature) or temperature <= 0 or not 0 <= base < 2**31:
+        raise ValueError("invalid PI04 sampling parameters")
+    return dict(temperature=temperature, top_p=0.95, top_k=-1, repetition_penalty=1.0), base
+
+
+PARAMS, SEED_BASE = sampling_options(os.environ)
 BUNDLE = Path("/bundle")
 OUT = Path("/results")
 CONFIG = dict(schema="pi04-human-v1", model="Qwen3.6-27B SFT Step 15",
@@ -31,6 +41,8 @@ CONFIG = dict(schema="pi04-human-v1", model="Qwen3.6-27B SFT Step 15",
               generation_budget=BUDGET, timeout_seconds=900, max_parallel_calls=15,
               max_user_turns=12, max_assistant_turns=13, sampling=PARAMS,
               logprobs_mode="processed_logprobs", context=49152, preserve_thinking=True)
+if SEED_BASE != 20261229:
+    CONFIG["seed_base"] = SEED_BASE
 
 
 def ensure(ok, msg):
@@ -51,7 +63,7 @@ def seed(tid, sample, turn, draw=0):
     ensure(re.fullmatch(r"PI04N1000T\d{4}", tid) and 0 <= sample < SAMPLES and 0 <= turn < 13,
            "invalid slot")
     ensure(type(draw) is int and draw >= 0, "invalid draw")
-    return 20261229 + ((draw * 10000 + int(tid[-4:])) * SAMPLES + sample) * 16 + turn
+    return SEED_BASE + ((draw * 10000 + int(tid[-4:])) * SAMPLES + sample) * 16 + turn
 
 
 def tasks(bundle):
@@ -110,6 +122,7 @@ class Transport:
         from vllm import SamplingParams
         from vllm.sampling_params import RequestOutputKind
         number = len(self.turns)
+        ensure(all(sampling_params.get(k) == v for k, v in PARAMS.items()), "sampling override")
         opts = dict(sampling_params, seed=seed(self.tid, self.sample, number, self.draw))
         params = SamplingParams(**opts, logprobs=0, detokenize=False,
                                 output_kind=RequestOutputKind.DELTA)
@@ -201,6 +214,7 @@ def validate(rec, row, sample):
            and rec["environment_id"] == "sft/" + tid and rec["human_score"] is None, "slot mismatch")
     ids, probs = [], []
     for i, turn in enumerate(rec["turns"]):
+        ensure(all(turn["params"].get(k) == v for k, v in PARAMS.items()), "turn sampling mismatch")
         ensure(turn["params"]["seed"] == seed(tid, sample, i, rec.get("draw", 0))
                and turn["turn"] == i + 1
                and len(turn["token_ids"]) == len(turn["logprobs"]) and turn["input_ids"]
@@ -382,7 +396,7 @@ async def run(replica, concurrency, refill=False):
         max_model_len=49152, gpu_memory_utilization=0.86, max_num_seqs=concurrency,
         max_num_batched_tokens=8192, enable_prefix_caching=True, enable_chunked_prefill=True,
         load_format="safetensors", enforce_eager=True, limit_mm_per_prompt={"image": 0, "video": 0},
-        logprobs_mode=CONFIG["logprobs_mode"], seed=20261229)
+        logprobs_mode=CONFIG["logprobs_mode"], seed=SEED_BASE)
     engine = AsyncLLMEngine.from_engine_args(args)
     jobs = slots(rows, replica)
     done = Counter()
@@ -485,6 +499,11 @@ if __name__ == "__main__":
     parser.add_argument("--concurrency", type=int, choices=[32, 64, 96, 128], default=128)
     args = parser.parse_args()
     os.umask(0o077)
+    plan = OUT / "plan.json"
+    if plan.exists():
+        ensure(json.loads(plan.read_bytes())["config"] == CONFIG, "cannot mix sampling configurations")
+    else:
+        ensure(args.action == "check", "check inputs before sampling or exporting")
     source = Path("/original") if args.refill else None
     if args.action == "export":
         export(tasks(BUNDLE), OUT, source)

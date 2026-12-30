@@ -7,6 +7,8 @@ prior=$1
 model=$2
 image=$3
 original=${4:-}
+temperature=${PI04_TEMPERATURE:-0.6}
+seed_base=${PI04_SEED_BASE:-20261229}
 mode=()
 audit_mount=()
 name=$(basename "$root")
@@ -30,6 +32,10 @@ sha256sum sample_pi04_human.py "$prior/work/llin_verl/pi_agent_loop.py" \
  "$prior/work/llin_verl/pi_workspace_tools.py" "$model/tokenizer.json" \
  "$model/chat_template.jinja" "$prior/bundle/"pi_* > inputs.new
 echo "$model $image" >> inputs.new
+if [[ "$temperature" != 0.6 || "$seed_base" != 20261229 ]]; then
+  printf 'PI04_TEMPERATURE=%s PI04_SEED_BASE=%s\n' "$temperature" "$seed_base" >> inputs.new
+fi
+echo "$(date -Is) sampling temperature=$temperature seed_base=$seed_base"
 if [[ -n "$original" ]]; then
   [[ "$(realpath "$original")" != "$(realpath "$root")" ]]
   grep -q ' completed_800x32$' "$original/status"
@@ -40,6 +46,7 @@ if [[ -n "$original" ]]; then
 fi
 if [[ -s inputs.lock ]]; then cmp inputs.new inputs.lock; else cp inputs.new inputs.lock; fi
 common=(--rm --network none --cap-drop ALL --security-opt no-new-privileges --ulimit core=0
+ -e PI04_TEMPERATURE="$temperature" -e PI04_SEED_BASE="$seed_base"
  -v "$root/sample_pi04_human.py:/collect.py:ro" -v "$root/results:/results"
  -v "$prior/bundle/train.parquet:/bundle/train.parquet:ro"
  -v "$prior/bundle/pi_workspace_tools.yaml:/bundle/pi_workspace_tools.yaml:ro"

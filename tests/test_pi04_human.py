@@ -14,7 +14,7 @@ ROW = dict(extra_info=dict(task_id=TID), prompt=[{"role": "user", "content": "ex
 
 
 def example(sample):
-    turn = dict(params=dict(seed=collect.seed(TID, sample, 0)), token_ids=[2, 4],
+    turn = dict(params=dict(collect.PARAMS, seed=collect.seed(TID, sample, 0)), token_ids=[2, 4],
                 logprobs=[-0.3, -0.1], input_ids=[10], turn=1,
                 raw_text="<think>测试</think>", tool_calls=[dict(dispatched=True, response="数据")])
     return dict(task_id=TID, sample=sample, id=collect.key(TID, sample), config=collect.CONFIG,
@@ -30,6 +30,20 @@ def test_distinct_seeds():
     assert len(seeds) == 1000 * 32 * 13
     assert max(seeds) < collect.seed(TID, 0, 0, 1)
     assert collect.seed("PI04N1000T9999", 31, 12, 1) < collect.seed(TID, 0, 0, 2)
+
+
+def test_temperature_and_seed_isolation():
+    default, base = collect.sampling_options({})
+    new, second = collect.sampling_options({"PI04_TEMPERATURE": "1.0", "PI04_SEED_BASE": "1020261229"})
+    assert base == 20261229 and default["temperature"] == 0.6
+    assert second == 1020261229 and new == dict(default, temperature=1.0)
+    for invalid in ("nan", "-1", "inf", "0"):
+        with pytest.raises(ValueError):
+            collect.sampling_options({"PI04_TEMPERATURE": invalid})
+    rec = example(0)
+    rec["turns"][0]["params"]["temperature"] += 0.1
+    with pytest.raises(ValueError, match="turn sampling mismatch"):
+        collect.validate(rec, ROW, 0)
 
 
 def test_refill_resume_and_both_indexes(tmp_path, monkeypatch):
@@ -139,6 +153,8 @@ def test_steal_and_resume(tmp_path, monkeypatch):
 
 def test_stream_keeps_original_prompt_and_logprobs(monkeypatch):
     async def generate(prompt, params, uid):
+        assert params["temperature"] == collect.PARAMS["temperature"]
+        assert params["seed"] == collect.seed(TID, 3, 0)
         for token, finish in ((7, None), (9, "stop")):
             out = SimpleNamespace(token_ids=[token], logprobs=[{token: SimpleNamespace(logprob=-0.125)}],
                                   finish_reason=finish, stop_reason=None)
@@ -149,7 +165,9 @@ def test_stream_keeps_original_prompt_and_logprobs(monkeypatch):
     tr = collect.Transport(SimpleNamespace(generate=generate),
                            SimpleNamespace(decode=lambda ids, **kw: "raw"), TID, 3)
     prompt = [1]
-    output = asyncio.run(tr.generate("req", prompt, {"max_tokens": 4}))
+    with pytest.raises(ValueError, match="sampling override"):
+        asyncio.run(tr.generate("req", prompt, {"temperature": 0.2, "max_tokens": 4}))
+    output = asyncio.run(tr.generate("req", prompt, dict(collect.PARAMS, max_tokens=4)))
     prompt.append(2)
     assert tr.turns[0]["input_ids"] == [1]
     assert tr.turns[0]["token_ids"] == output.token_ids == [7, 9]
