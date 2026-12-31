@@ -23,7 +23,7 @@ from scripts.prepare_pi_v8_grpo import require
 def prepare_inputs(bundle, out):
     # The launcher has verified the frozen bundle. Never rewrite it or combine the splits.
     out.mkdir(parents=True, exist_ok=False)
-    if (bundle / "validation04.parquet").is_file():
+    if any((bundle / f"validation{k}.parquet").is_file() for k in ("04", "06")):
         from scripts.prepare_pi04 import prepare_dual
         return prepare_dual(bundle, out)
     seen = set()
@@ -272,6 +272,24 @@ def synchronous_validation_source(source):
     return source
 
 
+def parent_source(source):
+    """Load the actor before the first weight sync, without consuming the old sampler."""
+    original = """    async def load_checkpoint(self):
+        if self.config.trainer.resume_mode == "disable":
+            return 0"""
+    replacement = """    async def load_checkpoint(self):
+        if self.config.trainer.resume_mode == "disable":
+            if self.current_param_version != 0 or self.trigger_parameter_sync_step != 1:
+                raise RuntimeError("unexpected PI06 starting state")
+            self.actor_rollout_wg.load_checkpoint("/parent/global_step_50/actor", del_local_after_load=False)
+            print("[PI06_START] PI04 actor+Adam=50, PI06 policy=0, fresh sampler", flush=True)
+            return 0"""
+    require(source.count(original) == 1, "unexpected PI06 fresh-start path")
+    updated = source.replace(original, replacement)
+    compile(updated, "<PI06 parent>", "exec")
+    return updated
+
+
 def check_selection_storage(out, keep, resume=None):
     """Budget for the 27B single-host layout, including temporary replacement files."""
     selection = out / "selection"
@@ -291,6 +309,14 @@ def check_selection_storage(out, keep, resume=None):
         require(shutil.disk_usage(changes).free >= (keep + 1) * 52 * 2**30,
                 "insufficient reserve for change checkpoints")
     estimate = (1 if reuse else 2) * 460 + (0 if separate else (keep + 1) * 52)
+    if os.environ.get("PI06_ADAM_STORE"):
+        store = Path(os.environ["PI06_ADAM_STORE"])
+        require(not resume and separate and store.is_absolute() and not any(store.iterdir())
+                and store.stat().st_dev not in {selection.stat().st_dev, changes.stat().st_dev}
+                and selection.stat().st_dev == out.stat().st_dev
+                and shutil.disk_usage(store).free >= 355 * 2**30, "PI06 separate Adam storage unavailable")
+        # One complete staging/final checkpoint plus at most 140 GiB of the published best.
+        estimate = 620
     free = shutil.disk_usage(selection).free // 2**30
     if free < estimate:
         advice = (f"PI checkpoint selection needs about {estimate} GiB, {free} GiB available. "
@@ -381,6 +407,13 @@ def main():
     parser.add_argument("--keep-changes", type=int, default=3)
     parser.add_argument("--resume-from", type=Path)
     args = parser.parse_args()
+    parent = os.environ.get("PI06_PARENT")
+    if parent or (args.bundle / "validation06.parquet").exists() or os.environ.get("PI06_ADAM_STORE"):
+        require(parent == "/parent/global_step_50" and not args.resume_from and os.getenv("PI_V8_REWARD_PROBE", "0") == "0"
+                and (args.bundle / "validation06.parquet").is_file() and os.environ.get("PI06_ADAM_STORE")
+                and os.environ.get("PI_V8_LAYOUT") == "shared16" and os.environ.get("PI_SINGLE_HOST") == "1",
+                "PI06 requires the shared16 PI04 parent and a fresh run")
+        check_resume(Path(parent))
     if args.resume_from:
         check_resume(args.resume_from)
     probe = os.environ.get("PI_V8_REWARD_PROBE") == "1"
@@ -400,7 +433,9 @@ def main():
         compile(source, "<PI v8 probe>", "exec")
     engine = args.trainer.parents[2] / "workers/engine/megatron/transformer_impl.py"
     writer = selection_engine(engine.read_text(encoding="utf-8"))
-    if args.resume_from and os.environ.get("PI_SINGLE_HOST") == "1":
+    if parent:
+        source = parent_source(source)
+    if (args.resume_from or parent) and os.environ.get("PI_SINGLE_HOST") == "1":
         writer = resume_engine(writer)
     if os.environ.get("PI_SINGLE_HOST") == "1":
         forward = args.trainer.parents[2] / "models/mcore/model_forward.py"
@@ -418,6 +453,8 @@ def main():
     if probe:
         print(f"PI v8 reward probe, {4 * int(os.environ['TOTAL_TRAINING_STEPS'])} training prompts, "
               f"{os.environ.get('PI_V8_PROBE_VALIDATION', '8')} validation prompts, no checkpoints")
+    elif parent:
+        print("PI 06 train=800 validation=06:200 selection=06 initial, periodic and final")
     elif (args.out / "validation_groups.json").exists():
         print("PI 04 train=800 validation=04:200+01:200 selection=04 initial, periodic and final")
     else:

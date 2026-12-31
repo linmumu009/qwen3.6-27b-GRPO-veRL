@@ -36,6 +36,12 @@ def validation_summary(path, step, size=200, *, groups=None):
             correct += int(state == "PASS")
             if state == "PASS":
                 passed.add(key)
+    if groups is not None and set(groups) == {"06"}:
+        if len(ids) != size or {k: list(v) for k, v in ids.items()} != groups["06"]:
+            raise ValueError("PI06 validation incomplete or changed")
+        print("[PI06_VALIDATION]", step, correct, "of", size, flush=True)
+        digest = hashlib.sha256(json.dumps(groups, sort_keys=True).encode()).hexdigest()
+        return dict(step=step, correct=correct, total=size, dataset=digest, primary="06")
     if groups is not None:
         if (set(groups) != {"01", "04"} or any(len(g) != size for g in groups.values())
                 or len(ids) != 2 * size or {k: list(v) for k, v in ids.items()} != {**groups["01"], **groups["04"]}):
@@ -70,6 +76,8 @@ def select(state, result, change_pp=8, keep=3):
             raise ValueError("conflicting or out-of-order validation")
         delta = result["correct"] - previous["correct"]
     step = result["step"]
+    if step == 0 and result.get("primary") == "06":
+        best = dict(result, source="PI04/global_step_50")
     if step > 0 and (not best or result["correct"] > best["correct"]):
         best = dict(result, path=f"best/global_step_{step}")
     if previous and abs(delta) * 100 >= change_pp * result["total"]:
@@ -97,6 +105,63 @@ class _LayoutReader(pickle.Unpickler):
         return _Record
 
 
+def _owned_adam_link(shard, part):
+    """Only published PI06 best checkpoints can refer to the private optimizer volume."""
+    if part != "optimizer" or not os.environ.get("PI06_ADAM_STORE"):
+        return False
+    path = shard.parents[3]
+    store = Path(os.environ["PI06_ADAM_STORE"])
+    dest = store / shard.name
+    return (path.parent.name == "best" and path.name.startswith("global_step_")
+            and dest.is_file() and not dest.is_symlink() and shard.readlink() == dest
+            and (path / ".pi-owner").read_text() == (store / ".pi-owner").read_text()
+            and (store / ".version").read_text() == path.name)
+
+
+def relocate_adam(path, store, need=320 * 2**30):
+    """Relocate only verified, committed Adam shards after the previous best is retired.
+
+    A single owned volume is reused. Each source remains readable until its verified
+    destination is atomically linked. Never follow a link to an unrelated volume.
+    """
+    run = (path / ".pi-owner").read_text()
+    owner = store / ".pi-owner"
+    if not owner.exists() and not any(store.iterdir()):
+        with owner.open("x") as f:
+            f.write(run)
+    if (not store.is_absolute() or store.resolve() != store or owner.is_symlink()
+            or not run or owner.read_text() != run or path.parent.name != "best"):
+        raise ValueError("wrong PI06 optimizer volume")
+    folder = path / "actor/optimizer/dist_ckpt"
+    files = sorted(folder.glob("*.distcp"), key=lambda p: (-p.stat().st_size, p.name))
+    if any(p.is_symlink() for p in files) or sum(p.stat().st_size for p in files) < need:
+        raise ValueError("unexpected PI06 optimizer layout")
+    version = store / (".version-" + uuid4().hex)
+    version.write_text(path.name)
+    os.replace(version, store / ".version")
+    moved = 0
+    for p in files:
+        if moved >= need:
+            break
+        dest = store / p.name
+        digest = hashlib.sha256()
+        with tempfile.NamedTemporaryFile(dir=store, delete=False) as tmp, p.open("rb") as src:
+            for block in iter(lambda: src.read(8 << 20), b""):
+                digest.update(block)
+                tmp.write(block)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        with open(tmp.name, "rb") as src:
+            if hashlib.file_digest(src, "sha256").digest() != digest.digest():
+                raise ValueError("PI06 optimizer copy mismatch")
+        os.replace(tmp.name, dest)
+        link = folder / (".link-" + uuid4().hex)
+        link.symlink_to(dest)
+        os.replace(link, p)
+        moved += dest.stat().st_size
+    print("[PI06_ADAM_STORE]", path.name, moved, flush=True)
+
+
 def _verify_layout(folder, part):
     """DCP may deduplicate replicas or split a rank over several storage files."""
     try:
@@ -120,7 +185,7 @@ def _verify_layout(folder, part):
         raise ValueError(f"missing or unexpected {part} shards")
     for name, ranges in extents.items():
         shard = shards[name]
-        if shard.is_symlink() or not shard.is_file():
+        if not shard.is_file() or (shard.is_symlink() and not _owned_adam_link(shard, part)):
             raise ValueError(f"invalid {part} shard {name}")
         end = 0
         for start, stop in sorted(ranges):
@@ -205,7 +270,16 @@ def resume_cpu_adam(manager, local_path):
     from megatron.core.optimizer.cpu_offloading.hybrid_optimizer import HybridDeviceOptimizer
 
     step = json.loads((Path(local_path) / "ckpt_contents.json").read_text())["global_step"]
-    audited = (Path(local_path).parent / "pi04_resume.json").is_file()
+    parent = Path(local_path) == Path("/parent/global_step_50/actor")
+    audited = parent or (Path(local_path).parent / "pi04_resume.json").is_file()
+    if parent and step != 50:
+        raise ValueError("unexpected PI04 parent version")
+    offset = Path(local_path) / "pi06_parent.json"
+    if offset.is_file():
+        if parent or json.loads(offset.read_text()) != {"parent": "PI04", "adam_offset": 50}:
+            raise ValueError("invalid PI06 parent metadata")
+        step += 50
+        audited = True
     hybrids = []
     with ExitStack() as stack:
         for optim in getattr(manager.optimizer, "chained_optimizers", [manager.optimizer]):
@@ -227,8 +301,14 @@ def resume_cpu_adam(manager, local_path):
 def selected_contents(manager, local_path):
     """Worker-side scope. Isolate selected checkpoints from veRL's FIFO retention."""
     parent = Path(local_path).parent.name
+    def mark_parent():
+        if (os.environ.get("PI06_PARENT") == "/parent/global_step_50"
+                and "optimizer" in manager.checkpoint_save_contents and manager.rank == 0):
+            (Path(local_path) / "pi06_parent.json").write_text(json.dumps(dict(parent="PI04", adam_offset=50)))
+
     if not parent.startswith((".pi-best-", ".pi-changes-")):
         yield
+        mark_parent()
         return
     if manager.checkpoint_config.async_save:
         raise ValueError("PI checkpoint selection requires synchronous saving")
@@ -239,6 +319,7 @@ def selected_contents(manager, local_path):
         if parent.startswith(".pi-best-"):
             manager.checkpoint_save_contents.append("optimizer")
         yield
+        mark_parent()
     finally:
         manager.checkpoint_save_contents = contents
         manager.previous_saved_paths = paths
@@ -251,6 +332,8 @@ def _owned(state):
             if not item:
                 continue
             step = item["step"]
+            if role == "best" and step == 0 and item.get("primary") == "06" and item.get("source") == "PI04/global_step_50":
+                continue  # read-only parent, never managed by this run
             if type(step) is not int or step <= 0 or item["path"] != f"{role}/global_step_{step}":
                 raise ValueError("invalid managed checkpoint path")
             yield item["path"]
@@ -304,6 +387,11 @@ def publish(root, result, save, change_pp=8, keep=3):
     os.replace(temp, index)
     for rel in sorted(before - after):
         shutil.rmtree(root / rel)
+    best = updated["best"]
+    if best and best.get("primary") == "06" and best.get("path") in after - before:
+        path = root / best["path"]
+        relocate_adam(path, Path(os.environ["PI06_ADAM_STORE"]))
+        verify_checkpoint(path, result["step"], full=True)
     return updated
 
 

@@ -277,7 +277,7 @@ class PiWorkspaceTool(BaseTool):
         state = await self._state(agent_data)
         started = time.monotonic()
         try:
-            if state.environment_id.startswith("sft/PI04N"):
+            if state.environment_id.startswith(("sft/PI04N", "sft/PI06N")):
                 response, ok = await _workspace_io(self._execute_pi04, state.path, parameters)
             else:
                 response, ok = await _workspace_io(self._execute_sync, state.path, parameters)

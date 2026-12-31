@@ -158,7 +158,7 @@ def _judge(solution, truth, info, contract=CONTRACT):
     payload = truth["payload_json"]
     task = json.loads(payload)
     env = truth["environment_id"]
-    evidence = contract == pi04_evidence.CONTRACT
+    evidence = contract in (pi04_evidence.CONTRACT, pi04_evidence.CONTRACT06)
     named = contract == NAMED_CONTRACT or evidence
     if evidence and env != "sft/" + task["task_id"]:
         return _result("UNKNOWN", "pack_binding_invalid")
@@ -297,7 +297,7 @@ def _evidence(task, folder, events, *, claims=(), named=False):
 
 def compute_score(data_source, solution_str, ground_truth, extra_info=None, **kwargs):
     """veRL entry point. No format, tool-count or partial-credit bonuses."""
-    if data_source not in (CONTRACT, NAMED_CONTRACT, pi04_evidence.CONTRACT):
+    if data_source not in (CONTRACT, NAMED_CONTRACT, pi04_evidence.CONTRACT, pi04_evidence.CONTRACT06):
         return _result("UNKNOWN", "unexpected_dataset")
     try:
         result = _judge(solution_str, ground_truth, extra_info or {}, data_source)

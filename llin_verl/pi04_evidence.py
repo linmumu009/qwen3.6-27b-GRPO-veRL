@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from contextlib import closing
-from datetime import datetime, timedelta
+from random import Random
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import hashlib
 import re
@@ -11,6 +12,7 @@ import sqlite3
 from llin_verl.pi_v8_named import strict_json
 from llin_verl.pi_v8_sql import TABLES, STATUS, displayed, query, restrict, sqlite_call, _reverse_ties
 
+CONTRACT06 = "pi06_work_orders_v1"
 CONTRACT = "pi04-evidence-v12-ac"
 
 
@@ -144,9 +146,47 @@ def _world(g, seed):
     return rows
 
 
+def _orders(g, seed):
+    """PI 06 release fixtures, preserving its random draws and SQL column order."""
+    rng = Random(seed)
+    data = {d: [] for d in TABLES}
+    panel = g["cards"] or [[g["domain"], "2026-05-01", "2026-05-26", 8, g["code"], g["limit"], 0]]
+    for j, (d, a, b, h, s, limit, _) in enumerate(panel):
+        if seed == 0 or seed % 5 == 1 and j % 3 == 1:
+            continue
+        for i in range(rng.randint(45, 98) if seed > 9 else rng.randint(4, 15)):
+            key = f"W{j%3}-{i}"
+            dt = rng.choice(
+                [
+                    a,
+                    str(date.fromisoformat(a) + timedelta(days=1)),
+                    b,
+                    str(date.fromisoformat(b) + timedelta(days=1)),
+                ]
+            )
+            t = f"{dt} {rng.choice([h-1,h,h+1]):02d}:00:00"
+            val = rng.choice([None, limit, limit + 1, limit + 1, limit + 120])
+            code = rng.choice([STATUS[s], STATUS[s], None, "completed"])
+            data[d].append((t, val, code, None, rng.choice([None, "X", "Y", str(i // 2)]), key))
+            if g["op"] in ("bridge", "ahead") and rng.randrange(3) == 0:
+                sign = 1 if g["op"] == "bridge" else -1
+                seconds = rng.choice(
+                    [
+                        g["lo"] * 3600 - 1,
+                        g["lo"] * 3600,
+                        g["hi"] * 3600,
+                        g["hi"] * 3600 + 1,
+                        -g["hi"] * 3600,
+                    ]
+                )
+                at = str(datetime.fromisoformat(t) + timedelta(seconds=seconds * sign))
+                data[g["peer"]].append((at, None, STATUS[g["code"]], None, None, key))
+    return {d: [(w, t, u, loc, hours, st) for t, hours, st, u, loc, w in rows] for d, rows in data.items()}
+
+
 def _challenge(g, seed):
     db = sqlite3.connect(":memory:")
-    for d, records in _world(g, seed).items():
+    for d, records in (_orders if "cards" in g else _world)(g, seed).items():
         table = TABLES[d]
         db.execute(f"CREATE TABLE {table}({table[5:]}_id TEXT PRIMARY KEY,waybill_no TEXT,"
                    "timestamp TEXT,operator_id TEXT,location TEXT,duration_hours REAL,status TEXT,remark TEXT)")
@@ -164,10 +204,13 @@ def _one(rows):
 
 def counterexamples(task, sql):
     goal = task["goal"]
-    reverse = _reverse_ties(sql) if goal["op"] == "rank" else None
-    for seed in range(6):
+    check_ties = goal["op"] == "rank" and "cards" not in goal
+    reverse = _reverse_ties(sql) if check_ties else None
+    for seed in range(20 if "cards" in goal else 6):
         with closing(_challenge(goal, seed)) as db:
             names, gold = query(db, task["gold_sql"])
+            if "cards" in goal and gold == [(None,)] and task["delivery"].get("legacy_missing"):
+                gold = [("缺数据",)]
             if len(gold) != 1 or None in gold[0]:
                 return "UNKNOWN", "fixture_inconclusive"
             target = expected(task["delivery"]["fields"], names, list(gold[0]))
@@ -178,7 +221,7 @@ def counterexamples(task, sql):
                 changed = _one(query(db, reverse)[1])
                 if changed and not answer_error(changed, target):
                     return "UNKNOWN", "tie_rule_unverified"
-            if seed == 0 and goal["op"] == "rank" and not reverse:
+            if seed == 0 and check_ties and not reverse:
                 return "UNKNOWN", "tie_rule_unverified"
     return "PASS", "correct_with_business_evidence"
 

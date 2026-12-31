@@ -15,7 +15,7 @@ from uuid import uuid4
 import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from llin_verl.pi04_evidence import CONTRACT, read_only_bash
+from llin_verl.pi04_evidence import read_only_bash
 from llin_verl.pi_v8_reward import compute_score, sha
 from scripts.check_pi_v8_grpo import runtime_info
 from scripts.prepare_pi04 import check, dump, require
@@ -28,7 +28,7 @@ def reference_sql(task):
         col = v["source_column"]
         require("'" not in k and col in ("v1", "v2", "answer"), "invalid reference")
         parts.extend([f"'{k}'", f"nullif({col},'缺数据')" if nullable else col])
-    state = "case when answer='缺数据' then '信息不足' else '已完成' end" if nullable else "'已完成'"
+    state = "case when answer is null or answer='缺数据' then '信息不足' else '已完成' end" if nullable else "'已完成'"
     return (f"SELECT json_object('status',{state},'result',json_object({','.join(parts)})) "
             f"FROM ({task['gold_sql']})")
 
@@ -75,7 +75,7 @@ def trace(row, *, omit=None, command=None, serial=False):
 
 
 def score(row, text, info):
-    return compute_score(CONTRACT, text, row["reward_model"]["ground_truth"], info)
+    return compute_score(row["data_source"], text, row["reward_model"]["ground_truth"], info)
 
 
 def controls(rows):
@@ -146,7 +146,8 @@ if __name__ == "__main__":
     bundle = args.bundle.resolve()
     check(bundle)
     os.environ["PI_AGENT_SANDBOX_LOWER"] = str(bundle / "sandbox")
-    rows = pq.read_table(bundle / "train.parquet").to_pylist() + pq.read_table(bundle / "validation04.parquet").to_pylist()
+    val = "validation06.parquet" if (bundle / "validation06.parquet").exists() else "validation04.parquet"
+    rows = pq.read_table(bundle / "train.parquet").to_pylist() + pq.read_table(bundle / val).to_pylist()
     if args.live:
         asyncio.run(live(bundle, rows))
     else:

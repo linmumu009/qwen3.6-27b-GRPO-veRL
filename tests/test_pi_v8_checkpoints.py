@@ -307,3 +307,102 @@ def test_hook_writes_verified_data_and_restores_worker(tmp_path, monkeypatch):
     with selected_contents(manager, tmp_path / "global_step_30/actor"):
         assert manager.previous_saved_paths == ["native"]
         assert "optimizer" in manager.checkpoint_save_contents
+
+
+def test_pi06_parent_best_validation_and_adjacent_changes(tmp_path):
+    groups = {"06": {str(i): ["named", str(i)] for i in range(200)}}
+    state = {}
+    for step, correct in enumerate((117, 96, 119, 135, 118, 119)):
+        result = validation_summary(write_validation(tmp_path, 10 * step, correct), step * 10, groups=groups)
+        state = select(state, result)
+        if step == 1:
+            assert state["best"]["source"] == "PI04/global_step_50"
+    assert state["best"]["step"] == 30
+    assert [c["delta"] for c in state["changes"]] == [23, -21, -17]
+    groups["06"]["3"][1] = "changed"
+    with pytest.raises(ValueError, match="PI06"):
+        validation_summary(tmp_path / "0.jsonl", 0, groups=groups)
+
+
+def test_pi06_relocate_only_after_commit_and_verify_owner(tmp_path, monkeypatch):
+    from llin_verl import pi_v8_checkpoints as ck
+    store = tmp_path / "store"
+    store.mkdir()
+    monkeypatch.setenv("PI06_ADAM_STORE", str(store))
+    real = ck.relocate_adam
+    monkeypatch.setattr(ck, "relocate_adam", lambda path, store: real(path, store, 4))
+    root = tmp_path / "selection"
+    try:
+        (tmp_path / "probe").symlink_to(store, target_is_directory=True)
+    except OSError:
+        pytest.skip("no symlink privilege")
+    calls = []
+    for step in (0, 10, 20):
+        state = publish(root, dict(record(step, 100 + step), primary="06"), writer(step, calls))
+    assert calls == [(10, True), (20, True)]
+    best = root / state["best"]["path"]
+    verify_checkpoint(best, 20, True)
+    assert not (root / "best/global_step_10").exists()
+    assert (best / "actor/optimizer/dist_ckpt/__0_0.distcp").read_bytes() == b"test"
+    (store / ".pi-owner").write_text("wrong")
+    with pytest.raises(ValueError, match="shard"):
+        verify_checkpoint(best, 20, True)
+
+
+def test_pi06_warm_start_does_not_restore_sampler_or_policy_number():
+    from scripts.prepare_pi_v8_epoch import parent_source
+    src = """class Trainer:
+    async def load_checkpoint(self):
+        if self.config.trainer.resume_mode == "disable":
+            return 0
+        raise RuntimeError()
+"""
+    namespace = {}
+    exec(parent_source(src), namespace)
+    obj = namespace["Trainer"]()
+    obj.current_param_version = 0
+    obj.trigger_parameter_sync_step = 1
+    obj.config = NS(trainer=NS(resume_mode="disable"))
+    loaded = []
+    obj.actor_rollout_wg = NS(load_checkpoint=lambda path, **kw: loaded.append((path, kw)))
+    assert asyncio.run(obj.load_checkpoint()) == 0
+    assert loaded == [("/parent/global_step_50/actor", {"del_local_after_load": False})]
+    assert obj.current_param_version == 0
+
+
+def test_pi06_start_accepts_explicit_zero_probe_and_rejects_probe(tmp_path, monkeypatch):
+    from scripts import prepare_pi_v8_epoch as run
+    (tmp_path / "validation06.parquet").touch()
+    monkeypatch.setenv("PI06_PARENT", "/parent/global_step_50")
+    monkeypatch.setenv("PI06_ADAM_STORE", "/store")
+    monkeypatch.setenv("PI_V8_LAYOUT", "shared16")
+    monkeypatch.setenv("PI_SINGLE_HOST", "1")
+    monkeypatch.setattr(sys, "argv", ["run", "--bundle", str(tmp_path), "--out", "dest", "--trainer", "engine"])
+
+    def checked(path):
+        assert path == Path("/parent/global_step_50")
+        raise RuntimeError("checkpoint check reached")
+
+    monkeypatch.setattr(run, "check_resume", checked)
+    monkeypatch.setenv("PI_V8_REWARD_PROBE", "0")
+    with pytest.raises(RuntimeError, match="checkpoint check reached"):
+        run.main()
+    monkeypatch.setenv("PI_V8_REWARD_PROBE", "1")
+    with pytest.raises(ValueError, match="PI06 requires"):
+        run.main()
+
+
+def test_pi06_parent_offset_recorded_for_full_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("PI06_PARENT", "/parent/global_step_50")
+    manager = NS(rank=0, checkpoint_save_contents=["model", "optimizer", "extra"],
+                 previous_saved_paths=[], checkpoint_config=NS(async_save=False))
+    for name in (".pi-best-10", ".pi-changes-10", "global_step_15"):
+        actor = tmp_path / name / "actor"
+        actor.mkdir(parents=True)
+        with selected_contents(manager, str(actor)):
+            assert ("optimizer" in manager.checkpoint_save_contents) == ("changes" not in name)
+        sidecar = actor / "pi06_parent.json"
+        if "changes" in name:
+            assert not sidecar.exists()
+        else:
+            assert json.loads(sidecar.read_text()) == {"parent": "PI04", "adam_offset": 50}

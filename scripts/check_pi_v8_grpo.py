@@ -29,8 +29,8 @@ from scripts.prepare_pi_v8_grpo import GOLD, SFT_DIGEST, TOOL_NAMES, dump, lines
 def check_bundle(bundle):
     manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
     contract = manifest["contract"]
-    from llin_verl.pi04_evidence import CONTRACT as PI04
-    if contract == PI04:
+    from llin_verl.pi04_evidence import CONTRACT as PI04, CONTRACT06
+    if contract in (PI04, CONTRACT06):
         from scripts.prepare_pi04 import check
         return check(bundle)
     require(contract in (CONTRACT, NAMED_CONTRACT) and manifest["sft"] == SFT_DIGEST, "different SFT contract")

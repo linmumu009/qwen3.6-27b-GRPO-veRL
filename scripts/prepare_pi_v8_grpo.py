@@ -121,11 +121,11 @@ def stage_environment(db, dest, documents):
     return {p.relative_to(dest).as_posix(): file_digest(p) for p in dest.rglob("*") if p.is_file()}
 
 
-def record(item, question, values, files, system, layout, index):
+def record(item, question, values, files, system, layout, index, *, custom_goal=None):
     tid = item["task_id"]
     env = "sft/" + item["db"]
     user = layout + question
-    goal = {k: item["goal"][k] for k in ("op", "domains", "days", "metrics", "clock", "status", "doc")}
+    goal = custom_goal if custom_goal is not None else {k: item["goal"][k] for k in ("op", "domains", "days", "metrics", "clock", "status", "doc")}
     payload = dump(dict(task_id=tid, environment_id=env, instruction_sha256=sha(user),
                         goal=goal, expected=values, files=files))
     truth = dict(contract=CONTRACT, task_id=tid, environment_id=env,

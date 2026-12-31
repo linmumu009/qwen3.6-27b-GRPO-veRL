@@ -1,4 +1,4 @@
-"""Build the PI 04 run from the public inputs, private contracts and independent gold only."""
+"""Build PI 04/06 runs from the public inputs, private contracts and independent gold only."""
 from __future__ import annotations
 
 import argparse
@@ -14,11 +14,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from llin_verl.pi04_evidence import CONTRACT, expected, run_query
+from llin_verl.pi04_evidence import CONTRACT, CONTRACT06, expected, run_query
 from llin_verl.pi_v8_named import NAMED_CONTRACT
 from llin_verl.pi_v8_reward import file_digest, sha
 from scripts.prepare_pi_v8_grpo import TOOL_NAMES, dump, lines, record, require, write_text
 
+SOURCE06 = "0f255e065440998456c8b5544295d948808c6ea98c6039f315b745c1799acf17"
+LOCK06 = "7c615a444d1e7049159cbecc8f8cbf179d71225dc8044e7a58fa89cb019005b0"
 SOURCE = "75fbc6716ef300e699b80a1557e80ec6e6b261363fdf39b6c6f92eb4af8d3719"
 BASE = "0374ca5b241b12c7d8b7adb37d7852f2b4437ffcd7438b15e1e55d991acfacb4"
 OLD_VAL = "8a7b7de987e7d5da184bd447de8af547a4a247885baad86346a98aca253620a9"
@@ -33,7 +35,7 @@ def by_id(rows):
     index = {}
     for row in rows:
         tid = row["task_id"]
-        require(tid not in index and re.fullmatch(r"PI04N1000T[0-9]{4}", tid), "duplicate or invalid ID")
+        require(tid not in index and re.fullmatch(r"PI0[46]N1000T[0-9]{4}", tid), "duplicate or invalid ID")
         index[tid] = row
     return index
 
@@ -43,17 +45,23 @@ def link_databases(out, snapshots, base=None):
     for key in set(snapshots.values()):
         name = Path("sandbox/sft") / key / "logistics.sqlite"
         if base:
+            (out / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(base / name, out / name)
     for tid, key in snapshots.items():
-        require(re.fullmatch(r"PI04N1000T[0-9]{4}", tid) and re.fullmatch(r"20260628_v2[0-4]", key),
+        require(re.fullmatch(r"PI0[46]N1000T[0-9]{4}", tid) and re.fullmatch(r"20260628_v2[0-4]", key),
                 "invalid pack mapping")
         (root / tid / "documents").mkdir(parents=True, exist_ok=True)
         os.link(root / key / "logistics.sqlite", root / tid / "logistics.sqlite")
 
 
-def make_row(item, public, fields, gold, files, env, index):
+def make_row(item, public, fields, gold, files, env, index, contract=CONTRACT):
     user = env["header"] + public["actor_context"] + "\n\n任务：" + public["instruction"]
-    row = record(item, user, gold["values"], files, env["system"], "", index)
+    goal = item["goal"].copy()
+    if contract == CONTRACT06:
+        domains = {v[0] for v in goal["cards"]}
+        domains.update(goal[k] for k in ("domain", "peer") if k in goal)
+        goal["domains"] = sorted(domains)
+    row = record(item, user, gold["values"], files, env["system"], "", index, custom_goal=goal)
     extra = row["extra_info"]
     truth = row["reward_model"]["ground_truth"]
     eid = "sft/" + item["task_id"]
@@ -63,24 +71,31 @@ def make_row(item, public, fields, gold, files, env, index):
     payload = dump(dict(task_id=item["task_id"], environment_id=eid, split=item["split"],
                         instruction_sha256=sha(user), system_sha256=sha(env["system"]),
                         input_sha256=sha(dump(public)), files=files, evidence=item["evidence"],
-                        delivery=fields, goal=item["goal"], gold_sql=gold["sql"],
+                        delivery=fields, goal=goal, gold_sql=gold["sql"],
                         expected=expected(fields["fields"], gold["columns"], gold["values"])))
-    row["data_source"] = CONTRACT
-    truth.update(contract=CONTRACT, environment_id=eid, payload_json=payload, payload_sha256=sha(payload))
+    row["data_source"] = contract
+    truth.update(contract=contract, environment_id=eid, payload_json=payload, payload_sha256=sha(payload))
     return row
 
 
 def build(bulk, base, out):
     pi = bulk / "pi"
-    require(file_digest(pi / "manifest.json") == SOURCE and file_digest(base / "manifest.json") == BASE,
+    release = file_digest(pi / "manifest.json")
+    new = release == SOURCE06
+    contract = CONTRACT06 if new else CONTRACT
+    require(release in (SOURCE, SOURCE06) and file_digest(base / "manifest.json") == BASE,
             "unrecognized release")
     src, old = read(pi / "manifest.json"), read(base / "manifest.json")
-    require(src["validation01"] == old["delivery_sha256"] and old["contract"] == NAMED_CONTRACT, "01 drift")
+    if new:
+        require(src["version"] == CONTRACT06 and src["validation_id"] == "06", "06 drift")
+    else:
+        require(src["validation01"] == old["delivery_sha256"] and old["contract"] == NAMED_CONTRACT, "01 drift")
     for name in ("train.jsonl", "validation.jsonl", "private/train.jsonl", "private/validation.jsonl",
                  "submission.json", "environment.json"):
         require(file_digest(pi / name) == src["files"][name], name)
-    require(file_digest(bulk / "lock.json") == src["lock_sha256"]
-            and file_digest(bulk / "plan.json") == read(bulk / "lock.json")["plan"]
+    lock = read(bulk / "lock.json")
+    require(file_digest(bulk / "lock.json") == (LOCK06 if new else src["lock_sha256"])
+            and file_digest(bulk / "plan.json") == (lock["files"]["plan.json"] if new else lock["plan"])
             and file_digest(bulk / "gold.private.jsonl") == src["gold_sha256"], "plan or gold changed")
     env = read(pi / "environment.json")
     items = by_id(read(bulk / "plan.json")["items"])
@@ -88,11 +103,16 @@ def build(bulk, base, out):
     require(items.keys() == golds.keys() == env["packs"].keys() and len(items) == 1000, "incomplete inputs")
     for name in ("pi_tool_schema.json", "pi_workspace_tools.yaml", "validation.parquet"):
         require(file_digest(base / name) == old["files"][name], "01 changed")
+        if new and name == "validation.parquet":
+            continue
         shutil.copyfile(base / name, out / ("validation01.parquet" if name == "validation.parquet" else name))
-    legacy = pq.read_table(out / "validation01.parquet")
+    legacy = pq.read_table(base / "validation.parquet")
     require(env["system"] == legacy.to_pylist()[0]["prompt"][0]["content"]
             and env["tools"] == read(out / "pi_tool_schema.json"), "SFT protocol mismatch")
-    for key, mapping in old["environments"].items():
+    environments = old["environments"]
+    if new:
+        environments = {k: {"logistics.sqlite": v["logistics.sqlite"]} for k, v in environments.items()}
+    for key, mapping in environments.items():
         require(mapping["logistics.sqlite"] == src["source_databases"][key] == env["databases"][key],
                 "different snapshot")
         for name in mapping:
@@ -126,16 +146,18 @@ def build(bulk, base, out):
                 files[name] = sha(text)
             if gold["sql"]:
                 _, rows = run_query(folder.parent / item["db"] / "logistics.sqlite", (gold["sql"], set(), "|"))
+                if new and rows == [(None,)] and meta["contract"].get("legacy_missing"):
+                    rows = [("缺数据",)]
                 require(rows == [tuple(gold["values"])], f"gold SQL drift {tid}")
-            result.append(make_row(item, public, meta["contract"], gold, files, env, i))
+            result.append(make_row(item, public, meta["contract"], gold, files, env, i, contract))
         require(len(result) == count, "split size")
         table = pa.Table.from_pylist(result, schema=legacy.schema)
-        path = out / ("validation04.parquet" if split == "validation" else "train.parquet")
+        path = out / (("validation06.parquet" if new else "validation04.parquet") if split == "validation" else "train.parquet")
         pq.write_table(table, path)
         require(pq.read_table(path).to_pylist() == result, "round trip")
     link_databases(out, snapshots)
-    manifest = dict(contract=CONTRACT, release=SOURCE, baseline=BASE, snapshots=snapshots,
-                    environments=old["environments"], counts=SPLITS, frozen01=OLD_VAL,
+    manifest = dict(contract=contract, release=release, baseline=BASE, snapshots=snapshots,
+                    environments=environments, counts=SPLITS, frozen01=None if new else OLD_VAL,
                     files={f.name: file_digest(f) for f in out.iterdir() if f.is_file()})
     write_text(out / "manifest.json", dump(manifest) + "\n")
     check(out)
@@ -143,8 +165,14 @@ def build(bulk, base, out):
 
 def check(bundle):
     m = read(bundle / "manifest.json")
-    require(m["contract"] == CONTRACT and m["release"] == SOURCE and m["baseline"] == BASE
-            and m["files"]["validation01.parquet"] == OLD_VAL and m["counts"] == SPLITS, "release drift")
+    new = m["contract"] == CONTRACT06
+    require(m["baseline"] == BASE and m["counts"] == SPLITS, "release drift")
+    if new:
+        require(m["release"] == SOURCE06 and set(bundle.glob("validation*.parquet")) == {bundle / "validation06.parquet"},
+                "06 requires isolated validation")
+    else:
+        require(m["contract"] == CONTRACT and m["release"] == SOURCE and m["files"]["validation01.parquet"] == OLD_VAL,
+                "04 release drift")
     for name, digest in m["files"].items():
         require(file_digest(bundle / name) == digest, f"changed {name}")
     root = bundle / "sandbox/sft"
@@ -153,7 +181,7 @@ def check(bundle):
             require(file_digest(root / key / name) == digest, "01 sandbox drift")
     seen = set()
     for split, count in SPLITS.items():
-        rows = pq.read_table(bundle / ("validation04.parquet" if split == "validation" else "train.parquet")).to_pylist()
+        rows = pq.read_table(bundle / (("validation06.parquet" if new else "validation04.parquet") if split == "validation" else "train.parquet")).to_pylist()
         require(len(rows) == count, "wrong split size")
         for row in rows:
             extra, truth = row["extra_info"], row["reward_model"]["ground_truth"]
@@ -161,7 +189,8 @@ def check(bundle):
             tid = task["task_id"]
             eid, folder = "sft/" + tid, root / tid
             require(tid not in seen and tid == extra["task_id"] == truth["task_id"]
-                    and row["data_source"] == truth["contract"] == CONTRACT
+                    and row["data_source"] == truth["contract"] == m["contract"]
+                    and tid.startswith("PI06N" if new else "PI04N")
                     and split == extra["split"] == task["split"]
                     and task["environment_id"] == extra["environment_id"] == truth["environment_id"] == eid
                     and sha(truth["payload_json"]) == truth["payload_sha256"]
@@ -188,7 +217,8 @@ def prepare_dual(bundle, out):
     seen = {r["task_id"] for r in train["extra_info"].to_pylist()}
     require(len(seen) == train.num_rows == 800, "train cardinality")
     heldout = []
-    for label, contract in (("04", CONTRACT), ("01", NAMED_CONTRACT)):
+    labels = (("06", CONTRACT06),) if (bundle / "validation06.parquet").exists() else (("04", CONTRACT), ("01", NAMED_CONTRACT))
+    for label, contract in labels:
         table = pq.read_table(bundle / f"validation{label}.parquet")
         ids = {}
         for row in table.to_pylist():
@@ -215,7 +245,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     dest = args.output.resolve()
     if args.restore_db:
-        require(file_digest(args.base / "manifest.json") == BASE, "unrecognized 01")
+        require(file_digest(args.base / "manifest.json") == BASE or read(args.base / "manifest.json").get("release") == SOURCE, "unrecognized database source")
         link_databases(dest, read(dest / "manifest.json")["snapshots"], args.base)
         check(dest)
     else:
@@ -226,4 +256,4 @@ if __name__ == "__main__":
             stage.mkdir()
             build(args.bulk, args.base, stage)
             stage.rename(dest)
-    print("PI 04 train 800, validation 200 + frozen 01 validation 200, verified")
+    print(read(dest / "manifest.json")["contract"], "verified", SPLITS)
