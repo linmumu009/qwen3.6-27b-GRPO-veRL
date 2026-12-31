@@ -4,6 +4,10 @@ Qwen3.6 27B 的 GRPO / veRL 训练项目。
 
 [训练实验归档](experiments/README.md) · [PI 04 完整训练报告与四张验证图](experiments/pi04-step15-20261225/README.md) · [原始数据、答案和合成沙箱](experiments/pi04-step15-20261225/inputs/) · [逐批和逐题指标](experiments/pi04-step15-20261225/metrics/)
 
+## v1.13.333（2026-12-31）
+
+- [PI 06 起点验证的 70 条超时轨迹](docs/pi06-timeouts-20261231/README.md)。核对逐轮生成长度与重复率，用 26 条完成对照分析思考和工具参数占比。附逐题明细、时间窗口和图表。
+
 ## v1.13.332（2026-12-31）
 
 - [PI 06 从上轮最佳 Step 50 继续 GRPO](docs/pi06-step50-20261231.md)。接入 800 道新训练题及逐题沙箱，仅用本轮 200 道验证题，每 10 次有效更新评估一次，保留最佳、显著变化与末步模型。
