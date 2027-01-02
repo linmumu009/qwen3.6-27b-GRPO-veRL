@@ -48,6 +48,7 @@ class PiAgentLoop(ToolAgentLoop):
         self.force_final_max_retries = int(getattr(multi_turn, "force_final_max_retries", 0) or 0)
         self.force_final_instruction = str(getattr(multi_turn, "force_final_instruction", "") or "")
         self.agent_timeout_seconds = float(getattr(multi_turn, "agent_timeout_seconds", 0) or 0)
+        self.train_timeout_seconds = float(getattr(multi_turn, "pi_train_timeout_seconds", 0) or 0)
         self.generation_budget = int(getattr(multi_turn, "pi_v8_generation_budget", 0) or 0)
 
     async def run(self, sampling_params: dict[str, Any], **kwargs: Any):
@@ -97,10 +98,12 @@ class PiAgentLoop(ToolAgentLoop):
         """Run one trajectory with task-local telemetry state."""
         if kwargs.get("__llin_request_id") != request_id:
             raise RuntimeError("trajectory request identity changed before execution")
-        if self.agent_timeout_seconds > 0:
+        # Workers can run both splits. Never mutate the shared validation deadline.
+        timeout = self._request_timeout(kwargs)
+        if timeout > 0:
             task = asyncio.create_task(super().run(sampling_params, **kwargs))
             try:
-                done, _ = await asyncio.wait({task}, timeout=self.agent_timeout_seconds)
+                done, _ = await asyncio.wait({task}, timeout=timeout)
                 if task in done:
                     output = task.result()
                 else:
@@ -244,6 +247,11 @@ class PiAgentLoop(ToolAgentLoop):
             user_turns=agent_data.user_turns,
         )
 
+    def _request_timeout(self, kwargs):
+        if (kwargs.get("extra_info") or {}).get("split") == "train":
+            return getattr(self, "train_timeout_seconds", 0) or self.agent_timeout_seconds
+        return self.agent_timeout_seconds
+
     async def _abort_timed_out_trajectory(
         self,
         task: asyncio.Task,
@@ -273,7 +281,7 @@ class PiAgentLoop(ToolAgentLoop):
         output.extra_fields.update(
             {
                 "trajectory_timeout": True,
-                "trajectory_timeout_seconds": self.agent_timeout_seconds,
+                "trajectory_timeout_seconds": self._request_timeout(kwargs),
                 "trajectory_abort_start_ns": abort_start_ns,
                 "trajectory_abort_end_ns": abort_end_ns,
                 "trajectory_abort_aborted_count": int(abort_report.get("aborted_count") or 0),

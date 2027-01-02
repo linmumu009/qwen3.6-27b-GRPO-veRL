@@ -1,4 +1,4 @@
-"""Content-free, per-attempt traces for single-host PI validation."""
+"""Content-free, per-attempt traces for single-host PI validation and optional training."""
 from __future__ import annotations
 
 import asyncio
@@ -41,12 +41,14 @@ def _emit(meta, event, **values):
 
 
 @contextmanager
-def validation_scope(trajectory, kwargs, directory):
+def validation_scope(trajectory, kwargs, directory, *, train_directory=None):
     meta = None
-    if trajectory["validate"]:
+    train = not trajectory["validate"]
+    if not train or train_directory:
         try:
-            meta = dict(directory=directory, step=int(trajectory["step"]),
-                        task_id=str(kwargs["extra_info"]["task_id"]),
+            meta = dict(directory=train_directory if train else directory,
+                        step=int(trajectory["step"]), split="train" if train else "validation",
+                        task_id=str((kwargs.get("extra_info") or {}).get("task_id", "")),
                         request_id=str(kwargs["__llin_request_id"]), attempt=0)
             _emit(meta, "trajectory_start")
         except Exception:
@@ -54,6 +56,13 @@ def validation_scope(trajectory, kwargs, directory):
     token = _current.set(meta)
     try:
         yield
+    except BaseException as exc:
+        if train and meta is not None:
+            _emit(meta, "trajectory_exit", error_type=type(exc).__name__)
+        raise
+    else:
+        if train and meta is not None:
+            _emit(meta, "trajectory_exit", error_type=None)
     finally:
         _current.reset(token)
 

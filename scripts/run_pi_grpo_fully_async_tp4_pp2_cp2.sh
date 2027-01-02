@@ -133,7 +133,17 @@ if (( shared )); then
     actor_rollout_ref.rollout.free_cache_engine=True "$@"
 fi
 if [[ "${PI_SINGLE_HOST:-0}" == 1 && "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
-  set -- +actor_rollout_ref.rollout.multi_turn.pi_v8_generation_budget=4096 "$@"
+  budget="${PI_V8_GENERATION_BUDGET:-4096}"
+  train_timeout="${PI_TRAIN_TIMEOUT_SECONDS:-$AGENT_TIMEOUT_SECONDS}"
+  if [[ ! "$budget" =~ ^(4096|8192)$ || ! "$train_timeout" =~ ^[1-9][0-9]*$ ]] ||
+      (( budget > MAX_RESPONSE_TOKENS )); then
+    echo "Invalid PI training token budget or timeout" >&2; exit 2
+  fi
+  if [[ "$budget" == 8192 && "${PI_V8_EFFICIENCY:-off}" != off ]]; then
+    echo "8192 requires the strict reward path" >&2; exit 2
+  fi
+  set -- +actor_rollout_ref.rollout.multi_turn.pi_v8_generation_budget="$budget" \
+    +actor_rollout_ref.rollout.multi_turn.pi_train_timeout_seconds="$train_timeout" "$@"
 fi
 
 if [[ "$plan" == 1 ]]; then
@@ -182,14 +192,22 @@ python3 "${PROJECT_ROOT}/scripts/patch_verl_fully_async_observability.py" \
   --main "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_main.py"
 
 if [[ "${PI_SINGLE_HOST:-0}" == 1 && "${PI_V8_FULL_EPOCH:-0}" == 1 ]]; then
+  train_trace=()
+  if [[ "${PI_ISOLATE_VALIDATION:-0}" == 1 ]]; then
+    train_trace+=(--train-directory "${OUTPUT_DIR}/train_diagnostics")
+  fi
   python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_timeout_trace.py" \
-    --root "${VERL_ROOT}/verl" --directory "${OUTPUT_DIR}/validation_diagnostics"
+    --root "${VERL_ROOT}/verl" --directory "${OUTPUT_DIR}/validation_diagnostics" "${train_trace[@]}"
   python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_generation_budget.py" --root "${VERL_ROOT}/verl" \
     --efficiency "${PI_V8_EFFICIENCY:-off}"
 fi
 if (( shared )); then
+  validation_args=()
+  if [[ "${PI_V8_FULL_EPOCH:-0}" == 1 && "${PI_ISOLATE_VALIDATION:-0}" == 1 ]]; then
+    validation_args+=(--isolate-validation)
+  fi
   python3 "${PROJECT_ROOT}/scripts/patch_pi_v8_shared.py" \
-    "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py"
+    "${VERL_ROOT}/verl/experimental/fully_async_policy/fully_async_trainer.py" "${validation_args[@]}"
 fi
 
 cd "${VERL_ROOT}"

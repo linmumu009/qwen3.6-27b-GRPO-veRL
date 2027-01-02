@@ -101,6 +101,21 @@ def test_real_launch_overrides(layout, count, train, dp, cp, val):
     assert c["actor_rollout_ref.actor.checkpoint.save_contents"] == "[model,optimizer,extra]"
 
 
+def test_pi06_isolated_run_changes_only_training_limits_in_hydra():
+    opt = dict(PI_V8_LAYOUT="shared16", PI_V8_EFFICIENCY="off", AGENT_TIMEOUT_SECONDS="900")
+    original = plan("16", "--full", PI_TRAIN_TIMEOUT_SECONDS="900", **opt)
+    actual = plan("16", "--full", PI_V8_GENERATION_BUDGET="8192", PI_TRAIN_TIMEOUT_SECONDS="1800",
+                  PI_ISOLATE_VALIDATION="1", **opt)
+    prefix = "actor_rollout_ref.rollout.multi_turn."
+    assert actual == {**original, prefix + "pi_v8_generation_budget": "8192",
+                      prefix + "pi_train_timeout_seconds": "1800"}
+    assert actual[prefix + "agent_timeout_seconds"] == "900"
+    check_reference(actual)
+    for overrides in [dict(PI_TRAIN_TIMEOUT_SECONDS="0"), dict(PI_V8_GENERATION_BUDGET="8193"),
+                      dict(PI_V8_GENERATION_BUDGET="8192", PI_V8_EFFICIENCY="on")]:
+        plan("16", "--full", ok=False, **{**opt, **overrides})
+
+
 def test_preserve_control_and_pilot():
     c = plan("16", "--full", PI_V8_VAL_BATCH_SIZE="16", PI_V8_RESUME_FROM="/resume/global_step_130")
     assert c["data.val_batch_size"] == "16"

@@ -42,9 +42,28 @@ selection=$out/selection
 changes=/data3/$base/$name/$attempt/changes
 store=/data/$base/$name/$attempt/best-adam
 [[ ! -e "$out" && ! -e "$changes" && ! -e "$store" ]]
-for spec in /data:355 /data1:620 /data3:220 /data4:5; do
+for spec in /data:355 /data1:620 /data4:5; do
   test "$(df -BG --output=avail "${spec%:*}" | tail -1 | tr -dc 0-9)" -gt "${spec#*:}"
 done
+# Size all three retained models plus the temporary replacement on the same
+# filesystem. Only a published, comparable PI06 weight-only save may size it.
+gib=$((1024**3))
+needed=$((220*gib))
+if [[ -n "${PI06_CHANGE_EXAMPLE:-}" ]]; then
+  sample=$(realpath -e "$PI06_CHANGE_EXAMPLE")
+  [[ "$sample" == /data3/"$base"/pi06-step50-shared16-*/r*/changes/global_step_* ]]
+  [[ -s "$sample/.pi-owner" && -s "$sample/actor/ckpt_contents.json" && -s "$sample/actor/model/dist_ckpt/.metadata" ]]
+  if [[ -d "$sample/actor/optimizer" ]]; then
+    [[ -z "$(find "$sample/actor/optimizer" ! -type d -print -quit)" ]]
+  fi
+  [[ "$(stat -c %d "$sample")" == "$(stat -c %d /data3)" ]]
+  size=$(du -sB1 "$sample" | cut -f1)
+  (( size > 50*gib ))
+  needed=$((4*((size+gib-1)/gib)*gib + 6*gib))
+fi
+available=$(df -B1 --output=avail /data3 | tail -1 | tr -dc 0-9)
+echo "PI06 change store available=$available required=$needed"
+(( available >= needed ))
 mkdir -p "$attempt" "$changes" "$selection/changes" "$store"
 ln -s "$changes" "$attempt/changes"
 ln -s "$store" "$attempt/best-adam"
@@ -60,6 +79,8 @@ docker run --name "$name-$attempt" --rm --runtime ascend --network none --hostna
  --ulimit core=0 --shm-size=192g --memory=1650g --cpus=200 --cap-drop ALL --security-opt no-new-privileges \
  -e ASCEND_VISIBLE_DEVICES=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 \
  -e PI_V8_LAYOUT=shared16 -e PI_V8_ROLLOUT_TP=4 -e PI_V8_CANDIDATES=12 -e PI_V8_EFFICIENCY=off \
+ -e PI_V8_GENERATION_BUDGET=8192 -e PI_TRAIN_TIMEOUT_SECONDS=1800 -e AGENT_TIMEOUT_SECONDS=900 \
+ -e PI_ISOLATE_VALIDATION=1 \
  -e VLLM_ASCEND_ENABLE_NZ=0 -v "$PWD/$attempt/camem.py:$allocator:ro" \
  -e PI_V8_CHANGE_PP=8 -e PI_V8_KEEP_CHANGES=3 -e RUN_NAME="$name-$attempt" \
  -e PI06_PARENT=/parent/global_step_50 -v "$parent/best/global_step_50:/parent/global_step_50:ro" \

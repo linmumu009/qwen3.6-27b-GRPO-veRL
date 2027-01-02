@@ -10,7 +10,8 @@ CLIENT = "workers/rollout/llm_server.py"
 SERVER = "workers/rollout/vllm_rollout/vllm_async_server.py"
 
 
-def patched(path, text, directory):
+def patched(path, text, directory, train_directory=None):
+    train_arg = f", train_directory={str(train_directory)!r}" if train_directory else ""
     run = "            output: AgentLoopOutput = await agent_loop.run(sampling_params, **kwargs)\n"
     request = "            physical_request_id = uuid4().hex\n"
     if "physical_request_id = self._vllm_request_id(request_id)" in text:
@@ -22,7 +23,7 @@ def patched(path, text, directory):
 """
     changes = {
         AGENT: [(run, "            from llin_verl.pi_v8_diagnostics import validation_scope\n"
-                 f"            with validation_scope(trajectory, kwargs, {str(directory)!r}):\n"
+                 f"            with validation_scope(trajectory, kwargs, {str(directory)!r}{train_arg}):\n"
                  "    " + run)],
         CLIENT: [
             (request, request + """            from llin_verl.pi_v8_diagnostics import dispatch, received
@@ -45,6 +46,11 @@ def patched(path, text, directory):
     }
     applied = "from llin_verl.pi_v8_diagnostics import " in text
     for anchor, replacement in changes[path]:
+        if applied and path == AGENT and train_arg:
+            # Upgrade only an exact, same-directory validation-only installation.
+            previous = replacement.replace(train_arg, "")
+            if text.count(previous) == 1 and replacement not in text:
+                text = text.replace(previous, replacement, 1)
         if text.count(replacement if applied else anchor) != 1:
             raise RuntimeError(f"unexpected PI validation trace source in {path}")
         if not applied:
@@ -53,14 +59,19 @@ def patched(path, text, directory):
     return text
 
 
-def install(root, directory):
+def install(root, directory, train_directory=None):
     directory = directory.resolve()
     directory.mkdir(parents=True, mode=0o700, exist_ok=True)
+    if train_directory is not None:
+        train_directory = train_directory.resolve()
+        if train_directory == directory:
+            raise ValueError("training and validation traces must be separate")
+        train_directory.mkdir(parents=True, mode=0o700, exist_ok=True)
     updates = {}
     for name in (AGENT, CLIENT, SERVER):
         path = root / name
         source = path.read_text(encoding="utf-8")
-        result = patched(name, source, directory)
+        result = patched(name, source, directory, train_directory)
         if result != source:
             updates[path] = result
     for path, result in updates.items():
@@ -71,5 +82,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--train-directory", type=Path)
     args = parser.parse_args()
-    install(args.root, args.directory)
+    install(args.root, args.directory, args.train_directory)
